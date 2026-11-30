@@ -1,0 +1,25 @@
+name: SonarCloud
+
+# Só roda quando o segredo SONAR_TOKEN existe. O portão deve olhar só o código novo (New Code), configurado no SonarCloud.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  sonar:
+    runs-on: ubuntu-latest
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    steps:
+      - name: Verifica o segredo
+        id: seg
+        run: echo "ok=${{ env.SONAR_TOKEN != '' }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        if: steps.seg.outputs.ok == 'true'
+        with:
+          fetch-depth: 0
+      - uses: SonarSource/sonarqube-scan-action@v5
+        if: steps.seg.outputs.ok == 'true'
+        env:
+          SONAR_HOST_URL: https://sonarcloud.io
