@@ -61,6 +61,13 @@ describe('KitItensEditor', () => {
     expect((screen.getByLabelText('Produto do item 1') as HTMLSelectElement).value).toBe('velho');
   });
 
+  it('linha ainda sem produto não cria opção extra: só "Escolha" e os candidatos', () => {
+    montar([{ produtoId: '', quantidade: 1 }]);
+
+    const opcoes = Array.from((screen.getByLabelText('Produto do item 1') as HTMLSelectElement).options).map(o => o.value);
+    expect(opcoes).toEqual(['', 'a', 'b']);
+  });
+
   it('sem itens mostra só o botão de adicionar', () => {
     montar([], 0);
 
