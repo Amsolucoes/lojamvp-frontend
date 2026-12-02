@@ -6,6 +6,7 @@ import { Produto, ComponenteKit } from '../../types';
 import { api } from '../../services/api';
 import { totalVariacoes } from '../../utils/estoque';
 import { sufixoUnidade } from '../../utils/unidade';
+import { KitItensEditor } from '../../components/KitItensEditor';
 import { somaPrecosDoKit, estoqueDoKit, validarItensDoKit, descontoDoKit } from '../../utils/kit';
 import { useToast } from '../../context/ToastContext';
 import { InputMoeda } from '../../components/InputMoeda';
@@ -934,36 +935,8 @@ export function Produtos() {
 
                 {/* Itens do kit */}
                 {ehKit && (
-                  <div style={{ gridColumn: '1/-1' }}>
-                    <label className="form-label">Itens do kit (mínimo 2)</label>
-                    {kitItens.map((item, idx) => (
-                      <div key={idx} style={{ display: 'flex', gap: 8, marginBottom: 8, alignItems: 'center' }}>
-                        <select style={{ flex: 1 }} value={item.produtoId}
-                          onChange={e => setKitItens(l => l.map((x, i) => i === idx ? { ...x, produtoId: e.target.value } : x))}>
-                          <option value="">Escolha o produto…</option>
-                          {candidatosKit.map(p => (
-                            <option key={p.id} value={p.id}>{p.nome} — {fmt(p.precoVenda)} ({p.estoque} em estoque)</option>
-                          ))}
-                          {item.produtoId && !candidatosKit.some(p => p.id === item.produtoId) && (
-                            <option value={item.produtoId}>{produtoPorId(item.produtoId)?.nome ?? 'Produto'}</option>
-                          )}
-                        </select>
-                        <input type="number" min={1} step={1} style={{ width: 80 }} value={item.quantidade}
-                          title="Quantidade deste produto em cada kit"
-                          onChange={e => setKitItens(l => l.map((x, i) => i === idx ? { ...x, quantidade: e.target.value === '' ? 0 : +e.target.value } : x))} />
-                        <button type="button" className="btn-secondary" title="Remover item"
-                          onClick={() => setKitItens(l => l.filter((_, i) => i !== idx))}><X size={14} /></button>
-                      </div>
-                    ))}
-                    <button type="button" className="btn-secondary"
-                      onClick={() => setKitItens(l => [...l, { produtoId: '', quantidade: 1 }])}>
-                      <Plus size={14} /> Adicionar item
-                    </button>
-                    <p style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 6 }}>
-                      O kit não tem estoque próprio: cada venda baixa o estoque de cada item. Dá para montar agora: <strong>{estoqueVirtualKit} kit(s)</strong>.
-                      O preço de custo do kit é a soma do custo dos itens.
-                    </p>
-                  </div>
+                  <KitItensEditor itens={kitItens} onChange={setKitItens} candidatos={candidatosKit}
+                    nomeDe={id => produtoPorId(id)?.nome} estoqueVirtual={estoqueVirtualKit} />
                 )}
 
                 {/* Estoque — desabilitado se tem variações; o kit não tem estoque próprio */}

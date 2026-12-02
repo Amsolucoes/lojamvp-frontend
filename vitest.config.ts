@@ -5,12 +5,12 @@ export default defineConfig({
   resolve: { alias: { '@': '/src' } },
   test: {
     environment: 'node',
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.{ts,tsx}'],
     coverage: {
       provider: 'v8',
       reporter: ['text-summary', 'lcov'],
-      include: ['src/utils/**/*.ts'],
-      exclude: ['src/**/*.test.ts'],
+      include: ['src/utils/**/*.ts', 'src/components/KitItensEditor.tsx'],
+      exclude: ['src/**/*.test.{ts,tsx}'],
     },
   },
 })

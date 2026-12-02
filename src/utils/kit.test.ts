@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { descontoDoKit, estoqueDoKit, somaPrecosDoKit, validarItensDoKit } from './kit';
+import {
+  adicionarItemDoKit, removerItemDoKit, trocarProdutoDoItem, trocarQuantidadeDoItem,
+  descontoDoKit, estoqueDoKit, somaPrecosDoKit, validarItensDoKit } from './kit';
 
 const estoques: Record<string, number> = { a: 10, b: 7, c: 100, zero: 0, neg: -3 };
 const precos: Record<string, number> = { a: 10.5, b: 4, c: 2 };
@@ -78,5 +80,28 @@ describe('descontoDoKit', () => {
   it('devolve null quando não há como comparar', () => {
     expect(descontoDoKit(0, 100)).toBeNull();
     expect(descontoDoKit(80, 0)).toBeNull();
+  });
+});
+
+describe('edição da lista de itens', () => {
+  const lista = [{ produtoId: 'a', quantidade: 1 }, { produtoId: 'b', quantidade: 2 }];
+
+  it('adiciona uma linha vazia com quantidade 1, sem alterar a lista original', () => {
+    expect(adicionarItemDoKit(lista)).toEqual([...lista, { produtoId: '', quantidade: 1 }]);
+    expect(lista).toHaveLength(2);
+  });
+
+  it('remove só a linha pedida', () => {
+    expect(removerItemDoKit(lista, 0)).toEqual([{ produtoId: 'b', quantidade: 2 }]);
+    expect(removerItemDoKit(lista, 1)).toEqual([{ produtoId: 'a', quantidade: 1 }]);
+  });
+
+  it('troca o produto só da linha pedida', () => {
+    expect(trocarProdutoDoItem(lista, 1, 'c')).toEqual([{ produtoId: 'a', quantidade: 1 }, { produtoId: 'c', quantidade: 2 }]);
+  });
+
+  it('troca a quantidade só da linha pedida; campo vazio vira 0', () => {
+    expect(trocarQuantidadeDoItem(lista, 0, '5')).toEqual([{ produtoId: 'a', quantidade: 5 }, { produtoId: 'b', quantidade: 2 }]);
+    expect(trocarQuantidadeDoItem(lista, 0, '')).toEqual([{ produtoId: 'a', quantidade: 0 }, { produtoId: 'b', quantidade: 2 }]);
   });
 });

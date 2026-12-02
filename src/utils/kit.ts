@@ -35,3 +35,21 @@ export function descontoDoKit(precoKit: number, somaItens: number): { valor: num
   if (!(precoKit > 0) || !(somaItens > 0)) return null;
   return { valor: somaItens - precoKit, percentual: Math.round((1 - precoKit / somaItens) * 100) };
 }
+
+// ── Edição da lista de itens (sem mexer na lista original) ──
+export function adicionarItemDoKit(itens: ItemDoKit[]): ItemDoKit[] {
+  return [...itens, { produtoId: '', quantidade: 1 }];
+}
+
+export function removerItemDoKit(itens: ItemDoKit[], indice: number): ItemDoKit[] {
+  return itens.filter((_, i) => i !== indice);
+}
+
+export function trocarProdutoDoItem(itens: ItemDoKit[], indice: number, produtoId: string): ItemDoKit[] {
+  return itens.map((item, i) => (i === indice ? { ...item, produtoId } : item));
+}
+
+// Campo vazio vira 0 (a validação avisa antes de salvar)
+export function trocarQuantidadeDoItem(itens: ItemDoKit[], indice: number, texto: string): ItemDoKit[] {
+  return itens.map((item, i) => (i === indice ? { ...item, quantidade: texto === '' ? 0 : Number(texto) } : item));
+}
