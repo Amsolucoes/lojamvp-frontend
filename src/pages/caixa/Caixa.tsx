@@ -649,9 +649,9 @@ export function Caixa() {
     }));
   }
 
-  // Brinde só faz sentido em produto vendido por unidade (o fracionado é cobrado por peso/valor)
+  // Brinde só faz sentido em produto vendido por unidade (o fracionado é cobrado por peso/valor; o kit não entra como brinde)
   function podeSerBrinde(item: CarrinhoItem) {
-    return ehAdmin && item.tipo === 'produto' && item.tipoVenda !== 'fracionado';
+    return ehAdmin && item.tipo === 'produto' && item.tipoVenda !== 'fracionado' && item.tipoVenda !== 'kit';
   }
 
   function editarPreco(item: CarrinhoItem, novoPreco: number) {

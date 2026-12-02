@@ -2,10 +2,10 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Search, Edit2, Trash2, Package, X, ChevronDown, Barcode } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { Produto } from '../../types';
+import { Produto, ComponenteKit } from '../../types';
 import { api } from '../../services/api';
 import { totalVariacoes } from '../../utils/estoque';
-import { sufixoUnidade } from '../../utils/unidade';
+import { sufixoUnidade, somaPrecosDoKit, estoqueDoKit } from '../../utils/unidade';
 import { useToast } from '../../context/ToastContext';
 import { InputMoeda } from '../../components/InputMoeda';
 import './Produtos.css';
@@ -66,6 +66,7 @@ export function Produtos() {
   const [confirmDel, setDel]      = useState<string | null>(null);
   const [cats, setCats] = useState<{id: string; nome: string; tipoTamanho?: string; usaTamanho?: boolean; usaCor?: boolean; tamanhosPersonalizados?: string}[]>([]);
   const [variacoes, setVariacoes] = useState<Variacao[]>([]);
+  const [kitItens, setKitItens] = useState<ComponenteKit[]>([]); // itens do kit sendo editado (tipo de venda "kit")
   const [estoqueInicial, setEstoqueInicial] = useState(0); // estoque do produto quando o modal de edição abriu
   const [usarCodigoPorVariacao, setUsarCodigoPorVariacao] = useState(false);
   const [camposExtras, setCamposExtras] = useState<any[]>([]);
@@ -95,7 +96,13 @@ export function Produtos() {
   // Estoque calculado por variações
   const estoqueVariacoes    = variacoes.reduce((s, v) => s + v.estoque, 0);
   const estoqueMinVariacoes = variacoes.reduce((s, v) => s + v.estoqueMinimo, 0);
-  const temVarsNoModal      = temVariacoes && variacoes.length > 0;
+  const ehKit               = form.tipoVenda === 'kit';
+  const temVarsNoModal      = !ehKit && temVariacoes && variacoes.length > 0;
+  // Produtos que podem entrar num kit: ativos, que não sejam kits, nem o próprio kit, nem tenham grade (tamanho/cor)
+  const candidatosKit = produtos.filter(p => p.ativo && p.tipoVenda !== 'kit' && p.id !== editId && !(p.variacoes ?? []).some(v => v.ativo));
+  const produtoPorId = (id: string) => produtos.find(p => p.id === id);
+  const somaItensKit = somaPrecosDoKit(kitItens, id => produtoPorId(id)?.precoVenda ?? 0);
+  const estoqueVirtualKit = estoqueDoKit(kitItens, id => produtoPorId(id)?.estoque ?? 0);
 
   // Config da categoria selecionada
   const catAtual = cats.find(c => c.nome === form.categoria);
@@ -174,11 +181,16 @@ export function Produtos() {
     const qtd = selecionados.size;
     setAplicandoStatusLote(true);
     try {
-      await api.put('/api/produtos/status-em-lote', { ids: Array.from(selecionados), ativo });
+      const res = await api.put<{ atualizados?: number; ignorados?: number }>('/api/produtos/status-em-lote', { ids: Array.from(selecionados), ativo });
       await recarregar();
       setSelecionados(new Set());
       setConfirmStatusLote(null);
-      sucesso(`${qtd} produto(s) ${ativo ? 'ativado(s)' : 'inativado(s)'} com sucesso.`);
+      const ignorados = res?.ignorados ?? 0;
+      if (ignorados > 0) {
+        aviso(`${qtd - ignorados} produto(s) inativado(s). ${ignorados} não foi(ram) inativado(s) porque faz(em) parte de kit ativo: inative o kit antes.`);
+      } else {
+        sucesso(`${qtd} produto(s) ${ativo ? 'ativado(s)' : 'inativado(s)'} com sucesso.`);
+      }
     } catch (e) {
       erro('Erro ao atualizar produtos: ' + (e as Error).message);
     } finally {
@@ -270,6 +282,7 @@ export function Produtos() {
     setForm({ ...EMPTY, categoria: catInicial?.nome ?? '' });
     setTipoTamanho(catInicial?.tipoTamanho ?? 'letra');
     setVariacoes([]);
+    setKitItens([]);
     setUsarCodigoPorVariacao(false);
     setEditId(null);
     setModal('novo');
@@ -277,6 +290,7 @@ export function Produtos() {
 
   function abrirEditar(p: Produto) {
     setForm({ ...p });
+    setKitItens((p.componentes ?? []).map(c => ({ produtoId: c.produtoId, quantidade: c.quantidade })));
     setEstoqueInicial(p.estoque ?? 0);
     setEditId(p.id);
     setModal('editar');
@@ -329,25 +343,32 @@ export function Produtos() {
 
   async function salvar() {
     if (!form.nome.trim()) return;
+    if (ehKit) {
+      if (kitItens.length < 2) { aviso('O kit precisa ter pelo menos 2 itens.'); return; }
+      if (kitItens.some(i => !i.produtoId)) { aviso('Escolha o produto de cada item do kit.'); return; }
+      if (kitItens.some(i => !(Number(i.quantidade) >= 1) || !Number.isInteger(Number(i.quantidade)))) { aviso('A quantidade de cada item do kit deve ser um número inteiro maior que zero.'); return; }
+    }
     try {
       let produtoId: string;
+      // O kit não tem estoque próprio nem grade: só vai a lista de itens
+      const corpo = ehKit ? { ...form, estoque: 0, componentes: kitItens.map(i => ({ produtoId: i.produtoId, quantidade: Number(i.quantidade) })) } : form;
       if (modal === 'novo') {
-        const novo = await api.post<any>('/api/produtos', form);
+        const novo = await api.post<any>('/api/produtos', corpo);
         produtoId = novo.id;
       } else if (editId) {
-        await api.put(`/api/produtos/${editId}`, form);
+        await api.put(`/api/produtos/${editId}`, corpo);
         produtoId = editId;
         // O cadastro não altera o estoque: se o campo foi mudado, registra como ajuste (com histórico), como na tela Estoque.
         // Produto com grade tem o estoque calculado pelas variações, então não entra aqui.
         const novoEstoque = Number(form.estoque) || 0;
-        if (!temVarsNoModal && novoEstoque !== estoqueInicial) {
+        if (!ehKit && !temVarsNoModal && novoEstoque !== estoqueInicial) {
           await api.post('/api/estoque/ajuste', {
             produtoId: editId, quantidade: novoEstoque, tipo: 'ajuste', observacao: 'Ajuste pelo cadastro do produto',
           });
         }
       } else return;
 
-      for (const v of variacoes) {
+      for (const v of ehKit ? [] : variacoes) {
         const payload = usarCodigoPorVariacao ? v : { ...v, codigoBarras: '' };
         if (v.id) await api.put(`/api/produtos/${produtoId}/variacoes/${v.id}`, payload);
         else      await api.post(`/api/produtos/${produtoId}/variacoes`, payload);
@@ -865,11 +886,12 @@ export function Produtos() {
                   <label className="form-label">Tipo de venda</label>
                   <select value={form.tipoVenda ?? 'unidade'} onChange={e => {
                       const tv = e.target.value;
-                      setForm(f => ({ ...f, tipoVenda: tv, unidadeMedida: tv === 'unidade' ? 'un' : tv === 'par' ? 'par' : (f.unidadeMedida === 'un' || f.unidadeMedida === 'par' ? 'kg' : f.unidadeMedida) }));
+                      setForm(f => ({ ...f, tipoVenda: tv, unidadeMedida: tv === 'unidade' || tv === 'kit' ? 'un' : tv === 'par' ? 'par' : (f.unidadeMedida === 'un' || f.unidadeMedida === 'par' ? 'kg' : f.unidadeMedida) }));
                     }}>
                     <option value="unidade">Por unidade</option>
                     <option value="par">Por par (brincos, meias...)</option>
                     <option value="fracionado">Fracionado (peso/volume)</option>
+                    <option value="kit">Kit promocional (vários produtos)</option>
                   </select>
                 </div>
                 {form.tipoVenda === 'fracionado' && (
@@ -884,6 +906,7 @@ export function Produtos() {
                     </select>
                   </div>
                 )}
+                {!ehKit && (
                 <div className="form-group">
                   <label className="form-label">
                     Preço de custo (R$){form.tipoVenda === 'fracionado' ? ` por ${form.unidadeMedida}` : ''}
@@ -891,15 +914,61 @@ export function Produtos() {
                   <InputMoeda value={form.precoCusto} placeholder="0,00"
                     onChange={v => setForm(f => ({ ...f, precoCusto: v }))} />
                 </div>
+                )}
                 <div className="form-group">
                   <label className="form-label">
                     Preço de venda (R$){form.tipoVenda === 'fracionado' ? ` por ${form.unidadeMedida}` : ''}
                   </label>
                   <InputMoeda value={form.precoVenda} placeholder="0,00"
                     onChange={v => setForm(f => ({ ...f, precoVenda: v }))} />
+                  {ehKit && kitItens.length > 0 && (
+                    <p style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 4 }}>
+                      Soma dos itens separados: <strong>{fmt(somaItensKit)}</strong>
+                      {form.precoVenda > 0 && somaItensKit > 0 && (
+                        form.precoVenda < somaItensKit
+                          ? ` — desconto de ${fmt(somaItensKit - form.precoVenda)} (${Math.round((1 - form.precoVenda / somaItensKit) * 100)}%)`
+                          : form.precoVenda > somaItensKit ? ' — o kit está mais caro que os itens separados' : ' — sem desconto'
+                      )}
+                    </p>
+                  )}
                 </div>
 
-                {/* Estoque — desabilitado se tem variações */}
+                {/* Itens do kit */}
+                {ehKit && (
+                  <div style={{ gridColumn: '1/-1' }}>
+                    <label className="form-label">Itens do kit (mínimo 2)</label>
+                    {kitItens.map((item, idx) => (
+                      <div key={idx} style={{ display: 'flex', gap: 8, marginBottom: 8, alignItems: 'center' }}>
+                        <select style={{ flex: 1 }} value={item.produtoId}
+                          onChange={e => setKitItens(l => l.map((x, i) => i === idx ? { ...x, produtoId: e.target.value } : x))}>
+                          <option value="">Escolha o produto…</option>
+                          {candidatosKit.map(p => (
+                            <option key={p.id} value={p.id}>{p.nome} — {fmt(p.precoVenda)} ({p.estoque} em estoque)</option>
+                          ))}
+                          {item.produtoId && !candidatosKit.some(p => p.id === item.produtoId) && (
+                            <option value={item.produtoId}>{produtoPorId(item.produtoId)?.nome ?? 'Produto'}</option>
+                          )}
+                        </select>
+                        <input type="number" min={1} step={1} style={{ width: 80 }} value={item.quantidade}
+                          title="Quantidade deste produto em cada kit"
+                          onChange={e => setKitItens(l => l.map((x, i) => i === idx ? { ...x, quantidade: e.target.value === '' ? 0 : +e.target.value } : x))} />
+                        <button type="button" className="btn-secondary" title="Remover item"
+                          onClick={() => setKitItens(l => l.filter((_, i) => i !== idx))}><X size={14} /></button>
+                      </div>
+                    ))}
+                    <button type="button" className="btn-secondary"
+                      onClick={() => setKitItens(l => [...l, { produtoId: '', quantidade: 1 }])}>
+                      <Plus size={14} /> Adicionar item
+                    </button>
+                    <p style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 6 }}>
+                      O kit não tem estoque próprio: cada venda baixa o estoque de cada item. Dá para montar agora: <strong>{estoqueVirtualKit} kit(s)</strong>.
+                      O preço de custo do kit é a soma do custo dos itens.
+                    </p>
+                  </div>
+                )}
+
+                {/* Estoque — desabilitado se tem variações; o kit não tem estoque próprio */}
+                {!ehKit && (<>
                 <div className="form-group">
                   <label className="form-label">
                     Estoque atual{form.tipoVenda === 'fracionado' ? ` (${form.unidadeMedida})` : ''}
@@ -922,6 +991,7 @@ export function Produtos() {
                     style={temVarsNoModal ? { opacity: 0.5, cursor: 'not-allowed' } : {}} />
                   {temVarsNoModal && <p style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 4 }}>Calculado pela grade</p>}
                 </div>
+                </>)}
 
                 <div className="form-group" style={{ gridColumn: '1/-1' }}>
                   <label className="form-label">Descrição</label>
@@ -939,7 +1009,7 @@ export function Produtos() {
                 </div>
 
                 {/* Variações */}
-                {!catSemGrade && (
+                {!catSemGrade && !ehKit && (
                   <div className="variacoes-secao" style={{ gridColumn: '1/-1' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
                       <label className="form-label" style={{ margin: 0 }}>
