@@ -5,7 +5,8 @@ import { useApp } from '../../context/AppContext';
 import { Produto, ComponenteKit } from '../../types';
 import { api } from '../../services/api';
 import { totalVariacoes } from '../../utils/estoque';
-import { sufixoUnidade, somaPrecosDoKit, estoqueDoKit } from '../../utils/unidade';
+import { sufixoUnidade } from '../../utils/unidade';
+import { somaPrecosDoKit, estoqueDoKit, validarItensDoKit, descontoDoKit } from '../../utils/kit';
 import { useToast } from '../../context/ToastContext';
 import { InputMoeda } from '../../components/InputMoeda';
 import './Produtos.css';
@@ -102,6 +103,7 @@ export function Produtos() {
   const candidatosKit = produtos.filter(p => p.ativo && p.tipoVenda !== 'kit' && p.id !== editId && !(p.variacoes ?? []).some(v => v.ativo));
   const produtoPorId = (id: string) => produtos.find(p => p.id === id);
   const somaItensKit = somaPrecosDoKit(kitItens, id => produtoPorId(id)?.precoVenda ?? 0);
+  const descontoKit = descontoDoKit(form.precoVenda, somaItensKit);
   const estoqueVirtualKit = estoqueDoKit(kitItens, id => produtoPorId(id)?.estoque ?? 0);
 
   // Config da categoria selecionada
@@ -343,11 +345,8 @@ export function Produtos() {
 
   async function salvar() {
     if (!form.nome.trim()) return;
-    if (ehKit) {
-      if (kitItens.length < 2) { aviso('O kit precisa ter pelo menos 2 itens.'); return; }
-      if (kitItens.some(i => !i.produtoId)) { aviso('Escolha o produto de cada item do kit.'); return; }
-      if (kitItens.some(i => !(Number(i.quantidade) >= 1) || !Number.isInteger(Number(i.quantidade)))) { aviso('A quantidade de cada item do kit deve ser um número inteiro maior que zero.'); return; }
-    }
+    const erroKit = ehKit ? validarItensDoKit(kitItens) : null;
+    if (erroKit) { aviso(erroKit); return; }
     try {
       let produtoId: string;
       // O kit não tem estoque próprio nem grade: só vai a lista de itens
@@ -924,10 +923,10 @@ export function Produtos() {
                   {ehKit && kitItens.length > 0 && (
                     <p style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 4 }}>
                       Soma dos itens separados: <strong>{fmt(somaItensKit)}</strong>
-                      {form.precoVenda > 0 && somaItensKit > 0 && (
-                        form.precoVenda < somaItensKit
-                          ? ` — desconto de ${fmt(somaItensKit - form.precoVenda)} (${Math.round((1 - form.precoVenda / somaItensKit) * 100)}%)`
-                          : form.precoVenda > somaItensKit ? ' — o kit está mais caro que os itens separados' : ' — sem desconto'
+                      {descontoKit && (
+                        descontoKit.valor > 0
+                          ? ` — desconto de ${fmt(descontoKit.valor)} (${descontoKit.percentual}%)`
+                          : descontoKit.valor < 0 ? ' — o kit está mais caro que os itens separados' : ' — sem desconto'
                       )}
                     </p>
                   )}

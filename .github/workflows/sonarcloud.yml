@@ -19,6 +19,16 @@ jobs:
         if: steps.seg.outputs.ok == 'true'
         with:
           fetch-depth: 0
+      - uses: actions/setup-node@v4
+        if: steps.seg.outputs.ok == 'true'
+        with:
+          node-version: 20
+          cache: npm
+      - name: Testes com cobertura
+        if: steps.seg.outputs.ok == 'true'
+        run: |
+          npm ci
+          npm run test:cobertura
       - uses: SonarSource/sonarqube-scan-action@v5
         if: steps.seg.outputs.ok == 'true'
         env:
