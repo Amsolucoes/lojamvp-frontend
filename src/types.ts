@@ -12,6 +12,15 @@ export interface ProdutoVariacao {
   ativo: boolean;
 }
 
+// Item de um kit promocional: o produto e quantas unidades dele entram em cada kit
+export interface ComponenteKit {
+  produtoId: string;
+  quantidade: number;
+  nome?: string;        // só na resposta da API
+  precoVenda?: number;  // só na resposta da API
+  estoque?: number;     // só na resposta da API
+}
+
 export interface Produto {
   id: string;
   nome: string;
@@ -31,6 +40,8 @@ export interface Produto {
   fornecedorId?: string | null;
   nomeFornecedor?: string | null;
   variacoes?: ProdutoVariacao[];
+  componentes?: ComponenteKit[] | null;       // só nos kits (tipoVenda === 'kit')
+  somaPrecosComponentes?: number | null;      // quanto custariam os itens do kit comprados separados
 }
 
 // ── Cliente ───────────────────────────────────────────────────────

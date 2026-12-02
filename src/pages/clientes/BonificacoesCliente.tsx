@@ -155,7 +155,7 @@ export function BonificacoesCliente({ cliente, onMudou }: { cliente: Cliente; on
                 <label className="form-label">Produto</label>
                 <select value={produtoId} onChange={e => escolherProduto(e.target.value)} autoFocus>
                   <option value="">Escolha o produto…</option>
-                  {produtos.filter(p => p.ativo).map(p => (
+                  {produtos.filter(p => p.ativo && p.tipoVenda !== 'kit').map(p => (
                     <option key={p.id} value={p.id}>{p.nome}</option>
                   ))}
                 </select>

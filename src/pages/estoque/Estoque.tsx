@@ -35,7 +35,8 @@ function fmtQtd(p: any, valor?: number): string {
 }
 
 export function Estoque() {
-  const { produtos, movimentos, ajustarEstoque, recarregar } = useApp();
+  const { produtos: todosProdutos, movimentos, ajustarEstoque, recarregar } = useApp();
+  const produtos = todosProdutos.filter(p => p.tipoVenda !== 'kit'); // o kit não tem estoque próprio: o estoque dele é o dos itens
   const { erro: toastErro, sucesso } = useToast();
   const [aba, setAba]             = useState<AbaEstoque>('visao-geral');
   const [busca, setBusca]         = useState('');
