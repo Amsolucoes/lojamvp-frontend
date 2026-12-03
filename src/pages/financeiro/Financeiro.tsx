@@ -4,7 +4,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Plus, X, Wallet, Tag, Trash2, Check, ChevronLeft, ChevronRight, Settings, TrendingUp, TrendingDown, CreditCard, BarChart3, RotateCcw, Loader2, Printer, ListChecks } from 'lucide-react';
 import { PagarLoteModal, rotuloForma } from './PagarLoteModal';
 import { ParcelasModal } from './ParcelasModal';
-import { ParcelarSaldoModal } from './ParcelarSaldoModal';
+import { ParcelarSaldoAcao } from './ParcelarSaldoModal';
 import { PrimeirosPassosFinanceiro } from './PrimeirosPassosFinanceiro';
 import { api } from '../../services/api';
 import { AutocompleteInput } from '../../components/AutocompleteInput';
@@ -851,7 +851,6 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
   const [editandoItemCartao, setEditandoItemCartao] = useState<ItemFaturaDetalhe | null>(null);
   const [formEditItemCartao, setFormEditItemCartao] = useState({ descricao: '', valor: '', dataCompra: '', categoriaId: '', observacao: '' });
   const [confirmExcluirItemCartao, setConfirmExcluirItemCartao] = useState<ItemFaturaDetalhe | null>(null);
-  const [parcelandoSaldo, setParcelandoSaldo] = useState<ItemFaturaDetalhe | null>(null);
 
   async function pagarFaturaModal(modo: string, extra?: any) {
     if (!faturaAberta) return;
@@ -1975,10 +1974,8 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
                               )
                             ) : (
                               <div style={{ display: 'flex', gap: 2, flexShrink: 0 }}>
-                                {i.ehJurosRotativo && (
-                                  <button className="btn-ghost" style={{ padding: '4px 6px', fontSize: 11 }} title="Parcelar este saldo com o valor da parcela do banco"
-                                    onClick={() => setParcelandoSaldo(i)}>Parcelar</button>
-                                )}
+                                {i.ehJurosRotativo && faturaAberta && <ParcelarSaldoAcao item={i} cartaoNome={faturaAberta.nome} faturaAno={faturaAno} faturaMes={faturaMes}
+                                  onConcluido={() => { carregarFatura(faturaAberta.id, faturaAno, faturaMes); carregarLancamentos(); carregarResumo(); }} />}
                                 <button className="btn-ghost" style={{ padding: 4 }} onClick={() => abrirEditarItemCartao(i)}>✎</button>
                                 <button className="btn-ghost" style={{ padding: 4, color: 'var(--red)' }} onClick={() => setConfirmExcluirItemCartao(i)}><Trash2 size={13} /></button>
                               </div>
@@ -2270,21 +2267,6 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
             </div>
           </div>
         </div>
-      )}
-
-      {parcelandoSaldo && faturaAberta && (
-        <ParcelarSaldoModal
-          saldo={parcelandoSaldo}
-          cartaoNome={faturaAberta.nome}
-          mesPadrao={`${faturaMes === 12 ? faturaAno + 1 : faturaAno}-${String(faturaMes === 12 ? 1 : faturaMes + 1).padStart(2, '0')}`}
-          onClose={() => setParcelandoSaldo(null)}
-          onConcluido={() => {
-            setParcelandoSaldo(null);
-            carregarFatura(faturaAberta.id, faturaAno, faturaMes);
-            carregarLancamentos();
-            carregarResumo();
-          }}
-        />
       )}
 
       {/* Modal editar item do cartão */}
