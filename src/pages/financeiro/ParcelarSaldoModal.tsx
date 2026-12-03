@@ -73,6 +73,9 @@ export function ParcelarSaldoModal({ saldo, cartaoNome, mesPadrao, onClose, onCo
               <input type="month" value={primeiraParcela} onChange={e => setPrimeiraParcela(e.target.value)} />
               <span style={{ fontSize: 11, color: 'var(--text-3)' }}>O dia vem do vencimento do cartão.</span>
             </div>
+            <p style={{ fontSize: 11, color: 'var(--text-3)' }}>
+              Depois de parcelar, não desfaça o pagamento parcial da fatura anterior: as parcelas ficam independentes e seriam cobradas em duplicidade.
+            </p>
             {pronto && (
               <div style={{ fontSize: 13, background: 'var(--bg-2, rgba(128,128,128,.1))', borderRadius: 8, padding: 10 }}>
                 <div>Total parcelado: <strong>{n}x {fmt(valorParcela)} = {fmt(total)}</strong></div>
