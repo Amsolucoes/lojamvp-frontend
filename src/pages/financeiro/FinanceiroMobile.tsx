@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { LayoutDashboard, ArrowDownCircle, ArrowUpCircle, CreditCard, Wallet, Menu, X, LogOut, HelpCircle, Settings, Plus, Check, Trash2, ChevronLeft, ChevronRight, BarChart3, TrendingUp, TrendingDown, RotateCcw, Loader2, Bell, Printer, ListChecks } from 'lucide-react';
 import { PagarLoteModal, rotuloForma } from './PagarLoteModal';
 import { ParcelasModal } from './ParcelasModal';
+import { ParcelarSaldoModal } from './ParcelarSaldoModal';
 import { PrimeirosPassosFinanceiro } from './PrimeirosPassosFinanceiro';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -58,7 +59,7 @@ interface LinhaReceber {
 }
 interface Categoria { id: string; nome: string; tipo: string; icone: string | null; }
 interface Cartao { id: string; nome: string; limite: number; diaFechamento: number; diaVencimento: number; contaBancariaId: string; ativo: boolean; taxaJurosMensal: number; bandeira?: string | null; }
-interface ItemFaturaDetalhe { id: string; descricao: string; valor: number; dataCompra: string; categoriaNome: string | null; categoriaId: string | null; modo: string; observacao: string | null; numeroParcela: number | null; totalParcelas: number | null; }
+interface ItemFaturaDetalhe { id: string; descricao: string; valor: number; dataCompra: string; categoriaNome: string | null; categoriaId: string | null; modo: string; observacao: string | null; numeroParcela: number | null; totalParcelas: number | null; ehJurosRotativo?: boolean; }
 interface AntecipadoItem { id: string; valor: number; data: string; contaBancariaId: string; observacao: string | null; }
 interface ItemCategoriaBalanco { nome: string; icone: string; valor: number; valorCartao?: number; valorAvulso?: number; }
 interface Balanco { receitas: ItemCategoriaBalanco[]; despesas: ItemCategoriaBalanco[]; despesasDesmembradas?: ItemCategoriaBalanco[]; totalReceitas: number; totalDespesas: number; saldo: number; }
@@ -230,6 +231,7 @@ export function FinanceiroMobile() {
   const [editandoItemCartao, setEditandoItemCartao] = useState<ItemFaturaDetalhe | null>(null);
   const [formEditItemCartao, setFormEditItemCartao] = useState({ descricao: '', valor: '', dataCompra: '', categoriaId: '', categoriaTexto: '' });
   const [confirmExcluirItemCartao, setConfirmExcluirItemCartao] = useState<ItemFaturaDetalhe | null>(null);
+  const [parcelandoSaldo, setParcelandoSaldo] = useState<ItemFaturaDetalhe | null>(null);
   const [modalPagarFatura, setModalPagarFatura] = useState(false);
   const [formPagFatura, setFormPagFatura] = useState({
     modo: 'total' as 'total' | 'parcial' | 'parcelado', valorPago: '', totalParcelas: '3',
@@ -2561,7 +2563,11 @@ export function FinanceiroMobile() {
                                 )
                               ) : (
                                 <div style={{ display: 'flex', gap: 2 }}>
-                                  <button className="btn-ghost" style={{ padding: 4 }} onClick={() => abrirEditarItemCartao(i)}>✎</button>
+                                  {i.ehJurosRotativo && (
+                                  <button className="btn-ghost" style={{ padding: '4px 6px', fontSize: 11 }} title="Parcelar este saldo com o valor da parcela do banco"
+                                    onClick={() => setParcelandoSaldo(i)}>Parcelar</button>
+                                )}
+                                <button className="btn-ghost" style={{ padding: 4 }} onClick={() => abrirEditarItemCartao(i)}>✎</button>
                                   <button className="btn-ghost" style={{ padding: 4, color: 'var(--red)' }} onClick={() => setConfirmExcluirItemCartao(i)}><Trash2 size={13} /></button>
                                 </div>
                               )}
@@ -2632,6 +2638,20 @@ export function FinanceiroMobile() {
             </div>
           </div>
         </div>
+      )}
+
+      {parcelandoSaldo && faturaAberta && (
+        <ParcelarSaldoModal
+          saldo={parcelandoSaldo}
+          cartaoNome={faturaAberta.nome}
+          mesPadrao={`${faturaMes === 12 ? faturaAno + 1 : faturaAno}-${String(faturaMes === 12 ? 1 : faturaMes + 1).padStart(2, '0')}`}
+          onClose={() => setParcelandoSaldo(null)}
+          onConcluido={() => {
+            setParcelandoSaldo(null);
+            carregarFatura(faturaAberta.id, faturaAno, faturaMes);
+            carregarCartoes();
+          }}
+        />
       )}
 
       {editandoItemCartao && (
