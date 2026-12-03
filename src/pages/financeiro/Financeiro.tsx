@@ -1975,7 +1975,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
                             ) : (
                               <div style={{ display: 'flex', gap: 2, flexShrink: 0 }}>
                                 {i.ehJurosRotativo && faturaAberta && <ParcelarSaldoAcao item={i} cartaoNome={faturaAberta.nome} faturaAno={faturaAno} faturaMes={faturaMes}
-                                  onConcluido={() => { carregarFatura(faturaAberta.id, faturaAno, faturaMes); carregarLancamentos(); carregarResumo(); }} />}
+                                  onConcluido={() => { void carregarFatura(faturaAberta.id, faturaAno, faturaMes); void carregarLancamentos(); void carregarResumo(); }} />}
                                 <button className="btn-ghost" style={{ padding: 4 }} onClick={() => abrirEditarItemCartao(i)}>✎</button>
                                 <button className="btn-ghost" style={{ padding: 4, color: 'var(--red)' }} onClick={() => setConfirmExcluirItemCartao(i)}><Trash2 size={13} /></button>
                               </div>

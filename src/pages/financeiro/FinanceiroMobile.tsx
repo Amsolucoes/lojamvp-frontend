@@ -2563,7 +2563,7 @@ export function FinanceiroMobile() {
                               ) : (
                                 <div style={{ display: 'flex', gap: 2 }}>
                                 {i.ehJurosRotativo && faturaAberta && <ParcelarSaldoAcao item={i} cartaoNome={faturaAberta.nome} faturaAno={faturaAno} faturaMes={faturaMes}
-                                  onConcluido={() => { carregarFatura(faturaAberta.id, faturaAno, faturaMes); carregarCartoes(); }} />}
+                                  onConcluido={() => { void carregarFatura(faturaAberta.id, faturaAno, faturaMes); carregarCartoes(); }} />}
                                 <button className="btn-ghost" style={{ padding: 4 }} onClick={() => abrirEditarItemCartao(i)}>✎</button>
                                   <button className="btn-ghost" style={{ padding: 4, color: 'var(--red)' }} onClick={() => setConfirmExcluirItemCartao(i)}><Trash2 size={13} /></button>
                                 </div>
