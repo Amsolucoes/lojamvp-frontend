@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { LayoutDashboard, ArrowDownCircle, ArrowUpCircle, CreditCard, Wallet, Menu, X, LogOut, HelpCircle, Settings, Plus, Check, Trash2, ChevronLeft, ChevronRight, BarChart3, TrendingUp, TrendingDown, RotateCcw, Loader2, Bell, Printer, ListChecks } from 'lucide-react';
 import { PagarLoteModal, rotuloForma } from './PagarLoteModal';
 import { ParcelasModal } from './ParcelasModal';
+import { ParcelarSaldoAcao } from './ParcelarSaldoModal';
 import { PrimeirosPassosFinanceiro } from './PrimeirosPassosFinanceiro';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -58,7 +59,7 @@ interface LinhaReceber {
 }
 interface Categoria { id: string; nome: string; tipo: string; icone: string | null; }
 interface Cartao { id: string; nome: string; limite: number; diaFechamento: number; diaVencimento: number; contaBancariaId: string; ativo: boolean; taxaJurosMensal: number; bandeira?: string | null; }
-interface ItemFaturaDetalhe { id: string; descricao: string; valor: number; dataCompra: string; categoriaNome: string | null; categoriaId: string | null; modo: string; observacao: string | null; numeroParcela: number | null; totalParcelas: number | null; }
+interface ItemFaturaDetalhe { id: string; descricao: string; valor: number; dataCompra: string; categoriaNome: string | null; categoriaId: string | null; modo: string; observacao: string | null; numeroParcela: number | null; totalParcelas: number | null; ehJurosRotativo?: boolean; }
 interface AntecipadoItem { id: string; valor: number; data: string; contaBancariaId: string; observacao: string | null; }
 interface ItemCategoriaBalanco { nome: string; icone: string; valor: number; valorCartao?: number; valorAvulso?: number; }
 interface Balanco { receitas: ItemCategoriaBalanco[]; despesas: ItemCategoriaBalanco[]; despesasDesmembradas?: ItemCategoriaBalanco[]; totalReceitas: number; totalDespesas: number; saldo: number; }
@@ -2561,7 +2562,9 @@ export function FinanceiroMobile() {
                                 )
                               ) : (
                                 <div style={{ display: 'flex', gap: 2 }}>
-                                  <button className="btn-ghost" style={{ padding: 4 }} onClick={() => abrirEditarItemCartao(i)}>✎</button>
+                                {i.ehJurosRotativo && faturaAberta && <ParcelarSaldoAcao item={i} cartaoNome={faturaAberta.nome} faturaAno={faturaAno} faturaMes={faturaMes}
+                                  onConcluido={() => { void carregarFatura(faturaAberta.id, faturaAno, faturaMes); carregarCartoes(); }} />}
+                                <button className="btn-ghost" style={{ padding: 4 }} onClick={() => abrirEditarItemCartao(i)}>✎</button>
                                   <button className="btn-ghost" style={{ padding: 4, color: 'var(--red)' }} onClick={() => setConfirmExcluirItemCartao(i)}><Trash2 size={13} /></button>
                                 </div>
                               )}

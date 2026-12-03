@@ -4,6 +4,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Plus, X, Wallet, Tag, Trash2, Check, ChevronLeft, ChevronRight, Settings, TrendingUp, TrendingDown, CreditCard, BarChart3, RotateCcw, Loader2, Printer, ListChecks } from 'lucide-react';
 import { PagarLoteModal, rotuloForma } from './PagarLoteModal';
 import { ParcelasModal } from './ParcelasModal';
+import { ParcelarSaldoAcao } from './ParcelarSaldoModal';
 import { PrimeirosPassosFinanceiro } from './PrimeirosPassosFinanceiro';
 import { api } from '../../services/api';
 import { AutocompleteInput } from '../../components/AutocompleteInput';
@@ -96,6 +97,7 @@ interface ItemFaturaDetalhe {
   categoriaId: string | null;
   modo: string;
   observacao: string | null;
+  ehJurosRotativo?: boolean;
 }
 
 const fmt = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -1972,6 +1974,8 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
                               )
                             ) : (
                               <div style={{ display: 'flex', gap: 2, flexShrink: 0 }}>
+                                {i.ehJurosRotativo && faturaAberta && <ParcelarSaldoAcao item={i} cartaoNome={faturaAberta.nome} faturaAno={faturaAno} faturaMes={faturaMes}
+                                  onConcluido={() => { void carregarFatura(faturaAberta.id, faturaAno, faturaMes); void carregarLancamentos(); void carregarResumo(); }} />}
                                 <button className="btn-ghost" style={{ padding: 4 }} onClick={() => abrirEditarItemCartao(i)}>✎</button>
                                 <button className="btn-ghost" style={{ padding: 4, color: 'var(--red)' }} onClick={() => setConfirmExcluirItemCartao(i)}><Trash2 size={13} /></button>
                               </div>

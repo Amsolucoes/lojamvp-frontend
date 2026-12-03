@@ -9,7 +9,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text-summary', 'lcov'],
-      include: ['src/utils/**/*.ts', 'src/components/KitItensEditor.tsx'],
+      include: ['src/utils/**/*.ts', 'src/components/KitItensEditor.tsx', 'src/pages/financeiro/ParcelarSaldoModal.tsx'],
       exclude: ['src/**/*.test.{ts,tsx}'],
     },
   },
