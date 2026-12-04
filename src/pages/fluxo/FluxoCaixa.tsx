@@ -1,9 +1,12 @@
 import { useState, useEffect, useMemo, ReactNode } from 'react';
-import { TrendingUp, TrendingDown, DollarSign, ChevronLeft, ChevronRight, Calendar, X, Trash2, Printer } from 'lucide-react';
+import { TrendingUp, TrendingDown, DollarSign, ChevronLeft, ChevronRight, Calendar, X, Trash2, Printer, ArchiveRestore } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { api } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { InputMoeda } from '../../components/InputMoeda';
+import { ItensDaVenda } from '../../components/ItensDaVenda';
+import { VendasExcluidas } from './VendasExcluidas';
+import { podeCancelarItem, itensAtivos } from '../../utils/vendasCanceladas';
 import './FluxoCaixa.css';
 
 function fmt(n: number) {
@@ -42,7 +45,7 @@ function fmtDia(date: Date) {
 
 function calcularCustoVenda(v: any, produtos: any[]): number {
   return v.itens.reduce((s: number, i: any) => {
-    if (i.servicoId) return s; // serviços não têm custo de produto
+    if (i.servicoId || i.cancelado) return s; // serviços não têm custo de produto; item cancelado não custou nada
     const prod = produtos.find((p: any) => p.id === i.produtoId);
     return s + (prod ? prod.precoCusto * i.quantidade : 0);
   }, 0);
@@ -98,6 +101,8 @@ export function FluxoCaixa() {
   const [confirmDelMovimento, setConfirmDelMovimento] = useState<MovimentoCaixa | null>(null);
   const [confirmDelVenda, setConfirmDelVenda] = useState<{ id: string; hora: string; total: number; data: Date } | null>(null);
   const [excluindoVenda, setExcluindoVenda] = useState(false);
+  const [confirmCancelItem, setConfirmCancelItem] = useState<{ vendaId: string; itemId: string; nome: string } | null>(null);
+  const [cancelandoItem, setCancelandoItem] = useState(false);
 
   function carregarMovimentos() {
     api.get<MovimentoCaixa[]>('/api/movimentos-caixa').then(setMovimentos).catch(() => {});
@@ -183,6 +188,21 @@ export function FluxoCaixa() {
     }
   }
 
+  async function cancelarItemDaVenda() {
+    if (!confirmCancelItem) return;
+    setCancelandoItem(true);
+    try {
+      const r = await api.post<{ mensagem: string }>(`/api/vendas/${confirmCancelItem.vendaId}/itens/${confirmCancelItem.itemId}/cancelar`, {});
+      await recarregar(true);
+      toastSucesso(r.mensagem);
+      setConfirmCancelItem(null);
+    } catch (e) {
+      toastErro((e as Error).message);
+    } finally {
+      setCancelandoItem(false);
+    }
+  }
+
   function fmtQtdItem(produtoId: string, qtd: number): string {
     const prod = produtos.find(p => p.id === produtoId);
     if (prod?.tipoVenda === 'fracionado') {
@@ -193,7 +213,7 @@ export function FluxoCaixa() {
 
   const hoje = new Date();
 
-  const [aba, setAba]       = useState<'hoje' | 'diario' | 'mensal'>('hoje');
+  const [aba, setAba]       = useState<'hoje' | 'diario' | 'mensal' | 'excluidas'>('hoje');
   const [mesRef, setMesRef] = useState(hoje.getMonth());
   const [anoRef, setAnoRef] = useState(hoje.getFullYear());
   const [diaDetalhado, setDiaDetalhado] = useState<Date | null>(null);
@@ -358,11 +378,17 @@ export function FluxoCaixa() {
           <button className={`cat-tab${aba === 'mensal' ? ' active' : ''}`} onClick={() => setAba('mensal')}>
             <TrendingUp size={13} /> Mensal
           </button>
+          <button className={`cat-tab${aba === 'excluidas' ? ' active' : ''}`} onClick={() => setAba('excluidas')}>
+            <ArchiveRestore size={13} style={{ verticalAlign: -2 }} /> Vendas excluídas
+          </button>
           <button className="cat-tab" onClick={() => window.print()}>
             <Printer size={13} style={{ verticalAlign: -2 }} /> Imprimir
           </button>
         </div>
       </div>
+
+      {/* ── VENDAS EXCLUÍDAS ── */}
+      {aba === 'excluidas' && <VendasExcluidas />}
 
       {/* ── HOJE ── */}
       {aba === 'hoje' && (
@@ -445,9 +471,9 @@ export function FluxoCaixa() {
                             {v.origemNome ? <span className="badge badge-accent">{v.origemNome}</span> : <span style={{ color: 'var(--text-3)' }}>—</span>}
                           </td>
                           <td style={{ fontSize: 12, color: 'var(--text-2)' }}>
-                            {v.itens.map(i => (
-                              <div key={i.produtoId}>{i.nomeProduto} ×{fmtQtdItem(i.produtoId, i.quantidade)}</div>
-                            ))}
+                            <ItensDaVenda itens={v.itens} formatarQtd={i => fmtQtdItem(i.produtoId, i.quantidade)}
+                          onCancelar={i => setConfirmCancelItem({ vendaId: v.id, itemId: i.id!, nome: i.nomeProduto })}
+                          podeCancelar={i => !!i.id && podeCancelarItem(v.itens, i)} />
                           </td>
                           <td>
                             {renderFormas(v)}
@@ -496,9 +522,9 @@ export function FluxoCaixa() {
                         </div>
                       )}
                       <div style={{ marginTop: 6, fontSize: 12, color: 'var(--text-2)' }}>
-                        {v.itens.map(i => (
-                          <div key={i.produtoId}>{i.nomeProduto} ×{fmtQtdItem(i.produtoId, i.quantidade)}</div>
-                        ))}
+                        <ItensDaVenda itens={v.itens} formatarQtd={i => fmtQtdItem(i.produtoId, i.quantidade)}
+                          onCancelar={i => setConfirmCancelItem({ vendaId: v.id, itemId: i.id!, nome: i.nomeProduto })}
+                          podeCancelar={i => !!i.id && podeCancelarItem(v.itens, i)} />
                       </div>
                       <div style={{ marginTop: 6 }}>
                         {renderFormas(v)}
@@ -542,7 +568,7 @@ export function FluxoCaixa() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span style={{ fontSize: 13, color: 'var(--text-2)' }}>
                   {vendasHoje.length} venda(s) · {(() => {
-                    const itens = vendasHoje.flatMap(v => v.itens);
+                    const itens = vendasHoje.flatMap(v => itensAtivos(v.itens));
                     let un = 0;
                     const frac: Record<string, number> = {};
                     itens.forEach(i => {
@@ -942,9 +968,9 @@ export function FluxoCaixa() {
                       </div>
                     </div>
                     <div style={{ marginTop: 6, fontSize: 12, color: 'var(--text-2)' }}>
-                      {v.itens.map(i => (
-                        <div key={i.produtoId}>{i.nomeProduto} ×{fmtQtdItem(i.produtoId, i.quantidade)}</div>
-                      ))}
+                      <ItensDaVenda itens={v.itens} formatarQtd={i => fmtQtdItem(i.produtoId, i.quantidade)}
+                          onCancelar={i => setConfirmCancelItem({ vendaId: v.id, itemId: i.id!, nome: i.nomeProduto })}
+                          podeCancelar={i => !!i.id && podeCancelarItem(v.itens, i)} />
                     </div>
                     <div style={{ marginTop: 8 }}>
                       {renderFormas(v, true)}
@@ -1091,12 +1117,41 @@ export function FluxoCaixa() {
               <p style={{ fontSize: 13, color: 'var(--text-3)', marginTop: 8 }}>
                 O estoque dos produtos vendidos é devolvido automaticamente, assim como o uso de plano/agendamento
                 e o crédito de loja usado, se houver. Só é possível excluir vendas do mês atual.
+                A venda não se perde: dá para restaurá-la em <strong>Vendas excluídas</strong>.
               </p>
             </div>
             <div className="modal-footer">
               <button className="btn-secondary" onClick={() => setConfirmDelVenda(null)}>Cancelar</button>
               <button className="btn-danger" onClick={excluirVenda} disabled={excluindoVenda}>
                 {excluindoVenda ? 'Excluindo...' : 'Excluir venda'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirmar cancelamento de um item */}
+      {confirmCancelItem && (
+        <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setConfirmCancelItem(null)}>
+          <div className="modal" style={{ maxWidth: 420 }}>
+            <div className="modal-header">
+              <h2 style={{ fontSize: 16, fontWeight: 600, color: 'var(--red)' }}>Cancelar item</h2>
+              <button className="btn-ghost" onClick={() => setConfirmCancelItem(null)}><X size={16} /></button>
+            </div>
+            <div className="modal-body">
+              <p style={{ color: 'var(--text-2)', lineHeight: 1.7 }}>
+                Cancelar <strong style={{ color: 'var(--text-1)' }}>{confirmCancelItem.nome}</strong> nesta venda?
+              </p>
+              <p style={{ fontSize: 13, color: 'var(--text-3)', marginTop: 8 }}>
+                A venda continua com os outros itens. O valor do item sai do total e do caixa (primeiro da carteira do cliente, depois das formas de
+                pagamento, da última para a primeira) e o estoque volta. O item fica riscado, com o selo "Cancelado", o dia e o seu nome.
+                Dá para desfazer em <strong>Vendas excluídas</strong>.
+              </p>
+            </div>
+            <div className="modal-footer">
+              <button className="btn-secondary" onClick={() => setConfirmCancelItem(null)}>Voltar</button>
+              <button className="btn-danger" onClick={cancelarItemDaVenda} disabled={cancelandoItem}>
+                {cancelandoItem ? 'Cancelando...' : 'Cancelar item'}
               </button>
             </div>
           </div>

@@ -677,3 +677,10 @@ tbody tr.fin-row-pago-neutro td:first-child { box-shadow: inset 3px 0 0 var(--ro
 .card.fin-row-pago-neutro,
 .fin-card-mobile.fin-row-pago-neutro,
 .fm-card-linha-completa.fin-row-pago-neutro { background: var(--row-pago-neutro-bg); border-left: 3px solid var(--row-pago-neutro-borda); }
+
+/* ── Item de venda cancelado (riscado em vermelho, com selo) ── */
+.item-venda { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 0; }
+.item-venda-cancelado .item-venda-nome { text-decoration: line-through; color: var(--red); }
+.item-venda-quem { margin-left: 6px; font-size: 11px; color: var(--text-3); }
+.item-venda-cancelar { color: var(--red); padding: 2px 6px; margin-left: 4px; }
+@media print { .item-venda-cancelar { display: none; } }

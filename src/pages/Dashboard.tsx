@@ -188,7 +188,7 @@ function DashboardLoja() {
   }).sort((a, b) => b.valor - a.valor);
   const totalOrigemSemana = porOrigemSemana.reduce((s, o) => s + o.valor, 0);
 
-  const itensSemana = vendasSemana.flatMap((v: Venda) => v.itens);
+  const itensSemana = vendasSemana.flatMap((v: Venda) => v.itens.filter((i: ItemVenda) => !i.cancelado));
   const topSemana = [...produtos]
     .map(p => ({ produto: p, qtd: itensSemana.filter((i: ItemVenda) => i.produtoId === p.id).reduce((s: number, i: ItemVenda) => s + i.quantidade, 0) }))
     .filter(x => x.qtd > 0)

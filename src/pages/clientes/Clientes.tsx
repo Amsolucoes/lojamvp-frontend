@@ -608,7 +608,7 @@ export function Clientes() {
                           .map(v => (
                             <tr key={v.id}>
                               <td style={{ color: 'var(--text-3)', fontSize: 12 }}>{new Date(v.criadaEm).toLocaleDateString('pt-BR')}</td>
-                              <td style={{ fontSize: 12 }}>{v.itens.length} item(s)</td>
+                              <td style={{ fontSize: 12 }}>{v.itens.filter(i => !i.cancelado).length} item(s)</td>
                               <td><span className={`badge badge-${v.formaPagamento === 'pix' ? 'blue' : v.formaPagamento === 'dinheiro' ? 'green' : 'accent'}`}>{v.formaPagamento}</span></td>
                               <td style={{ fontWeight: 500, color: 'var(--green)' }}>{fmt(v.totalFinal)}</td>
                             </tr>
@@ -628,7 +628,7 @@ export function Clientes() {
                             <span style={{ fontWeight: 600, color: 'var(--green)' }}>{fmt(v.totalFinal)}</span>
                           </div>
                           <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 4 }}>
-                            <span style={{ fontSize: 12, color: 'var(--text-2)' }}>{v.itens.length} item(s)</span>
+                            <span style={{ fontSize: 12, color: 'var(--text-2)' }}>{v.itens.filter(i => !i.cancelado).length} item(s)</span>
                             <span className={`badge badge-${v.formaPagamento === 'pix' ? 'blue' : v.formaPagamento === 'dinheiro' ? 'green' : 'accent'}`}>{v.formaPagamento}</span>
                           </div>
                         </div>

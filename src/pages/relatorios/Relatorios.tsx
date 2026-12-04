@@ -97,7 +97,7 @@ export function Relatorios() {
   const totalDesconto  = vendasFiltradas.reduce((s, v) => s + v.desconto, 0);
   const ticketMedio    = vendasFiltradas.length > 0 ? totalVendido / vendasFiltradas.length : 0;
   // Brinde (bonificação) não é venda: fica fora dos itens vendidos e do ranking; o custo dele aparece no card "Brindes dados"
-  const itensVendidos = vendasFiltradas.flatMap(v => v.itens.filter(i => !i.bonificacao));
+  const itensVendidos = vendasFiltradas.flatMap(v => v.itens.filter(i => !i.bonificacao && !i.cancelado));   // item cancelado também não é venda
   const totalUnidadesVend = itensVendidos.reduce((s, i) => {
     const prod = produtos.find(p => p.id === i.produtoId);
     return prod?.tipoVenda === 'fracionado' ? s : s + i.quantidade;
@@ -396,8 +396,9 @@ export function Relatorios() {
                             {v.itens.map(i => {
                               const { nome, variacao } = extrairVariacao(i.nomeProduto);
                               return (
-                                <div key={i.produtoId + (variacao ?? '')}>
-                                  {nome} {variacao && <span style={{ color: 'var(--accent)' }}>({variacao})</span>} ×{fmtQtdProd(i.produtoId, i.quantidade)}{i.bonificacao && ' 🎁 brinde'}
+                                <div key={i.produtoId + (variacao ?? '')} className={i.cancelado ? 'item-venda-cancelado' : undefined}>
+                                  <span className="item-venda-nome">{nome} {variacao && <span style={{ color: 'var(--accent)' }}>({variacao})</span>} ×{fmtQtdProd(i.produtoId, i.quantidade)}{i.bonificacao && ' 🎁 brinde'}</span>
+                                  {i.cancelado && <span className="badge badge-red" style={{ marginLeft: 6, fontSize: 10 }}>Cancelado</span>}
                                 </div>
                               );
                             })}
@@ -422,8 +423,9 @@ export function Relatorios() {
                         {v.itens.map(i => {
                           const { nome, variacao } = extrairVariacao(i.nomeProduto);
                           return (
-                            <div key={i.produtoId + (variacao ?? '')} style={{ fontSize: 12, color: 'var(--text-2)' }}>
-                              {nome} {variacao && <span style={{ color: 'var(--accent)' }}>({variacao})</span>} ×{fmtQtdProd(i.produtoId, i.quantidade)}{i.bonificacao && ' 🎁 brinde'}
+                            <div key={i.produtoId + (variacao ?? '')} className={i.cancelado ? 'item-venda-cancelado' : undefined} style={{ fontSize: 12, color: 'var(--text-2)' }}>
+                              <span className="item-venda-nome">{nome} {variacao && <span style={{ color: 'var(--accent)' }}>({variacao})</span>} ×{fmtQtdProd(i.produtoId, i.quantidade)}{i.bonificacao && ' 🎁 brinde'}</span>
+                              {i.cancelado && <span className="badge badge-red" style={{ marginLeft: 6, fontSize: 10 }}>Cancelado</span>}
                             </div>
                           );
                         })}
