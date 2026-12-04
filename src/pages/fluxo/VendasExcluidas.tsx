@@ -65,7 +65,7 @@ export function VendasExcluidas() {
     }
   }, [pagina, porPagina, filtro, erro]);
 
-  useEffect(() => { carregar(); }, [carregar]);
+  useEffect(() => { void carregar(); }, [carregar]);
 
   function aplicarFiltro() { setPagina(1); setFiltro({ de, ate, busca }); }
   function limparFiltro() { setDe(''); setAte(''); setBusca(''); setPagina(1); setFiltro({ de: '', ate: '', busca: '' }); }

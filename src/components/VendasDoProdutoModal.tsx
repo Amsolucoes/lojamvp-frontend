@@ -50,7 +50,7 @@ export function VendasDoProdutoModal({ produtoId, produtoNome, onFechar, onResol
     }
   }, [produtoId, erro]);
 
-  useEffect(() => { carregar(pagina, porPagina); }, [carregar, pagina, porPagina]);
+  useEffect(() => { void carregar(pagina, porPagina); }, [carregar, pagina, porPagina]);
 
   const idsDaPagina = (dados?.itens ?? []).map(i => i.vendaId);
   const totalVendas = dados?.total ?? 0;
@@ -122,7 +122,8 @@ export function VendasDoProdutoModal({ produtoId, produtoNome, onFechar, onResol
     : `Cancelar "${produtoNome}" ${confirmar.ids.length === 1 ? 'nesta venda' : `nestas ${confirmar.ids.length} vendas`}? A venda continua com os outros itens, o valor do item sai do total e do caixa e o estoque volta. Dá para desfazer em Vendas excluídas.`);
 
   return (
-    <div className="modal-overlay" onClick={e => e.target === e.currentTarget && !trabalhando && onFechar()}>
+    <div className="modal-overlay" role="presentation" onClick={e => e.target === e.currentTarget && !trabalhando && onFechar()}
+      onKeyDown={e => e.key === 'Escape' && !trabalhando && onFechar()}>
       <div className="modal vdp-modal-grande">
         <div className="modal-header">
           <h2 style={{ fontSize: 16, fontWeight: 600 }}>Vendas com "{produtoNome}"</h2>

@@ -1132,7 +1132,8 @@ export function FluxoCaixa() {
 
       {/* Confirmar cancelamento de um item */}
       {confirmCancelItem && (
-        <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setConfirmCancelItem(null)}>
+        <div className="modal-overlay" role="presentation" onClick={e => e.target === e.currentTarget && setConfirmCancelItem(null)}
+          onKeyDown={e => e.key === 'Escape' && setConfirmCancelItem(null)}>
           <div className="modal" style={{ maxWidth: 420 }}>
             <div className="modal-header">
               <h2 style={{ fontSize: 16, fontWeight: 600, color: 'var(--red)' }}>Cancelar item</h2>
