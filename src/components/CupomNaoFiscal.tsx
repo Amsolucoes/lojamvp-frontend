@@ -49,7 +49,7 @@ export function CupomNaoFiscal({ venda, nomeLoja, larguraMm = 80, margemEsqMm, m
       {venda.nomeCliente && <div style={{ fontSize: 10 }}>Cliente: {venda.nomeCliente}</div>}
       <div className="cupom-linha" />
 
-      {venda.itens.map((item, idx) => (
+      {venda.itens.filter(item => !item.cancelado).map((item, idx) => (   // item cancelado não sai no cupom
         <div key={idx} style={{ fontSize: 11, marginBottom: 4 }}>
           <div>{item.nomeProduto}{item.bonificacao ? ' (brinde)' : ''}</div>
           <div style={{ display: 'flex', justifyContent: 'space-between' }}>

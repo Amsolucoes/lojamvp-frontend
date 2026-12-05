@@ -108,12 +108,17 @@ function mapVenda(v: any): Venda {
     nomeFuncionario: v.nomeFuncionario,
     valorCarteira: v.valorCarteira ?? null,
     itens: (v.itens ?? []).map((i: any) => ({
+      id: i.id,
       produtoId: i.produtoId ?? null,
       servicoId: i.servicoId ?? null,
       nomeProduto: i.nomeProduto,
       quantidade: i.quantidade, precoUnitario: i.precoUnitario,
       subtotal: i.subtotal,
       bonificacao: i.bonificacao === true,
+      cancelado: i.cancelado === true,
+      canceladoEm: i.canceladoEm ?? null,
+      canceladoPorNome: i.canceladoPorNome ?? null,
+      codigoBarras: i.codigoBarras ?? null,
     })),
   };
 }

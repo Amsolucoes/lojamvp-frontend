@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { Plus, Search, Edit2, Trash2, Package, X, ChevronDown, Barcode } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { Produto, ComponenteKit } from '../../types';
@@ -10,6 +10,7 @@ import { KitItensEditor } from '../../components/KitItensEditor';
 import { somaPrecosDoKit, estoqueDoKit, validarItensDoKit, descontoDoKit } from '../../utils/kit';
 import { useToast } from '../../context/ToastContext';
 import { InputMoeda } from '../../components/InputMoeda';
+import { VendasDoProdutoModal } from '../../components/VendasDoProdutoModal';
 import './Produtos.css';
 import { Paginacao } from '@/components/Paginacao';
 
@@ -45,6 +46,7 @@ const EMPTY: FormData = {
 
 export function Produtos() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { produtos, fornecedores, deleteProduto, recarregar } = useApp();
   const [temOrdemServico, setTemOrdemServico] = useState(false);
   const [marcas, setMarcas] = useState<{ id: string; nome: string }[]>([]);
@@ -63,6 +65,7 @@ export function Produtos() {
   const acoesMenuRef = useRef<HTMLDivElement>(null);
   const [statusFiltro, setStatus] = useState<'todos' | 'ativo' | 'inativo'>('todos');
   const [modal, setModal]         = useState<'novo' | 'editar' | null>(null);
+  const [vendasDoProduto, setVendasDoProduto] = useState<{ id: string; nome: string } | null>(null);
   const [editId, setEditId]       = useState<string | null>(null);
   const [form, setForm]           = useState<FormData>(EMPTY);
   const [confirmDel, setDel]      = useState<string | null>(null);
@@ -280,6 +283,16 @@ export function Produtos() {
     return (p.variacoes ?? []).map(v => v.codigoBarras).filter((c): c is string => !!c);
   }
 
+  // Chegou de "Vendas excluídas → Recriar produto": abre o cadastro já preenchido com o que a venda guardou (nome, código e preço)
+  useEffect(() => {
+    const novo = (location.state as { novoProduto?: { nome: string; codigoBarras: string; precoVenda: number } } | null)?.novoProduto;
+    if (!novo || cats.length === 0) return;
+    abrirNovo();
+    setForm(f => ({ ...f, nome: novo.nome, codigoBarras: novo.codigoBarras, precoVenda: novo.precoVenda }));
+    navigate(location.pathname, { replace: true, state: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.state, cats.length]);
+
   function abrirNovo() {
     const catInicial = cats[0];
     setForm({ ...EMPTY, categoria: catInicial?.nome ?? '' });
@@ -393,6 +406,17 @@ export function Produtos() {
     if (!confirmDel) return;
     const nome = produtos.find(p => p.id === confirmDel)?.nome ?? 'Produto';
     try {
+      // Produto com vendas não pode ser excluído: avisa e abre a lista das vendas para a pessoa resolver (excluir a venda ou cancelar o item)
+      let totalVendas = 0;
+      try {
+        totalVendas = (await api.get<{ total: number }>(`/api/vendas/por-produto/${confirmDel}?pagina=1&tamanho=1`)).total;
+      } catch { /* sem permissão ou sem conexão: segue com a exclusão normal, que mostra o motivo */ }
+      if (totalVendas > 0) {
+        aviso(`"${nome}" tem ${totalVendas} venda(s). Resolva as vendas para poder excluir o produto.`);
+        setVendasDoProduto({ id: confirmDel, nome });
+        setDel(null);
+        return;
+      }
       await deleteProduto(confirmDel);
       sucesso(`"${nome}" excluído com sucesso.`);
       setDel(null);
@@ -1309,6 +1333,16 @@ export function Produtos() {
         </div>
       )}
 
+      {vendasDoProduto && (
+        <VendasDoProdutoModal
+          produtoId={vendasDoProduto.id}
+          produtoNome={vendasDoProduto.nome}
+          onFechar={() => setVendasDoProduto(null)}
+          onResolvido={() => recarregar(true)}
+          onExcluirProduto={() => deleteProduto(vendasDoProduto.id)}
+        />
+      )}
+
       {/* Confirm delete */}
       {confirmDel && (
         <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setDel(null)}>
@@ -1324,7 +1358,7 @@ export function Produtos() {
                 </strong>?
               </p>
               <p style={{ fontSize: 13, color: 'var(--text-3)', marginTop: 8 }}>
-                Isso vai remover também o <strong>estoque</strong> e as <strong>movimentações</strong> do produto. Produtos com vendas registradas não podem ser excluídos.
+                Isso vai remover também o <strong>estoque</strong> e as <strong>movimentações</strong> do produto. Se ele tiver vendas, você escolhe o que fazer com cada uma (excluir a venda ou cancelar só o item) antes de excluir.
               </p>
             </div>
             <div className="modal-footer">

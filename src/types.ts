@@ -84,12 +84,18 @@ export interface Fornecedor {
 export type FormaPagamento = 'dinheiro' | 'pix' | 'credito' | 'debito' | 'carteira';
 
 export interface ItemVenda {
+  id?: string;
   produtoId: string;
   nomeProduto: string;
   quantidade: number;
   precoUnitario: number;
   subtotal: number;
   bonificacao?: boolean;   // brinde dado dentro da venda (preço zero)
+  // Item cancelado: continua na venda (riscado, com selo "Cancelado"), mas não conta no total, no caixa nem nos relatórios
+  cancelado?: boolean;
+  canceladoEm?: string | null;
+  canceladoPorNome?: string | null;
+  codigoBarras?: string | null;
 }
 
 // ── Bonificação (brinde que a loja dá ao cliente) ─────────────────
