@@ -8,6 +8,7 @@ import { Paginacao } from '@/components/Paginacao';
 import { contemTexto } from '../../utils/texto';
 import { CarteiraCliente } from './CarteiraCliente';
 import { BonificacoesCliente } from './BonificacoesCliente';
+import { HistoricoCompras } from './HistoricoCompras';
 
 type FormData = Omit<Cliente, 'id' | 'criadoEm'>;
 const EMPTY: FormData = { nome: '', telefone: '', cpf: '', email: '', endereco: '', observacoes: '', dataNascimento: undefined };
@@ -595,45 +596,7 @@ export function Clientes() {
                   <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.06em', margin: '16px 0 8px' }}>
                     Histórico de compras
                   </div>
-                  {/* Desktop */}
-                  <div className="table-wrap cli-hist-desktop">
-                    <table>
-                      <thead>
-                        <tr><th>Data</th><th>Itens</th><th>Pagamento</th><th>Total</th></tr>
-                      </thead>
-                      <tbody>
-                        {vendas
-                          .filter(v => v.clienteId === clienteAtivo.id)
-                          .sort((a, b) => new Date(b.criadaEm).getTime() - new Date(a.criadaEm).getTime())
-                          .map(v => (
-                            <tr key={v.id}>
-                              <td style={{ color: 'var(--text-3)', fontSize: 12 }}>{new Date(v.criadaEm).toLocaleDateString('pt-BR')}</td>
-                              <td style={{ fontSize: 12 }}>{v.itens.filter(i => !i.cancelado).length} item(s)</td>
-                              <td><span className={`badge badge-${v.formaPagamento === 'pix' ? 'blue' : v.formaPagamento === 'dinheiro' ? 'green' : 'accent'}`}>{v.formaPagamento}</span></td>
-                              <td style={{ fontWeight: 500, color: 'var(--green)' }}>{fmt(v.totalFinal)}</td>
-                            </tr>
-                          ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  {/* Mobile */}
-                  <div className="cli-hist-mobile">
-                    {vendas
-                      .filter(v => v.clienteId === clienteAtivo.id)
-                      .sort((a, b) => new Date(b.criadaEm).getTime() - new Date(a.criadaEm).getTime())
-                      .map(v => (
-                        <div key={v.id} className="cli-hist-card">
-                          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                            <span style={{ fontSize: 12, color: 'var(--text-3)' }}>{new Date(v.criadaEm).toLocaleDateString('pt-BR')}</span>
-                            <span style={{ fontWeight: 600, color: 'var(--green)' }}>{fmt(v.totalFinal)}</span>
-                          </div>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 4 }}>
-                            <span style={{ fontSize: 12, color: 'var(--text-2)' }}>{v.itens.filter(i => !i.cancelado).length} item(s)</span>
-                            <span className={`badge badge-${v.formaPagamento === 'pix' ? 'blue' : v.formaPagamento === 'dinheiro' ? 'green' : 'accent'}`}>{v.formaPagamento}</span>
-                          </div>
-                        </div>
-                      ))}
-                  </div>
+                  <HistoricoCompras vendas={vendas} clienteId={clienteAtivo.id} mostrarCarteira={temProdutos} />
                 </>
               )}
 
