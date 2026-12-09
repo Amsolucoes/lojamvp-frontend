@@ -213,3 +213,9 @@ input[type="date"] {
   .cli-tabela-desktop { display: none; }
   .cli-cards-mobile { display: grid; }
 }
+
+/* Histórico de compras: itens comprados e compras que ficaram na carteira (fiado) */
+.cli-hist-item { line-height: 1.4; }
+.cli-hist-item.cancelado { text-decoration: line-through; color: var(--red); opacity: 0.8; }
+.table-wrap tr.cli-hist-carteira td { background: rgba(220, 38, 38, 0.08); }
+.cli-hist-card.cli-hist-carteira { background: rgba(220, 38, 38, 0.08); border-left: 3px solid var(--red); padding-left: 8px; }
