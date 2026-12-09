@@ -1,33 +1,17 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Plus, Search, Edit2, Trash2, Users, X, Phone, Mail, MapPin, FileText, ArrowUp, ArrowDown } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { Cliente, Venda } from '../../types';
+import { Cliente } from '../../types';
 import { api } from '../../services/api';
 import './Clientes.css';
 import { Paginacao } from '@/components/Paginacao';
 import { contemTexto } from '../../utils/texto';
 import { CarteiraCliente } from './CarteiraCliente';
 import { BonificacoesCliente } from './BonificacoesCliente';
+import { HistoricoCompras } from './HistoricoCompras';
 
 type FormData = Omit<Cliente, 'id' | 'criadoEm'>;
 const EMPTY: FormData = { nome: '', telefone: '', cpf: '', email: '', endereco: '', observacoes: '', dataNascimento: undefined };
-
-// Itens de uma compra no histórico do cliente: "2× Brinco". Item cancelado aparece riscado e não conta.
-function ItensDaCompra({ venda }: { venda: Venda }) {
-  if (venda.itens.length === 0) return <span className="cli-vazio">—</span>;
-  return (
-    <div className="cli-hist-itens">
-      {venda.itens.map((i, idx) => (
-        <div key={i.id ?? idx} className={i.cancelado ? 'cli-hist-item cancelado' : 'cli-hist-item'}>
-          {i.quantidade}× {i.nomeProduto}{i.bonificacao ? ' (brinde)' : ''}{i.cancelado ? ' — cancelado' : ''}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-// Parte da compra que ficou na carteira (fiado): a linha fica marcada de vermelho
-const naCarteira = (v: Venda) => (v.valorCarteira ?? 0) > 0;
 
 function fmtTel(v: string) {
   const d = v.replace(/\D/g, '').slice(0, 11);
@@ -612,53 +596,7 @@ export function Clientes() {
                   <div style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-3)', textTransform: 'uppercase', letterSpacing: '0.06em', margin: '16px 0 8px' }}>
                     Histórico de compras
                   </div>
-                  {/* Desktop */}
-                  <div className="table-wrap cli-hist-desktop">
-                    <table>
-                      <thead>
-                        <tr><th>Data</th><th>Itens</th><th>Pagamento</th>{temProdutos && <th style={{ textAlign: 'right' }}>Carteira</th>}<th>Total</th></tr>
-                      </thead>
-                      <tbody>
-                        {vendas
-                          .filter(v => v.clienteId === clienteAtivo.id)
-                          .sort((a, b) => new Date(b.criadaEm).getTime() - new Date(a.criadaEm).getTime())
-                          .map(v => (
-                            <tr key={v.id} className={naCarteira(v) ? 'cli-hist-carteira' : undefined}>
-                              <td style={{ color: 'var(--text-3)', fontSize: 12 }}>{new Date(v.criadaEm).toLocaleDateString('pt-BR')}</td>
-                              <td style={{ fontSize: 12 }}><ItensDaCompra venda={v} /></td>
-                              <td><span className={`badge badge-${v.formaPagamento === 'pix' ? 'blue' : v.formaPagamento === 'dinheiro' ? 'green' : 'accent'}`}>{v.formaPagamento}</span></td>
-                              {temProdutos && (
-                                <td style={{ textAlign: 'right', fontWeight: naCarteira(v) ? 600 : undefined, color: naCarteira(v) ? 'var(--red)' : undefined }}>
-                                  {naCarteira(v) ? fmt(v.valorCarteira ?? 0) : <span className="cli-vazio">—</span>}
-                                </td>
-                              )}
-                              <td style={{ fontWeight: 500, color: 'var(--green)' }}>{fmt(v.totalFinal)}</td>
-                            </tr>
-                          ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  {/* Mobile */}
-                  <div className="cli-hist-mobile">
-                    {vendas
-                      .filter(v => v.clienteId === clienteAtivo.id)
-                      .sort((a, b) => new Date(b.criadaEm).getTime() - new Date(a.criadaEm).getTime())
-                      .map(v => (
-                        <div key={v.id} className={naCarteira(v) ? 'cli-hist-card cli-hist-carteira' : 'cli-hist-card'}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                            <span style={{ fontSize: 12, color: 'var(--text-3)' }}>{new Date(v.criadaEm).toLocaleDateString('pt-BR')}</span>
-                            <span style={{ fontWeight: 600, color: 'var(--green)' }}>{fmt(v.totalFinal)}</span>
-                          </div>
-                          <div style={{ fontSize: 12, color: 'var(--text-2)', marginTop: 4 }}><ItensDaCompra venda={v} /></div>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 4 }}>
-                            {naCarteira(v)
-                              ? <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--red)' }}>👛 Na carteira: {fmt(v.valorCarteira ?? 0)}</span>
-                              : <span />}
-                            <span className={`badge badge-${v.formaPagamento === 'pix' ? 'blue' : v.formaPagamento === 'dinheiro' ? 'green' : 'accent'}`}>{v.formaPagamento}</span>
-                          </div>
-                        </div>
-                      ))}
-                  </div>
+                  <HistoricoCompras vendas={vendas} clienteId={clienteAtivo.id} mostrarCarteira={temProdutos} />
                 </>
               )}
 
