@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { PaginacaoCompacta } from '../../components/PaginacaoCompacta';
+import { useAlturaCss } from '../../hooks/useAlturaCss';
 import { useFiltrando } from '../../hooks/useFiltrando';
 import { useNavigate } from 'react-router-dom';
 import { LayoutDashboard, ArrowDownCircle, ArrowUpCircle, CreditCard, Wallet, Menu, X, LogOut, HelpCircle, Settings, Plus, Check, Trash2, ChevronLeft, ChevronRight, BarChart3, TrendingUp, TrendingDown, RotateCcw, Loader2, Bell, Printer, ListChecks } from 'lucide-react';
@@ -122,7 +124,7 @@ export function FinanceiroMobile() {
   const [filtroTipoReceber, setFiltroTipoReceber] = useState<FiltroTipo>('todos');
   const [buscaPagar, setBuscaPagar] = useState('');
   const [paginaLista, setPaginaLista] = useState(1);
-  const listaPagarRef = useRef<HTMLParagraphElement>(null);
+  const listaPagarRef = useRef<HTMLDivElement>(null);
   function irParaPaginaPagar(pagina: number) {
     setPaginaLista(pagina);
     listaPagarRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -173,7 +175,9 @@ export function FinanceiroMobile() {
   const filtrandoPagar = useFiltrando([filtroStatus, catFiltro, buscaPagar, filtroTipo, contaFiltro]);
   const filtrandoReceber = useFiltrando([filtroStatusReceber, catFiltroReceber, buscaReceber, filtroTipoReceber, contaFiltro]);
   const [paginaListaReceber, setPaginaListaReceber] = useState(1);
-  const listaReceberRef = useRef<HTMLParagraphElement>(null);
+  const listaReceberRef = useRef<HTMLDivElement>(null);
+  const barraRef = useRef<HTMLDivElement>(null);
+  useAlturaCss(barraRef, '--fm-barra-h', tela);
   function irParaPaginaReceber(pagina: number) {
     setPaginaListaReceber(pagina);
     listaReceberRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1527,6 +1531,8 @@ export function FinanceiroMobile() {
             );
           })()}
 
+          <div className="fm-barra-lista" ref={barraRef}>
+          <div className="fm-barra-filtros">
           <div className="fm-pills">
             {(['todos', 'pendente', 'vencido', 'pago'] as const).map(f => (
               <button key={f} className={`fm-pill${filtroStatus === f ? ' active' : ''}`} onClick={() => setFiltroStatus(f)}>
@@ -1557,7 +1563,8 @@ export function FinanceiroMobile() {
             <option value="parcelada">Parcelada</option>
             <option value="cartao">Cartão de crédito</option>
           </select>
-          <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
+          </div>
+          <div className="fm-barra-busca" style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
             <input placeholder="Buscar por descrição..." value={buscaPagar} onChange={e => setBuscaPagar(e.target.value)} style={{ flex: 1, minWidth: 0 }} />
             <button className="btn-secondary" onClick={imprimirPagarMobile} title="Imprimir / salvar em PDF"
               style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, padding: '0 14px' }}>
@@ -1580,6 +1587,7 @@ export function FinanceiroMobile() {
               <button className="btn-primary" disabled={itensLote.length === 0} onClick={() => setModalLote(true)}>Pagar</button>
             </div>
           )}
+          </div>
 
           {carregandoPagar || filtrandoPagar ? null : (() => {
             const filtradaBase = linhasPagar.filter(l => {
@@ -1607,7 +1615,8 @@ export function FinanceiroMobile() {
             const pagina = filtrada.slice((paginaAtual - 1) * itensPorPagina, paginaAtual * itensPorPagina);
             return (
               <>
-                <p ref={listaPagarRef} style={{ fontSize: 12, color: 'var(--text-3)', marginBottom: 10 }}>{filtrada.length} lançamento{filtrada.length !== 1 ? 's' : ''}</p>
+                <PaginacaoCompacta total={filtrada.length} pagina={paginaAtual} totalPaginas={totalPaginas} onPagina={irParaPaginaPagar} />
+                <div ref={listaPagarRef} className="fm-lista-ancora" />
                 {agruparComFaturas(agruparPorData(pagina), []).map(({ dia, itens, faturas: faturasDoDia }) => (
                   <div key={dia} style={{ marginBottom: 12 }}>
                     <div className="fm-dia-header">
@@ -1673,13 +1682,6 @@ export function FinanceiroMobile() {
                     </div>
                   </div>
                 ))}
-                {totalPaginas > 1 && (
-                  <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10, margin: '16px 0' }}>
-                    <button className="btn-secondary" disabled={paginaAtual <= 1} onClick={() => irParaPaginaPagar(Math.max(1, paginaAtual - 1))} style={{ padding: '4px 10px' }}>Anterior</button>
-                    <span style={{ fontSize: 12, color: 'var(--text-3)' }}>{paginaAtual} / {totalPaginas}</span>
-                    <button className="btn-secondary" disabled={paginaAtual >= totalPaginas} onClick={() => irParaPaginaPagar(Math.min(totalPaginas, paginaAtual + 1))} style={{ padding: '4px 10px' }}>Próxima</button>
-                  </div>
-                )}
               </>
             );
           })()}
@@ -1757,6 +1759,8 @@ export function FinanceiroMobile() {
             );
           })()}
 
+          <div className="fm-barra-lista" ref={barraRef}>
+          <div className="fm-barra-filtros">
           <div className="fm-pills">
             {(['todos', 'pendente', 'pago'] as const).map(f => (
               <button key={f} className={`fm-pill${filtroStatusReceber === f ? ' active' : ''}`} onClick={() => setFiltroStatusReceber(f)}>
@@ -1788,12 +1792,14 @@ export function FinanceiroMobile() {
             <option value="parcelada">Parcelada</option>
             <option value="plano">Mensalidade (plano)</option>
           </select>
-          <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
+          </div>
+          <div className="fm-barra-busca" style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
             <input placeholder="Buscar por descrição..." value={buscaReceber} onChange={e => setBuscaReceber(e.target.value)} style={{ flex: 1, minWidth: 0 }} />
             <button className="btn-secondary" onClick={imprimirReceberMobile} title="Imprimir / salvar em PDF"
               style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, padding: '0 14px' }}>
               <Printer size={16} /> PDF
             </button>
+          </div>
           </div>
 
           {carregandoReceber || filtrandoReceber ? (
@@ -1816,7 +1822,8 @@ export function FinanceiroMobile() {
             const pagina = filtrada.slice((paginaAtual - 1) * itensPorPagina, paginaAtual * itensPorPagina);
             return (
               <>
-                <p ref={listaReceberRef} style={{ fontSize: 12, color: 'var(--text-3)', marginBottom: 10 }}>{filtrada.length} lançamento{filtrada.length !== 1 ? 's' : ''}</p>
+                <PaginacaoCompacta total={filtrada.length} pagina={paginaAtual} totalPaginas={totalPaginas} onPagina={irParaPaginaReceber} />
+                <div ref={listaReceberRef} className="fm-lista-ancora" />
                 {agruparPorData(pagina).map(([dia, itens]) => (
                   <div key={dia} style={{ marginBottom: 12 }}>
                     <div className="fm-dia-header" style={{ color: 'var(--green)', background: 'var(--green-bg)', borderColor: 'rgba(74,222,128,0.3)' }}>
@@ -1868,13 +1875,6 @@ export function FinanceiroMobile() {
                     </div>
                   </div>
                 ))}
-                {totalPaginas > 1 && (
-                  <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10, margin: '16px 0' }}>
-                    <button className="btn-secondary" disabled={paginaAtual <= 1} onClick={() => irParaPaginaReceber(Math.max(1, paginaAtual - 1))} style={{ padding: '4px 10px' }}>Anterior</button>
-                    <span style={{ fontSize: 12, color: 'var(--text-3)' }}>{paginaAtual} / {totalPaginas}</span>
-                    <button className="btn-secondary" disabled={paginaAtual >= totalPaginas} onClick={() => irParaPaginaReceber(Math.min(totalPaginas, paginaAtual + 1))} style={{ padding: '4px 10px' }}>Próxima</button>
-                  </div>
-                )}
               </>
             );
           })()}

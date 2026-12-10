@@ -88,3 +88,25 @@ input[type="date"] {
 
 .badge-neutro { background: rgba(148,163,184,.18); color: var(--text-2); }
 :root { --row-cartao-pago-bg: rgba(100, 116, 139, 0.30); --row-cartao-pago-borda: #64748b; }
+
+/* A Pagar / A Receber: busca, filtros e paginação ficam presos no topo da lista (rola só a lista por baixo) */
+/* .fm-content tem 16px de margem interna em cima: o "sticky" desconta isso, então sobe -16px para colar na borda da área de rolagem */
+.fm-barra-lista { position: sticky; top: -16px; z-index: 30; background: var(--bg); margin: 0 -20px; padding: 22px 20px 2px; }
+.fm-barra-filtros { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: none; }
+.fm-barra-filtros::-webkit-scrollbar { display: none; }
+.fm-barra-filtros > * { flex: 0 0 auto; }
+.fm-barra-filtros .fm-pills { display: contents; }
+.fm-barra-filtros .fm-pill { flex: 0 0 auto; }
+.fm-barra-filtros select { width: auto; min-width: 150px; margin-bottom: 0 !important; height: 34px; padding-top: 0; padding-bottom: 0; font-size: 13px; }
+.fm-barra-lista .fm-barra-busca { margin-bottom: 8px !important; }
+/* Linha "N lançamentos / paginação": presa logo abaixo da barra (altura medida em --fm-barra-h) */
+.fm-pager-presa {
+  position: sticky; top: calc(var(--fm-barra-h, 0px) - 16px); z-index: 29; background: var(--bg);
+  margin: 0 -20px 8px; padding: 4px 20px 6px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.fm-pager-total { font-size: 12px; color: var(--text-3); }
+.fm-pager-botoes { display: flex; align-items: center; gap: 8px; }
+.fm-pager-botoes .btn-secondary { padding: 4px 10px; font-size: 12px; }
+.fm-pager-pagina { font-size: 12px; color: var(--text-3); white-space: nowrap; }
+.fm-lista-ancora { height: 0; scroll-margin-top: calc(var(--fm-barra-h, 0px) + 56px); }
