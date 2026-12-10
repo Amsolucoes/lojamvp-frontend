@@ -684,11 +684,3 @@ tbody tr.fin-row-pago-neutro td:first-child { box-shadow: inset 3px 0 0 var(--ro
 .item-venda-quem { margin-left: 6px; font-size: 11px; color: var(--text-3); }
 .item-venda-cancelar { color: var(--red); padding: 2px 6px; margin-left: 4px; }
 @media print { .item-venda-cancelar { display: none; } }
-
-/* Pagar em lote: desconto, juros, multa e taxa. Mesma linha no computador; um embaixo do outro no celular. */
-.pl-ajustes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-.pl-ajustes[data-cols="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.pl-ajustes input { width: 100%; min-width: 0; box-sizing: border-box; padding: 8px 8px; font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
-@media (max-width: 768px) {
-  .pl-ajustes, .pl-ajustes[data-cols="3"] { grid-template-columns: 1fr; }
-}

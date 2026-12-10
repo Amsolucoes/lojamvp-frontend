@@ -209,3 +209,37 @@ tbody tr.fin-row-pago-cartao td:first-child { box-shadow: inset 3px 0 0 var(--ro
 .fm-card-linha-completa.fin-row-pago-cartao { background: var(--row-cartao-pago-bg); border-left: 3px solid var(--row-cartao-pago-borda); }
 
 .badge-neutro { background: rgba(148,163,184,.18); color: var(--text-2); }
+
+/* Busca, filtros e paginação da lista (Contas a pagar e a receber): rolam com a página até chegar no topo e ficam presos ali;
+   só as contas rolam por baixo. No computador/iPad a página inteira rola; no celular quem rola é o miolo do layout. */
+.fin-barra-sentinela { height: 1px; margin-bottom: -1px; pointer-events: none; }
+.fin-barra-lista { position: sticky; top: 0; z-index: 55; background: var(--bg); padding-bottom: 6px; }
+.fin-barra-lista .fin-filtros-wrap { margin-bottom: 10px !important; }
+.fin-barra-lista > div:last-child { margin-bottom: 0 !important; }
+
+/* Computador e iPad: a página rola pela janela, então o miolo do layout não pode segurar o "sticky" */
+@media (min-width: 769px) {
+  .layout-main:has(.fin-barra-lista) { overflow: visible; }
+  /* O botão "Novo lançamento" flutuante (translúcido) fica no topo; a barra presa desce para não ficar embaixo dele */
+  .fin-barra-lista.presa { top: 64px; }
+  .fin-barra-lista.presa::before {
+    content: ''; position: absolute; left: -32px; right: -32px; top: -64px; height: 64px; background: var(--bg); z-index: -1;
+  }
+}
+
+/* Telas menores: a barra presa ocupa pouco espaço (filtros em uma linha que rola para o lado) */
+@media (max-width: 900px) {
+  .fin-barra-lista .fin-filtros-wrap { padding: 10px !important; gap: 8px !important; }
+  .fin-barra-lista .fin-filtros-linha {
+    flex-wrap: nowrap !important; overflow-x: auto; justify-content: flex-start !important; width: 100%;
+    padding-bottom: 4px; scrollbar-width: thin;
+  }
+  .fin-barra-lista .fin-filtros-linha > * { flex: 0 0 auto; }
+  .fin-barra-lista .fin-filtros-linha select { min-width: 140px !important; }
+}
+@media (max-width: 640px) {
+  .fin-barra-lista .fin-topbar { grid-template-columns: 1fr; gap: 8px; }
+  .fin-barra-lista .fin-topbar-esq, .fin-barra-lista .fin-topbar-dir { width: 100%; }
+  .fin-barra-lista .fin-topbar-esq input { width: 100%; }
+  .fin-barra-lista .fin-topbar-dir .fin-topbar-linha { width: 100%; }
+}
