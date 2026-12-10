@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { useFiltrando } from '../../hooks/useFiltrando';
 import { barraEstaPresa } from '../../utils/barraPresa';
+import { useAlturaCss } from '../../hooks/useAlturaCss';
+import { useRolarAoTrocarPagina } from '../../hooks/useRolarAoTrocarPagina';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Plus, X, Wallet, Tag, Trash2, Check, ChevronLeft, ChevronRight, Settings, TrendingUp, TrendingDown, CreditCard, BarChart3, RotateCcw, Loader2, Printer, ListChecks } from 'lucide-react';
 import { PagarLoteModal, rotuloForma } from './PagarLoteModal';
@@ -158,8 +160,8 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
   // embaixo (onde o botão "Próxima" foi clicado) mostrando o fim da página nova.
   function irParaPaginaLista(pagina: number) {
     setPaginaLista(pagina);
-    listaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
+  useRolarAoTrocarPagina(paginaLista, listaRef);   // rola ao início da lista depois de a nova página estar na tela
   const [periodoTipo, setPeriodoTipo] = useState<'mes' | 'personalizado'>('mes');
   const [periodoDe, setPeriodoDe] = useState(new Date().toISOString().slice(0, 10));
   const [periodoAte, setPeriodoAte] = useState(new Date().toISOString().slice(0, 10));
@@ -186,6 +188,8 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
   }, []);
   // Barra da lista (busca, filtros e paginação): presa no topo quando a página rola além dela
   const barraSentinelaRef = useRef<HTMLDivElement>(null);
+  const barraListaRef = useRef<HTMLDivElement>(null);
+  useAlturaCss(barraListaRef, '--fin-barra-h', aba);
   const [barraPresa, setBarraPresa] = useState(false);
   useEffect(() => {
     const el = barraSentinelaRef.current;
@@ -1110,7 +1114,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
 
       {/* Busca, filtros e paginação: ao rolar a página ficam fixos no topo e só as contas rolam por baixo */}
       <div ref={barraSentinelaRef} className="fin-barra-sentinela" />
-      <div className={`fin-barra-lista${barraPresa ? ' presa' : ''}`}>
+      <div ref={barraListaRef} className={`fin-barra-lista${barraPresa ? ' presa' : ''}`}>
       {/* Busca, cartões e filtros (abaixo dos cards) */}
       <div className="card fin-filtros-wrap" style={{ padding: 14, marginBottom: 16, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: 12 }}>
         <div className="fin-topbar">
@@ -1225,7 +1229,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
       )}
 
       {/* Lista */}
-      <div ref={listaRef} className="card" style={{ borderLeft: `3px solid ${aba === 'pagar' ? 'var(--red)' : 'var(--green)'}` }}>
+      <div ref={listaRef} className="card fin-lista-corpo" style={{ borderLeft: `3px solid ${aba === 'pagar' ? 'var(--red)' : 'var(--green)'}` }}>
         {carregandoLancamentos || filtrandoLista ? (
           <SkeletonLista />
         ) : aba === 'pagar' ? (

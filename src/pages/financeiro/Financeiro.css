@@ -243,3 +243,17 @@ tbody tr.fin-row-pago-cartao td:first-child { box-shadow: inset 3px 0 0 var(--ro
   .fin-barra-lista .fin-topbar-esq input { width: 100%; }
   .fin-barra-lista .fin-topbar-dir .fin-topbar-linha { width: 100%; }
 }
+
+/* Troca de página: a lista vem para logo abaixo da barra presa. Mesmo na última página (poucas contas) ela ocupa a altura da tela,
+   senão a página fica curta demais para rolar até lá e a tela sobe tudo. 64px = espaço do botão "Novo lançamento" flutuante. */
+.fin-lista-corpo {
+  scroll-margin-top: calc(64px + var(--fin-barra-h, 0px) + 6px);
+  min-height: calc(100vh - 64px - var(--fin-barra-h, 0px));
+}
+@media (max-width: 768px) {
+  /* Celular/iPad pequeno: a área de rolagem é o miolo do layout (abaixo do topo de 69px e acima da barra de baixo) */
+  .fin-lista-corpo {
+    scroll-margin-top: calc(var(--fin-barra-h, 0px) + 6px);
+    min-height: calc(100vh - 69px - var(--bottom-nav-h, 64px) - var(--fin-barra-h, 0px));
+  }
+}
