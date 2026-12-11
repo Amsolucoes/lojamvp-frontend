@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { PaginacaoCompacta } from '../../components/PaginacaoCompacta';
 import { useAlturaCss } from '../../hooks/useAlturaCss';
+import { useRolarAoTrocarPagina } from '../../hooks/useRolarAoTrocarPagina';
 import { useFiltrando } from '../../hooks/useFiltrando';
 import { useNavigate } from 'react-router-dom';
 import { LayoutDashboard, ArrowDownCircle, ArrowUpCircle, CreditCard, Wallet, Menu, X, LogOut, HelpCircle, Settings, Plus, Check, Trash2, ChevronLeft, ChevronRight, BarChart3, TrendingUp, TrendingDown, RotateCcw, Loader2, Bell, Printer, ListChecks } from 'lucide-react';
@@ -128,7 +129,6 @@ export function FinanceiroMobile() {
   const listaPagarRef = useRef<HTMLDivElement>(null);
   function irParaPaginaPagar(pagina: number) {
     setPaginaLista(pagina);
-    listaPagarRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   const [mesBalanco, setMesBalanco] = useState(new Date().getMonth());
   const [anoBalanco, setAnoBalanco] = useState(new Date().getFullYear());
@@ -177,11 +177,12 @@ export function FinanceiroMobile() {
   const filtrandoReceber = useFiltrando([filtroStatusReceber, catFiltroReceber, buscaReceber, filtroTipoReceber, contaFiltro]);
   const [paginaListaReceber, setPaginaListaReceber] = useState(1);
   const listaReceberRef = useRef<HTMLDivElement>(null);
+  useRolarAoTrocarPagina(paginaLista, listaPagarRef);
+  useRolarAoTrocarPagina(paginaListaReceber, listaReceberRef);
   const barraRef = useRef<HTMLDivElement>(null);
   useAlturaCss(barraRef, '--fm-barra-h', tela);
   function irParaPaginaReceber(pagina: number) {
     setPaginaListaReceber(pagina);
-    listaReceberRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   const [mesReceber, setMesReceber] = useState(new Date().getMonth());
   const [anoReceber, setAnoReceber] = useState(new Date().getFullYear());
@@ -1618,6 +1619,7 @@ export function FinanceiroMobile() {
               <>
                 <PaginacaoCompacta total={filtrada.length} pagina={paginaAtual} totalPaginas={totalPaginas} onPagina={irParaPaginaPagar} />
                 <div ref={listaPagarRef} className="fm-lista-ancora" />
+                <div className="fm-lista-corpo">
                 {agruparComFaturas(agruparPorData(pagina), []).map(({ dia, itens, faturas: faturasDoDia }) => (
                   <div key={dia} style={{ marginBottom: 12 }}>
                     <div className="fm-dia-header">
@@ -1683,6 +1685,7 @@ export function FinanceiroMobile() {
                     </div>
                   </div>
                 ))}
+                </div>
               </>
             );
           })()}
@@ -1825,6 +1828,7 @@ export function FinanceiroMobile() {
               <>
                 <PaginacaoCompacta total={filtrada.length} pagina={paginaAtual} totalPaginas={totalPaginas} onPagina={irParaPaginaReceber} />
                 <div ref={listaReceberRef} className="fm-lista-ancora" />
+                <div className="fm-lista-corpo">
                 {agruparPorData(pagina).map(([dia, itens]) => (
                   <div key={dia} style={{ marginBottom: 12 }}>
                     <div className="fm-dia-header" style={{ color: 'var(--green)', background: 'var(--green-bg)', borderColor: 'rgba(74,222,128,0.3)' }}>
@@ -1876,6 +1880,7 @@ export function FinanceiroMobile() {
                     </div>
                   </div>
                 ))}
+                </div>
               </>
             );
           })()}

@@ -109,4 +109,7 @@ input[type="date"] {
 .fm-pager-botoes { display: flex; align-items: center; gap: 8px; }
 .fm-pager-botoes .btn-secondary { padding: 4px 10px; font-size: 12px; }
 .fm-pager-pagina { font-size: 12px; color: var(--text-3); white-space: nowrap; }
-.fm-lista-ancora { height: 0; scroll-margin-top: calc(var(--fm-barra-h, 0px) + 56px); }
+.fm-lista-ancora { height: 0; scroll-margin-top: calc(var(--fm-barra-h, 0px) + 51px); }
+/* Mesmo na última página (poucas contas) a lista ocupa a altura da tela: assim dá para rolar até o início dela, logo abaixo da barra,
+   em vez de a tela subir tudo. 83px = título; 47px = paginação; o resto é a barra de baixo (--bottom-nav-h). */
+.fm-lista-corpo { min-height: calc(100vh - 83px - var(--bottom-nav-h, 64px) - var(--fm-barra-h, 0px) - 47px + 16px); }
