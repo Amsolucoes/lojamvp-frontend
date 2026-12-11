@@ -113,3 +113,7 @@ input[type="date"] {
 /* Mesmo na última página (poucas contas) a lista ocupa a altura da tela: assim dá para rolar até o início dela, logo abaixo da barra,
    em vez de a tela subir tudo. 83px = título; 47px = paginação; o resto é a barra de baixo (--bottom-nav-h). */
 .fm-lista-corpo { min-height: calc(100vh - 83px - var(--bottom-nav-h, 64px) - var(--fm-barra-h, 0px) - 47px + 16px); }
+
+/* Modal de categorias (celular): o botão "Nova categoria" e as abas ficam presos no topo do modal; só a lista rola */
+/* .modal-body tem 20px de margem interna em cima: o "sticky" desconta isso, então sobe -20px para colar na borda de cima */
+.fm-modal-barra { position: sticky; top: -20px; z-index: 5; background: var(--bg-2); margin: -20px -24px 12px; padding: 24px 24px 10px; border-bottom: 1px solid var(--border); }

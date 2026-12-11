@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { api } from '../../services/api';
+import { BarraFixa } from '../../components/BarraFixa';
 import { useToast } from '../../context/ToastContext';
 import { Paginacao } from '../../components/Paginacao';
 import { SkeletonLista } from '../../components/Skeleton';
@@ -98,12 +99,30 @@ export function Categorias() {
 
   return (
     <div className="page fin-page">
-      <div className="contas-acoes">
+      <BarraFixa>
+      <div className="contas-acoes" style={{ marginBottom: 12 }}>
         <button className="btn-primary" onClick={abrirNova}><Plus size={15} /> Nova categoria</button>
         {categorias.length === 0 && !carregando && (
           <button className="btn-secondary" onClick={seedPadrao}>Usar categorias padrão</button>
         )}
       </div>
+
+      {categorias.length > 0 && (
+        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 12 }}>
+          <input type="text" placeholder="Buscar categoria por descrição..." value={busca}
+            onChange={e => setBusca(e.target.value)} style={{ width: 340, maxWidth: '100%' }} />
+        </div>
+      )}
+
+      {categorias.length > 0 && (
+        <div className="cat-tabs" style={{ justifyContent: 'center', marginBottom: 16 }}>
+          <button className={`cat-tab${filtro === 'todas' ? ' active' : ''}`} onClick={() => setFiltro('todas')}>Todas</button>
+          <button className={`cat-tab${filtro === 'pagar' ? ' active' : ''}`} onClick={() => setFiltro('pagar')}>A pagar</button>
+          <button className={`cat-tab${filtro === 'receber' ? ' active' : ''}`} onClick={() => setFiltro('receber')}>A receber</button>
+          <button className={`cat-tab${filtro === 'ambos' ? ' active' : ''}`} onClick={() => setFiltro('ambos')}>Ambos</button>
+        </div>
+      )}
+      </BarraFixa>
 
       {mostrarForm && (
         <div className="card contas-form">
@@ -125,22 +144,6 @@ export function Categorias() {
               <button className="btn-secondary" onClick={fecharForm}>Cancelar</button>
             </div>
           </div>
-        </div>
-      )}
-
-      {categorias.length > 0 && (
-        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 12 }}>
-          <input type="text" placeholder="Buscar categoria por descrição..." value={busca}
-            onChange={e => setBusca(e.target.value)} style={{ width: 340, maxWidth: '100%' }} />
-        </div>
-      )}
-
-      {categorias.length > 0 && (
-        <div className="cat-tabs" style={{ justifyContent: 'center', marginBottom: 16 }}>
-          <button className={`cat-tab${filtro === 'todas' ? ' active' : ''}`} onClick={() => setFiltro('todas')}>Todas</button>
-          <button className={`cat-tab${filtro === 'pagar' ? ' active' : ''}`} onClick={() => setFiltro('pagar')}>A pagar</button>
-          <button className={`cat-tab${filtro === 'receber' ? ' active' : ''}`} onClick={() => setFiltro('receber')}>A receber</button>
-          <button className={`cat-tab${filtro === 'ambos' ? ' active' : ''}`} onClick={() => setFiltro('ambos')}>Ambos</button>
         </div>
       )}
 

@@ -12,7 +12,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text-summary', 'lcov'],
-      include: ['src/utils/**/*.ts', 'src/components/KitItensEditor.tsx', 'src/pages/financeiro/ParcelarSaldoModal.tsx', 'src/pages/financeiro/AjustesDoPagamento.tsx', 'src/components/ItensDaVenda.tsx', 'src/components/VendasDoProdutoModal.tsx', 'src/pages/fluxo/VendasExcluidas.tsx', 'src/pages/clientes/HistoricoCompras.tsx', 'src/components/PaginacaoCompacta.tsx', 'src/hooks/useAlturaCss.ts', 'src/hooks/useRolarAoTrocarPagina.ts', 'src/pages/clientes/ReceberCarteiraModal.tsx', 'src/pages/clientes/CarteiraCliente.tsx'],
+      include: ['src/utils/**/*.ts', 'src/components/KitItensEditor.tsx', 'src/pages/financeiro/ParcelarSaldoModal.tsx', 'src/pages/financeiro/AjustesDoPagamento.tsx', 'src/components/ItensDaVenda.tsx', 'src/components/VendasDoProdutoModal.tsx', 'src/pages/fluxo/VendasExcluidas.tsx', 'src/pages/clientes/HistoricoCompras.tsx', 'src/components/PaginacaoCompacta.tsx', 'src/hooks/useAlturaCss.ts', 'src/components/BarraFixa.tsx', 'src/hooks/useRolarAoTrocarPagina.ts', 'src/pages/clientes/ReceberCarteiraModal.tsx', 'src/pages/clientes/CarteiraCliente.tsx'],
       exclude: ['src/**/*.test.{ts,tsx}'],
     },
   },
