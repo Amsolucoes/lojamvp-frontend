@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { PaginacaoCompacta } from '../../components/PaginacaoCompacta';
 import { useAlturaCss } from '../../hooks/useAlturaCss';
+import { useRolarAoTrocarPagina } from '../../hooks/useRolarAoTrocarPagina';
 import { useFiltrando } from '../../hooks/useFiltrando';
 import { useNavigate } from 'react-router-dom';
 import { LayoutDashboard, ArrowDownCircle, ArrowUpCircle, CreditCard, Wallet, Menu, X, LogOut, HelpCircle, Settings, Plus, Check, Trash2, ChevronLeft, ChevronRight, BarChart3, TrendingUp, TrendingDown, RotateCcw, Loader2, Bell, Printer, ListChecks } from 'lucide-react';
@@ -26,6 +27,7 @@ import { DetalheFatura, FaturaAninhada, faturaComPagamento, faturasSemLinha, agr
 import { contemTexto, normalizarTexto, rotuloMesAno, erroCategoria } from '../../utils/texto';
 import { SkeletonLista, EstadoVazio } from '../../components/Skeleton';
 import './FinanceiroMobile.css';
+import { dataLocalISO } from '../../utils/data';
 
 const MESES_ABREV = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
 const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
@@ -127,7 +129,6 @@ export function FinanceiroMobile() {
   const listaPagarRef = useRef<HTMLDivElement>(null);
   function irParaPaginaPagar(pagina: number) {
     setPaginaLista(pagina);
-    listaPagarRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   const [mesBalanco, setMesBalanco] = useState(new Date().getMonth());
   const [anoBalanco, setAnoBalanco] = useState(new Date().getFullYear());
@@ -139,8 +140,8 @@ export function FinanceiroMobile() {
   const [mesPagar, setMesPagar] = useState(new Date().getMonth());
   const [anoPagar, setAnoPagar] = useState(new Date().getFullYear());
   const [periodoTipo, setPeriodoTipo] = useState<'mes' | 'personalizado'>('mes');
-  const [periodoDe, setPeriodoDe] = useState(new Date().toISOString().slice(0, 10));
-  const [periodoAte, setPeriodoAte] = useState(new Date().toISOString().slice(0, 10));
+  const [periodoDe, setPeriodoDe] = useState(dataLocalISO());
+  const [periodoAte, setPeriodoAte] = useState(dataLocalISO());
   const itensPorPagina = 20;
   const [processandoPagamento, setProcessandoPagamento] = useState<string | null>(null);
   // Pagar várias contas de uma vez
@@ -176,17 +177,18 @@ export function FinanceiroMobile() {
   const filtrandoReceber = useFiltrando([filtroStatusReceber, catFiltroReceber, buscaReceber, filtroTipoReceber, contaFiltro]);
   const [paginaListaReceber, setPaginaListaReceber] = useState(1);
   const listaReceberRef = useRef<HTMLDivElement>(null);
+  useRolarAoTrocarPagina(paginaLista, listaPagarRef);
+  useRolarAoTrocarPagina(paginaListaReceber, listaReceberRef);
   const barraRef = useRef<HTMLDivElement>(null);
   useAlturaCss(barraRef, '--fm-barra-h', tela);
   function irParaPaginaReceber(pagina: number) {
     setPaginaListaReceber(pagina);
-    listaReceberRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   const [mesReceber, setMesReceber] = useState(new Date().getMonth());
   const [anoReceber, setAnoReceber] = useState(new Date().getFullYear());
   const [periodoTipoReceber, setPeriodoTipoReceber] = useState<'mes' | 'personalizado'>('mes');
-  const [periodoDeReceber, setPeriodoDeReceber] = useState(new Date().toISOString().slice(0, 10));
-  const [periodoAteReceber, setPeriodoAteReceber] = useState(new Date().toISOString().slice(0, 10));
+  const [periodoDeReceber, setPeriodoDeReceber] = useState(dataLocalISO());
+  const [periodoAteReceber, setPeriodoAteReceber] = useState(dataLocalISO());
   const [processandoRecebimento, setProcessandoRecebimento] = useState<string | null>(null);
   const [confirmExcluirReceber, setConfirmExcluirReceber] = useState<LinhaReceber | null>(null);
   const [excluindoReceber, setExcluindoReceber] = useState(false);
@@ -229,7 +231,7 @@ export function FinanceiroMobile() {
   const [descricoesRecentesCartao, setDescricoesRecentesCartao] = useState<string[]>([]);
   const [formCompra, setFormCompra] = useState({
     modo: 'avulsa' as 'avulsa' | 'parcelada' | 'fixa',
-    descricao: '', valor: '', dataCompra: new Date().toISOString().slice(0, 10),
+    descricao: '', valor: '', dataCompra: dataLocalISO(),
     categoriaId: '', categoriaTexto: '', totalParcelas: '2',
   });
   const [editandoItemCartao, setEditandoItemCartao] = useState<ItemFaturaDetalhe | null>(null);
@@ -238,11 +240,11 @@ export function FinanceiroMobile() {
   const [modalPagarFatura, setModalPagarFatura] = useState(false);
   const [formPagFatura, setFormPagFatura] = useState({
     modo: 'total' as 'total' | 'parcial' | 'parcelado', valorPago: '', totalParcelas: '3',
-    valorEntrada: '', contaBancariaId: '', dataPagamento: new Date().toISOString().slice(0, 10),
+    valorEntrada: '', contaBancariaId: '', dataPagamento: dataLocalISO(),
     primeiraParcela: '',
   });
   const [modalAntecipado, setModalAntecipado] = useState(false);
-  const [formAntecipado, setFormAntecipado] = useState({ valor: '', data: new Date().toISOString().slice(0, 10), contaBancariaId: '', observacao: '' });
+  const [formAntecipado, setFormAntecipado] = useState({ valor: '', data: dataLocalISO(), contaBancariaId: '', observacao: '' });
   const [confirmExcluirAntecipado, setConfirmExcluirAntecipado] = useState<AntecipadoItem | null>(null);
   const [mostrarFormConta, setMostrarFormConta] = useState(false);
   const [editandoConta, setEditandoConta] = useState<Conta | null>(null);
@@ -258,11 +260,11 @@ export function FinanceiroMobile() {
   const [formNovoLanc, setFormNovoLanc] = useState({
     modo: 'avulsa' as 'avulsa' | 'parcelada' | 'fixa',
     contaBancariaId: '', categoriaId: '', categoriaTexto: '', descricao: '', valor: '', observacao: '',
-    vencimento: new Date().toISOString().slice(0, 10),
+    vencimento: dataLocalISO(),
     totalParcelas: '2', diaVencimento: '10',
     tipoParcelamento: 'quantidade' as 'quantidade' | 'dataFim',
-    dataFim: new Date().toISOString().slice(0, 10),
-    jaPago: false, dataInicio: new Date().toISOString().slice(0, 10), avisar: true,
+    dataFim: dataLocalISO(),
+    jaPago: false, dataInicio: dataLocalISO(), avisar: true,
   });
   useEffect(() => {
     setMobileShellOverride(true);
@@ -652,7 +654,7 @@ export function FinanceiroMobile() {
   }
 
   function abrirLancarCompra() {
-    setFormCompra({ modo: 'avulsa', descricao: '', valor: '', dataCompra: new Date().toISOString().slice(0, 10), categoriaId: '', categoriaTexto: '', totalParcelas: '2' });
+    setFormCompra({ modo: 'avulsa', descricao: '', valor: '', dataCompra: dataLocalISO(), categoriaId: '', categoriaTexto: '', totalParcelas: '2' });
     setModalLancarCompra(true);
     api.get<string[]>('/api/financeiro/cartoes/lancamentos/descricoes').then(setDescricoesRecentesCartao).catch(() => {});
   }
@@ -744,7 +746,7 @@ export function FinanceiroMobile() {
   }
 
   function abrirNovoAntecipado() {
-    setFormAntecipado({ valor: '', data: new Date().toISOString().slice(0, 10), contaBancariaId: faturaAberta?.contaBancariaId ?? '', observacao: '' });
+    setFormAntecipado({ valor: '', data: dataLocalISO(), contaBancariaId: faturaAberta?.contaBancariaId ?? '', observacao: '' });
     setModalAntecipado(true);
   }
 
@@ -862,9 +864,9 @@ export function FinanceiroMobile() {
   function abrirNovoLancamento(aba: 'pagar' | 'receber') {
     setFormNovoLanc({
       modo: 'avulsa', contaBancariaId: contas[0]?.id ?? '', categoriaId: '', categoriaTexto: '', descricao: '', valor: '', observacao: '',
-      vencimento: new Date().toISOString().slice(0, 10), totalParcelas: '2', diaVencimento: '10',
-      tipoParcelamento: 'quantidade', dataFim: new Date().toISOString().slice(0, 10),
-      jaPago: false, dataInicio: new Date().toISOString().slice(0, 10), avisar: true,
+      vencimento: dataLocalISO(), totalParcelas: '2', diaVencimento: '10',
+      tipoParcelamento: 'quantidade', dataFim: dataLocalISO(),
+      jaPago: false, dataInicio: dataLocalISO(), avisar: true,
     });
     setModalNovoLanc(aba);
     api.get<string[]>(`/api/financeiro/lancamentos/descricoes?tipo=${aba}`).then(setDescricoesRecentesLanc).catch(() => {});
@@ -1443,8 +1445,8 @@ export function FinanceiroMobile() {
               <button className={periodoTipo === 'mes' ? 'active' : ''} onClick={() => setPeriodoTipo('mes')}>Mês</button>
               <button className={periodoTipo === 'personalizado' ? 'active' : ''} onClick={() => {
                 setPeriodoTipo('personalizado');
-                setPeriodoDe(new Date(anoPagar, mesPagar, 1).toISOString().slice(0, 10));
-                setPeriodoAte(new Date(anoPagar, mesPagar + 1, 0).toISOString().slice(0, 10));
+                setPeriodoDe(dataLocalISO(new Date(anoPagar, mesPagar, 1)));
+                setPeriodoAte(dataLocalISO(new Date(anoPagar, mesPagar + 1, 0)));
               }}>Personalizado</button>
             </div>
             {periodoTipo === 'mes' ? (
@@ -1617,6 +1619,7 @@ export function FinanceiroMobile() {
               <>
                 <PaginacaoCompacta total={filtrada.length} pagina={paginaAtual} totalPaginas={totalPaginas} onPagina={irParaPaginaPagar} />
                 <div ref={listaPagarRef} className="fm-lista-ancora" />
+                <div className="fm-lista-corpo">
                 {agruparComFaturas(agruparPorData(pagina), []).map(({ dia, itens, faturas: faturasDoDia }) => (
                   <div key={dia} style={{ marginBottom: 12 }}>
                     <div className="fm-dia-header">
@@ -1682,6 +1685,7 @@ export function FinanceiroMobile() {
                     </div>
                   </div>
                 ))}
+                </div>
               </>
             );
           })()}
@@ -1704,8 +1708,8 @@ export function FinanceiroMobile() {
               <button className={periodoTipoReceber === 'mes' ? 'active' : ''} onClick={() => setPeriodoTipoReceber('mes')}>Mês</button>
               <button className={periodoTipoReceber === 'personalizado' ? 'active' : ''} onClick={() => {
                 setPeriodoTipoReceber('personalizado');
-                setPeriodoDeReceber(new Date(anoReceber, mesReceber, 1).toISOString().slice(0, 10));
-                setPeriodoAteReceber(new Date(anoReceber, mesReceber + 1, 0).toISOString().slice(0, 10));
+                setPeriodoDeReceber(dataLocalISO(new Date(anoReceber, mesReceber, 1)));
+                setPeriodoAteReceber(dataLocalISO(new Date(anoReceber, mesReceber + 1, 0)));
               }}>Personalizado</button>
             </div>
             {periodoTipoReceber === 'mes' ? (
@@ -1824,6 +1828,7 @@ export function FinanceiroMobile() {
               <>
                 <PaginacaoCompacta total={filtrada.length} pagina={paginaAtual} totalPaginas={totalPaginas} onPagina={irParaPaginaReceber} />
                 <div ref={listaReceberRef} className="fm-lista-ancora" />
+                <div className="fm-lista-corpo">
                 {agruparPorData(pagina).map(([dia, itens]) => (
                   <div key={dia} style={{ marginBottom: 12 }}>
                     <div className="fm-dia-header" style={{ color: 'var(--green)', background: 'var(--green-bg)', borderColor: 'rgba(74,222,128,0.3)' }}>
@@ -1875,6 +1880,7 @@ export function FinanceiroMobile() {
                     </div>
                   </div>
                 ))}
+                </div>
               </>
             );
           })()}
@@ -2451,7 +2457,7 @@ export function FinanceiroMobile() {
                         {faturaDados.total > 0 && (
                           faturaDados.status === 'pendente'
                             ? <button className="btn-secondary" style={{ fontSize: 12 }} onClick={() => {
-                                setFormPagFatura(f => ({ ...f, contaBancariaId: faturaAberta.contaBancariaId, dataPagamento: new Date().toISOString().slice(0, 10) }));
+                                setFormPagFatura(f => ({ ...f, contaBancariaId: faturaAberta.contaBancariaId, dataPagamento: dataLocalISO() }));
                                 setModalPagarFatura(true);
                               }}>Pagar</button>
                             : <button className="btn-ghost" style={{ fontSize: 12 }} onClick={() => pagarFaturaModal('desfazer')}>Desfazer</button>
@@ -2750,7 +2756,7 @@ export function FinanceiroMobile() {
               </div>
               <div className="form-group" style={{ marginBottom: 16 }}>
                 <label className="form-label">Data do pagamento</label>
-                <input type="date" max={new Date().toISOString().slice(0, 10)} value={formPagFatura.dataPagamento}
+                <input type="date" max={dataLocalISO()} value={formPagFatura.dataPagamento}
                   onChange={e => setFormPagFatura(f => ({ ...f, dataPagamento: e.target.value }))} />
               </div>
               <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
@@ -2829,7 +2835,7 @@ export function FinanceiroMobile() {
                 </div>
                 <div className="form-group">
                   <label className="form-label">Data</label>
-                  <input type="date" max={new Date().toISOString().slice(0, 10)} value={formAntecipado.data} onChange={e => setFormAntecipado(f => ({ ...f, data: e.target.value }))} />
+                  <input type="date" max={dataLocalISO()} value={formAntecipado.data} onChange={e => setFormAntecipado(f => ({ ...f, data: e.target.value }))} />
                 </div>
                 <div className="form-group">
                   <label className="form-label">Conta de origem</label>

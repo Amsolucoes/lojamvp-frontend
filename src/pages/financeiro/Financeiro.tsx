@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { useFiltrando } from '../../hooks/useFiltrando';
 import { barraEstaPresa } from '../../utils/barraPresa';
+import { useAlturaCss } from '../../hooks/useAlturaCss';
+import { useRolarAoTrocarPagina } from '../../hooks/useRolarAoTrocarPagina';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Plus, X, Wallet, Tag, Trash2, Check, ChevronLeft, ChevronRight, Settings, TrendingUp, TrendingDown, CreditCard, BarChart3, RotateCcw, Loader2, Printer, ListChecks } from 'lucide-react';
 import { PagarLoteModal, rotuloForma } from './PagarLoteModal';
@@ -19,6 +21,7 @@ import './Financeiro.css';
 import { useApp } from '@/context/AppContext';
 import { imprimirLista } from '../../utils/imprimirLista';
 import { FaturasDoMes, DetalheFatura, FaturaAninhada, faturaComPagamento, faturasSemLinha, agruparComFaturas, FaturaMes } from './FaturasDoMes';
+import { dataLocalISO } from '../../utils/data';
 
 interface Conta {
   id: string;
@@ -158,11 +161,11 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
   // embaixo (onde o botão "Próxima" foi clicado) mostrando o fim da página nova.
   function irParaPaginaLista(pagina: number) {
     setPaginaLista(pagina);
-    listaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
+  useRolarAoTrocarPagina(paginaLista, listaRef);   // rola ao início da lista depois de a nova página estar na tela
   const [periodoTipo, setPeriodoTipo] = useState<'mes' | 'personalizado'>('mes');
-  const [periodoDe, setPeriodoDe] = useState(new Date().toISOString().slice(0, 10));
-  const [periodoAte, setPeriodoAte] = useState(new Date().toISOString().slice(0, 10));
+  const [periodoDe, setPeriodoDe] = useState(dataLocalISO());
+  const [periodoAte, setPeriodoAte] = useState(dataLocalISO());
   const [modoPagar, setModoPagar] = useState<'agrupado' | 'detalhado'>('agrupado');
   const [linhasPagar, setLinhasPagar] = useState<LinhaPagar[]>([]);
 
@@ -186,6 +189,8 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
   }, []);
   // Barra da lista (busca, filtros e paginação): presa no topo quando a página rola além dela
   const barraSentinelaRef = useRef<HTMLDivElement>(null);
+  const barraListaRef = useRef<HTMLDivElement>(null);
+  useAlturaCss(barraListaRef, '--fin-barra-h', aba);
   const [barraPresa, setBarraPresa] = useState(false);
   useEffect(() => {
     const el = barraSentinelaRef.current;
@@ -211,7 +216,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
   const [referenciasFatura, setReferenciasFatura] = useState<{ aberta: { ano: number; mes: number }; fechada: { ano: number; mes: number; total: number; status: string } } | null>(null);
   const [formCompra, setFormCompra] = useState({
     modo: 'avulsa' as 'avulsa' | 'parcelada' | 'fixa',
-    descricao: '', valor: '', dataCompra: new Date().toISOString().slice(0, 10),
+    descricao: '', valor: '', dataCompra: dataLocalISO(),
     categoriaId: '', categoriaTexto: '', totalParcelas: '2', observacao: '',
   });
 
@@ -245,12 +250,12 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
   const [formLanc, setFormLanc] = useState({
     modo: 'avulsa' as 'avulsa' | 'parcelada' | 'fixa',
     contaBancariaId: '', categoriaId: '', categoriaTexto: '', descricao: '', valor: '', observacao: '',
-    vencimento: new Date().toISOString().slice(0, 10),
+    vencimento: dataLocalISO(),
     totalParcelas: '2', diaVencimento: '10',
     tipoParcelamento: 'quantidade' as 'quantidade' | 'dataFim',
-    dataFim: new Date().toISOString().slice(0, 10),
+    dataFim: dataLocalISO(),
     jaPago: false,
-    dataInicio: new Date().toISOString().slice(0, 10),
+    dataInicio: dataLocalISO(),
     avisar: true,
   });
 
@@ -533,11 +538,11 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
     setFormLanc({
       modo: 'avulsa', contaBancariaId: contas[0]?.id ?? '', categoriaId: '', categoriaTexto: '',
       descricao: '', valor: '', observacao: '',
-      vencimento: new Date().toISOString().slice(0, 10),
+      vencimento: dataLocalISO(),
       totalParcelas: '2', diaVencimento: '10',
-      tipoParcelamento: 'quantidade', dataFim: new Date().toISOString().slice(0, 10),
+      tipoParcelamento: 'quantidade', dataFim: dataLocalISO(),
       jaPago: false,
-      dataInicio: new Date().toISOString().slice(0, 10),
+      dataInicio: dataLocalISO(),
       avisar: true,
     });
     setModalLancamento(true);
@@ -801,7 +806,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
           diaCompra: diaEscolhido,
         });
       }
-      setFormCompra({ modo: 'avulsa', descricao: '', valor: '', dataCompra: new Date().toISOString().slice(0, 10), categoriaId: '', categoriaTexto: '', totalParcelas: '2', observacao: '' });
+      setFormCompra({ modo: 'avulsa', descricao: '', valor: '', dataCompra: dataLocalISO(), categoriaId: '', categoriaTexto: '', totalParcelas: '2', observacao: '' });
       carregarFatura(faturaAberta.id, faturaAno, faturaMes);
       carregarLancamentos();
       sucesso('Compra lançada!');
@@ -854,10 +859,10 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
   const [modalPagarFatura, setModalPagarFatura] = useState(false);
   const [formPagFatura, setFormPagFatura] = useState({
     modo: 'total' as 'total' | 'parcial' | 'parcelado', valorPago: '', totalParcelas: '3',
-    valorEntrada: '', primeiraParcela: '', contaBancariaId: '', dataPagamento: new Date().toISOString().slice(0, 10),
+    valorEntrada: '', primeiraParcela: '', contaBancariaId: '', dataPagamento: dataLocalISO(),
   });
   const [modalAntecipado, setModalAntecipado] = useState(false);
-  const [formAntecipado, setFormAntecipado] = useState({ valor: '', data: new Date().toISOString().slice(0, 10), contaBancariaId: '', observacao: '' });
+  const [formAntecipado, setFormAntecipado] = useState({ valor: '', data: dataLocalISO(), contaBancariaId: '', observacao: '' });
   const [confirmExcluirAntecipado, setConfirmExcluirAntecipado] = useState<{ id: string; valor: number } | null>(null);
   const [editandoItemCartao, setEditandoItemCartao] = useState<ItemFaturaDetalhe | null>(null);
   const [formEditItemCartao, setFormEditItemCartao] = useState({ descricao: '', valor: '', dataCompra: '', categoriaId: '', observacao: '' });
@@ -879,7 +884,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
   }
 
   function abrirNovoAntecipado() {
-    setFormAntecipado({ valor: '', data: new Date().toISOString().slice(0, 10), contaBancariaId: faturaAberta?.contaBancariaId ?? '', observacao: '' });
+    setFormAntecipado({ valor: '', data: dataLocalISO(), contaBancariaId: faturaAberta?.contaBancariaId ?? '', observacao: '' });
     setModalAntecipado(true);
   }
 
@@ -970,8 +975,8 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
           <button className={periodoTipo === 'mes' ? 'active' : ''} onClick={() => setPeriodoTipo('mes')}>Mês</button>
           <button className={periodoTipo === 'personalizado' ? 'active' : ''} onClick={() => {
             setPeriodoTipo('personalizado');
-            const primeiroDia = new Date(anoRef, mesRef, 1).toISOString().slice(0, 10);
-            const ultimoDia = new Date(anoRef, mesRef + 1, 0).toISOString().slice(0, 10);
+            const primeiroDia = dataLocalISO(new Date(anoRef, mesRef, 1));
+            const ultimoDia = dataLocalISO(new Date(anoRef, mesRef + 1, 0));
             setPeriodoDe(primeiroDia);
             setPeriodoAte(ultimoDia);
           }}>Personalizado</button>
@@ -1110,7 +1115,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
 
       {/* Busca, filtros e paginação: ao rolar a página ficam fixos no topo e só as contas rolam por baixo */}
       <div ref={barraSentinelaRef} className="fin-barra-sentinela" />
-      <div className={`fin-barra-lista${barraPresa ? ' presa' : ''}`}>
+      <div ref={barraListaRef} className={`fin-barra-lista${barraPresa ? ' presa' : ''}`}>
       {/* Busca, cartões e filtros (abaixo dos cards) */}
       <div className="card fin-filtros-wrap" style={{ padding: 14, marginBottom: 16, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: 12 }}>
         <div className="fin-topbar">
@@ -1225,7 +1230,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
       )}
 
       {/* Lista */}
-      <div ref={listaRef} className="card" style={{ borderLeft: `3px solid ${aba === 'pagar' ? 'var(--red)' : 'var(--green)'}` }}>
+      <div ref={listaRef} className="card fin-lista-corpo" style={{ borderLeft: `3px solid ${aba === 'pagar' ? 'var(--red)' : 'var(--green)'}` }}>
         {carregandoLancamentos || filtrandoLista ? (
           <SkeletonLista />
         ) : aba === 'pagar' ? (
@@ -1851,7 +1856,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
                       {faturaDados.total > 0 && (
                         faturaDados.status === 'pendente'
                           ? <button className="btn-secondary" style={{ fontSize: 12 }} onClick={() => {
-                              setFormPagFatura(f => ({ ...f, contaBancariaId: faturaAberta.contaBancariaId, dataPagamento: new Date().toISOString().slice(0, 10) }));
+                              setFormPagFatura(f => ({ ...f, contaBancariaId: faturaAberta.contaBancariaId, dataPagamento: dataLocalISO() }));
                               setModalPagarFatura(true);
                             }}>Pagar</button>
                           : <button className="btn-ghost" style={{ fontSize: 12 }} onClick={() => pagarFaturaModal('desfazer')}>Desfazer</button>
@@ -2119,7 +2124,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
                 </div>
                 <div className="form-group">
                   <label className="form-label">Data do pagamento</label>
-                  <input type="date" max={new Date().toISOString().slice(0, 10)} value={formAntecipado.data}
+                  <input type="date" max={dataLocalISO()} value={formAntecipado.data}
                     onChange={e => setFormAntecipado(f => ({ ...f, data: e.target.value }))} />
                 </div>
                 <div className="form-group">
@@ -2187,7 +2192,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
               </div>
               <div className="form-group" style={{ marginBottom: 16 }}>
                 <label className="form-label">Data do pagamento</label>
-                <input type="date" max={new Date().toISOString().slice(0, 10)} value={formPagFatura.dataPagamento}
+                <input type="date" max={dataLocalISO()} value={formPagFatura.dataPagamento}
                   onChange={e => setFormPagFatura(f => ({ ...f, dataPagamento: e.target.value }))} />
               </div>
               <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>

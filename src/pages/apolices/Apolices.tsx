@@ -4,6 +4,7 @@ import { api } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { useApp } from '../../context/AppContext';
 import './Apolices.css';
+import { dataLocalISO } from '../../utils/data';
 
 interface Apolice {
   id: string;
@@ -54,7 +55,7 @@ export function Apolices() {
   const [form, setForm] = useState({
     clienteId: '', clienteNome: '', seguradoraId: '', nomePlano: '', numeroApolice: '',
     valorPremio: '', valorComissao: '', percentualComissao: '',
-    vigenciaInicio: new Date().toISOString().slice(0, 10),
+    vigenciaInicio: dataLocalISO(),
     vigenciaFim: '', contaBancariaId: '', gerarNoFinanceiro: true,
   });
 
@@ -77,7 +78,7 @@ export function Apolices() {
     setForm({
       clienteId: '', clienteNome: '', seguradoraId: '', nomePlano: '', numeroApolice: '',
       valorPremio: '', valorComissao: '', percentualComissao: '',
-      vigenciaInicio: new Date().toISOString().slice(0, 10),
+      vigenciaInicio: dataLocalISO(),
       vigenciaFim: '', contaBancariaId: contas.find(c => c.ativa)?.id ?? '', gerarNoFinanceiro: temFinanceiro,
     });
     setBuscaCliente('');

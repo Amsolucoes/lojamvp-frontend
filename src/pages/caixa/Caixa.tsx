@@ -11,6 +11,7 @@ import { ConfigCupom, lerConfigCupom, imprimirCupomNaoFiscal } from '../../utils
 import { sufixoUnidade } from '../../utils/unidade';
 import { InputMoeda } from '../../components/InputMoeda';
 import './Caixa.css';
+import { dataLocalISO } from '../../utils/data';
 
 interface VariacaoItem {
   id: string;
@@ -138,7 +139,7 @@ function CxFracionadoInputs({ item, qtdTexto, valorTexto, onQtd, onValor }: {
 }
 
 function hojeStrMovimento() {
-  return new Date().toISOString().slice(0, 10);
+  return dataLocalISO();
 }
 
 export function Caixa() {
@@ -174,7 +175,7 @@ export function Caixa() {
   const [showCli, setShowCli]         = useState(false);
 
   function hojeStr() {
-    return new Date().toISOString().slice(0, 10);
+    return dataLocalISO();
   }
   const [dataVenda, setDataVenda]     = useState(hojeStr());
   const [origens, setOrigens]         = useState<OrigemVenda[]>([]);
