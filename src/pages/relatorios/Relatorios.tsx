@@ -6,6 +6,7 @@ import './Relatorios.css';
 import { useAuth } from '../../context/AuthContext';
 import { BonificacoesRelatorio } from './BonificacoesRelatorio';
 import { sufixoUnidade } from '../../utils/unidade';
+import { dataLocalISO } from '../../utils/data';
 
 function fmt(n: number) {
   return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -76,7 +77,7 @@ export function Relatorios() {
   const [dataFim, setDataFim] = useState('');
 
   // Mesmo período dos relatórios, para o card de brindes
-  const deBrindes = periodo === 'custom' ? dataInicio : periodo === 'tudo' ? '' : diasAtras(periodo === '7d' ? 7 : periodo === '30d' ? 30 : 90).toISOString().slice(0, 10);
+  const deBrindes = periodo === 'custom' ? dataInicio : periodo === 'tudo' ? '' : dataLocalISO(diasAtras(periodo === '7d' ? 7 : periodo === '30d' ? 30 : 90));
   const ateBrindes = periodo === 'custom' ? dataFim : '';
 
   const vendasFiltradas = vendas.filter(v => {

@@ -4,6 +4,7 @@ import { Plus, X, Users, Calendar, ChevronLeft, ChevronRight, Trash2, Check, Use
 import { api } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import './Turmas.css';
+import { dataLocalISO } from '../../utils/data';
 
 interface Turma {
   id: string;
@@ -123,8 +124,8 @@ export function Turmas() {
     const de = inicioSemana(semanaOffset);
     const ate = new Date(de);
     ate.setDate(de.getDate() + 6);
-    const deStr = de.toISOString().slice(0, 10);
-    const ateStr = ate.toISOString().slice(0, 10);
+    const deStr = dataLocalISO(de);
+    const ateStr = dataLocalISO(ate);
     api.get<Sessao[]>(`/api/turmas/sessoes?de=${deStr}&ate=${ateStr}`).then(setSessoes).catch(() => {});
   }
 
@@ -242,10 +243,10 @@ export function Turmas() {
   async function abrirFalta(inscricao: AlunoSessao, sessao: Sessao) {
     setModalFalta({ inscricao, sessao });
     setSessaoDestinoId('');
-    const de = new Date().toISOString().slice(0, 10);
+    const de = dataLocalISO();
     const ateD = new Date();
     ateD.setDate(ateD.getDate() + 14);
-    const ate = ateD.toISOString().slice(0, 10);
+    const ate = dataLocalISO(ateD);
     try {
       const vagas = await api.get<SessaoComVaga[]>(`/api/turmas/sessoes-com-vaga?de=${de}&ate=${ate}`);
       setSessoesComVaga(vagas.filter(s => s.id !== sessao.id));

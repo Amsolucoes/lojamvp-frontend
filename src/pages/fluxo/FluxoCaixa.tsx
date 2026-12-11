@@ -8,6 +8,7 @@ import { ItensDaVenda } from '../../components/ItensDaVenda';
 import { VendasExcluidas } from './VendasExcluidas';
 import { podeCancelarItem, itensAtivos } from '../../utils/vendasCanceladas';
 import './FluxoCaixa.css';
+import { dataLocalISO } from '../../utils/data';
 
 function fmt(n: number) {
   return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -1044,7 +1045,7 @@ export function FluxoCaixa() {
                 </div>
                 <div className="form-group">
                   <label className="form-label">Data</label>
-                  <input type="date" value={formEditMov.data} max={new Date().toISOString().slice(0, 10)}
+                  <input type="date" value={formEditMov.data} max={dataLocalISO()}
                     onChange={e => setFormEditMov(f => ({ ...f, data: e.target.value }))} />
                 </div>
                 <div className="form-group">

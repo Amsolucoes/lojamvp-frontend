@@ -1,3 +1,4 @@
+import { dataLocalISO } from './data';
 // Regras puras da tela "Receber pagamento" da carteira (fiado): quais compras estão sendo pagas, quanto sugerir,
 // o que validar e como montar o pedido para a API. Sem nenhuma compra marcada vale a regra de sempre
 // (valor livre, as compras mais antigas são abatidas primeiro).
@@ -15,7 +16,7 @@ export interface PedidoRecebimento {
 
 export const fmtMoeda = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 export const fmtDataCarteira = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { timeZone: 'UTC' });
-export const hojeISO = () => new Date().toISOString().slice(0, 10);
+export const hojeISO = () => dataLocalISO();
 
 // Compara em centavos para não tropeçar em 0,1 + 0,2
 const centavos = (n: number) => Math.round(n * 100);

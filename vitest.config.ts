@@ -1,5 +1,8 @@
 import { defineConfig } from 'vitest/config'
 
+// Fuso fixo nos testes (Campo Grande, UTC-4): as datas dependem do relógio local, e assim os testes reproduzem o defeito do "dia seguinte à noite".
+process.env.TZ = 'America/Campo_Grande'
+
 // Testes unitários das regras puras (src/utils). O relatório lcov alimenta a cobertura do SonarCloud.
 export default defineConfig({
   resolve: { alias: { '@': '/src' } },
