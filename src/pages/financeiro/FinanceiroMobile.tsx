@@ -1889,12 +1889,17 @@ export function FinanceiroMobile() {
 
       {tela === 'cartoes' && (
         <>
+          <div className="fm-barra-lista">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
             <h2 style={{ fontSize: 18, fontWeight: 600, color: 'var(--text-1)', margin: 0 }}>Cartões</h2>
             <button className="btn-secondary" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}
               onClick={() => { setEditandoCartao(null); setFormCartao({ nome: '', limite: '', diaFechamento: '10', diaVencimento: '15', contaBancariaId: '', taxaJurosMensal: '', bandeira: '' }); setModalNovoCartao(true); }}>
               <Plus size={14} /> Novo cartão
             </button>
+          </div>
+          {!carregandoListaCartoes && cartoes.length > 0 && (
+            <BarraCartoes busca={buscaCartao} setBusca={setBuscaCartao} ordem={ordemCartoes} setOrdem={setOrdemCartoes} />
+          )}
           </div>
 
           {carregandoListaCartoes ? (
@@ -1903,7 +1908,6 @@ export function FinanceiroMobile() {
             <p style={{ fontSize: 13, color: 'var(--text-3)', textAlign: 'center', padding: '30px 0' }}>Nenhum cartão cadastrado.</p>
           ) : (
             <>
-            <BarraCartoes busca={buscaCartao} setBusca={setBuscaCartao} ordem={ordemCartoes} setOrdem={setOrdemCartoes} />
             {filtrarOrdenarCartoes([...cartoes], faturasMesCartoes, buscaCartao, ordemCartoes).length === 0 && (
               <p style={{ fontSize: 13, color: 'var(--text-3)', textAlign: 'center', padding: '30px 0' }}>Nenhum cartão encontrado.</p>
             )}
@@ -1962,11 +1966,20 @@ export function FinanceiroMobile() {
 
       {tela === 'contas' && (
         <>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-            <h2 style={{ fontSize: 18, fontWeight: 600, color: 'var(--text-1)', margin: 0 }}>Contas</h2>
-            <button className="btn-secondary" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }} onClick={abrirNovaConta}>
-              <Plus size={14} /> Nova conta
-            </button>
+          <div className="fm-barra-lista">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+              <h2 style={{ fontSize: 18, fontWeight: 600, color: 'var(--text-1)', margin: 0 }}>Contas</h2>
+              <div style={{ display: 'flex', gap: 8 }}>
+                {contas.filter(c => c.ativa).length >= 2 && (
+                  <button className="btn-secondary" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }} onClick={() => setModalTransferencia(true)}>
+                    🔁 Transferir
+                  </button>
+                )}
+                <button className="btn-secondary" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }} onClick={abrirNovaConta}>
+                  <Plus size={14} /> Nova conta
+                </button>
+              </div>
+            </div>
           </div>
 
           {carregandoContas ? (
@@ -2015,11 +2028,6 @@ export function FinanceiroMobile() {
                 <strong style={{ color: saldoTotal >= 0 ? 'var(--green)' : 'var(--red)' }}>{fmt(saldoTotal)}</strong>
               </div>
 
-              {contas.filter(c => c.ativa).length >= 2 && (
-                <button className="btn-secondary" style={{ width: '100%' }} onClick={() => setModalTransferencia(true)}>
-                  🔁 Transferir entre contas
-                </button>
-              )}
             </div>
           )}
         </>
@@ -3151,12 +3159,6 @@ export function FinanceiroMobile() {
               <button className="btn-ghost" onClick={() => { setModalCategorias(false); setMostrarFormCategoria(false); setEditandoCategoria(null); }}><X size={16} /></button>
             </div>
             <div className="modal-body">
-              {!mostrarFormCategoria && (
-                <button className="btn-primary" style={{ width: '100%', marginBottom: 16 }}
-                  onClick={() => { setEditandoCategoria(null); setFormCat({ nome: '', tipo: 'ambos', icone: '🏷️' }); setMostrarFormCategoria(true); }}>
-                  + Nova categoria
-                </button>
-              )}
 
               {mostrarFormCategoria && (
                 <div style={{ background: 'var(--bg-3)', borderRadius: 8, padding: 14, marginBottom: 16 }}>
@@ -3189,14 +3191,22 @@ export function FinanceiroMobile() {
                 </button>
               )}
 
+              <div className="fm-modal-barra">
+                {!mostrarFormCategoria && (
+                  <button className="btn-primary" style={{ width: '100%', marginBottom: 10 }}
+                    onClick={() => { setEditandoCategoria(null); setFormCat({ nome: '', tipo: 'ambos', icone: '🏷️' }); setMostrarFormCategoria(true); }}>
+                    + Nova categoria
+                  </button>
+                )}
               {categoriasTodas.length > 0 && (
-                <div className="cat-tabs" style={{ marginBottom: 12 }}>
+                <div className="cat-tabs" style={{ marginBottom: 0 }}>
                   <button className={`cat-tab${filtroCatModal === 'todas' ? ' active' : ''}`} onClick={() => setFiltroCatModal('todas')}>Todas</button>
                   <button className={`cat-tab${filtroCatModal === 'pagar' ? ' active' : ''}`} onClick={() => setFiltroCatModal('pagar')}>A pagar</button>
                   <button className={`cat-tab${filtroCatModal === 'receber' ? ' active' : ''}`} onClick={() => setFiltroCatModal('receber')}>A receber</button>
                   <button className={`cat-tab${filtroCatModal === 'ambos' ? ' active' : ''}`} onClick={() => setFiltroCatModal('ambos')}>Ambos</button>
                 </div>
               )}
+              </div>
 
               {carregandoCategoriasTodas ? (
                 <div style={{ display: 'flex', justifyContent: 'center', padding: '30px 0' }}><div className="layout-spinner" /></div>

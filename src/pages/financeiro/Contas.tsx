@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { X, Plus, Settings, Repeat } from 'lucide-react';
 import { api } from '../../services/api';
+import { BarraFixa } from '../../components/BarraFixa';
 import { InputMoeda } from '../../components/InputMoeda';
 import { useToast } from '../../context/ToastContext';
 import { BankBadge, SeletorBanco } from '../../utils/bancos';
@@ -127,13 +128,13 @@ export function Contas() {
 
   return (
     <div className="page fin-page">
-      <div className="contas-acoes">
+      <BarraFixa classe="contas-acoes">
         <button className="btn-primary" onClick={abrirNova}><Plus size={15} /> Nova conta</button>
         <button className="btn-secondary" disabled={ativas.length < 2} title={ativas.length < 2 ? 'É preciso ter pelo menos 2 contas ativas' : undefined}
           onClick={() => setModalTransferencia(true)}>
           <Repeat size={14} /> Transferência entre contas
         </button>
-      </div>
+      </BarraFixa>
 
       {mostrarForm && (
         <div className="card contas-form">

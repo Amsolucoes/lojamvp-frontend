@@ -2,6 +2,7 @@ import { BandeiraBadge, SeletorBandeira } from '../../utils/bandeiras';
 import { useState, useEffect } from 'react';
 import { Plus } from 'lucide-react';
 import { api } from '../../services/api';
+import { BarraFixa } from '../../components/BarraFixa';
 import { useToast } from '../../context/ToastContext';
 import { InputMoeda } from '../../components/InputMoeda';
 import { Paginacao } from '../../components/Paginacao';
@@ -119,15 +120,17 @@ export function Cartoes() {
 
   return (
     <div className="page fin-page">
-      <div className="contas-acoes">
-        <button className="btn-primary" onClick={abrirNovo}><Plus size={15} /> Novo cartão</button>
-      </div>
-
-      {cartoes.length > 0 && (
-        <div style={{ maxWidth: 560, margin: '0 auto' }}>
-          <BarraCartoes busca={busca} setBusca={b => { setBusca(b); setPagina(1); }} ordem={ordem} setOrdem={o => { setOrdem(o); setPagina(1); }} />
+      <BarraFixa>
+        <div className="contas-acoes" style={{ marginBottom: cartoes.length > 0 ? 12 : 0 }}>
+          <button className="btn-primary" onClick={abrirNovo}><Plus size={15} /> Novo cartão</button>
         </div>
-      )}
+
+        {cartoes.length > 0 && (
+          <div style={{ maxWidth: 560, margin: '0 auto' }}>
+            <BarraCartoes busca={busca} setBusca={b => { setBusca(b); setPagina(1); }} ordem={ordem} setOrdem={o => { setOrdem(o); setPagina(1); }} />
+          </div>
+        )}
+      </BarraFixa>
 
       {mostrarForm && (
         <div className="card contas-form">
