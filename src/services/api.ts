@@ -1,3 +1,6 @@
+import { CABECALHO_CORRELATION, CABECALHO_LOJA, novoCorrelationId } from '../observabilidade/correlationId';
+import { definirLoja } from '../observabilidade/sentry';
+
 const BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:5000';
 
 function getToken(): string | null {
@@ -12,12 +15,25 @@ function logout() {
   window.location.href = '/';
 }
 
+// Registra a loja do usuário (devolvida pela API) para marcar os erros no Sentry.
+function registrarLoja(res: Response) {
+  const loja = res.headers.get(CABECALHO_LOJA);
+  if (loja) definirLoja(loja);
+}
+
+// Erros do servidor (5xx) mostram o código de suporte: é o id que a API gravou em todos os logs daquela chamada.
+function mensagemDeErro(mensagem: string, status: number, idEnviado: string, res: Response) {
+  const codigo = res.headers.get(CABECALHO_CORRELATION) ?? idEnviado;
+  return status >= 500 ? { texto: `${mensagem} (Código de suporte: ${codigo})`, codigo } : { texto: mensagem, codigo };
+}
+
 async function request<T>(
   method: string,
   path: string,
   body?: unknown,
 ): Promise<T> {
   const token = getToken();
+  const idEnviado = novoCorrelationId();
 
   let res: Response;
   try {
@@ -25,6 +41,7 @@ async function request<T>(
       method,
       headers: {
         'Content-Type': 'application/json',
+        [CABECALHO_CORRELATION]: idEnviado,
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
@@ -34,6 +51,8 @@ async function request<T>(
     // fora do ar, ou erro de rede/CORS. Não existe um "res" pra inspecionar aqui.
     throw new Error('Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.');
   }
+
+  registrarLoja(res);
 
   // Token expirado ou inválido — faz logout automático
   if (res.status === 401) {
@@ -51,9 +70,11 @@ async function request<T>(
   }
 
   if (!res.ok) {
-    const err = new Error(data?.erro ?? data?.title ?? `Erro ${res.status}. Tente novamente.`) as Error & { bloqueado?: boolean; status?: number };
+    const { texto, codigo } = mensagemDeErro(data?.erro ?? data?.title ?? `Erro ${res.status}. Tente novamente.`, res.status, idEnviado, res);
+    const err = new Error(texto) as Error & { bloqueado?: boolean; status?: number; correlationId?: string };
     err.bloqueado = data?.bloqueado === true;
     err.status = res.status;
+    err.correlationId = codigo;
     throw err;
   }
 
@@ -63,15 +84,18 @@ async function request<T>(
 // Pra respostas binárias (PDF, etc.) — não tenta fazer parse de JSON no corpo.
 async function downloadBlob(path: string): Promise<Blob> {
   const token = getToken();
+  const idEnviado = novoCorrelationId();
 
   let res: Response;
   try {
     res = await fetch(`${BASE}${path}`, {
-      headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      headers: { [CABECALHO_CORRELATION]: idEnviado, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     });
   } catch {
     throw new Error('Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.');
   }
+
+  registrarLoja(res);
 
   if (res.status === 401) {
     logout();
@@ -84,7 +108,8 @@ async function downloadBlob(path: string): Promise<Blob> {
       const data = await res.json();
       mensagem = data?.erro ?? data?.title ?? mensagem;
     } catch {}
-    throw new Error(mensagem);
+    const { texto, codigo } = mensagemDeErro(mensagem, res.status, idEnviado, res);
+    throw Object.assign(new Error(texto), { status: res.status, correlationId: codigo });
   }
 
   return res.blob();

@@ -1,0 +1,92 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const ouvinteLoja = vi.fn();
+vi.mock('../observabilidade/sentry', () => ({ definirLoja: (id: string | null) => ouvinteLoja(id) }));
+
+import { api } from './api';
+
+function resposta(status: number, corpo: unknown, headers: Record<string, string> = {}) {
+  return new Response(corpo === undefined ? null : JSON.stringify(corpo), { status, headers: { 'Content-Type': 'application/json', ...headers } });
+}
+
+type ErroApi = Error & { status?: number; correlationId?: string };
+const falha = (p: Promise<unknown>) => p.then(() => { throw new Error('deveria ter falhado'); }, (e: ErroApi) => e);
+
+beforeEach(() => { localStorage.clear(); ouvinteLoja.mockClear(); });
+afterEach(() => vi.restoreAllMocks());
+
+describe('api — correlation id', () => {
+  it('envia X-Correlation-Id válido em toda requisição, junto com o Bearer', async () => {
+    localStorage.setItem('loja:sessao', JSON.stringify({ token: 'tok' }));
+    const f = vi.spyOn(globalThis, 'fetch').mockResolvedValue(resposta(200, { ok: 1 }));
+
+    await api.get('/api/x');
+
+    const h = (f.mock.calls[0][1] as RequestInit).headers as Record<string, string>;
+    expect(h['X-Correlation-Id']).toMatch(/^[A-Za-z0-9\-_.:]{1,64}$/);
+    expect(h.Authorization).toBe('Bearer tok');
+  });
+
+  it('cada requisição usa um id diferente', async () => {
+    const f = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => resposta(200, {}));
+    await api.get('/a'); await api.get('/b');
+    const id = (i: number) => ((f.mock.calls[i][1] as RequestInit).headers as Record<string, string>)['X-Correlation-Id'];
+    expect(id(0)).not.toBe(id(1));
+  });
+
+  it('erro 5xx mostra o código de suporte (o id devolvido pela API) e guarda no erro', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(resposta(500, { erro: 'Ocorreu um erro ao processar sua solicitação. Tente novamente em instantes.' }, { 'X-Correlation-Id': 'abc-123' }));
+
+    const erro = await falha(api.get('/x'));
+
+    expect(erro.message).toContain('Ocorreu um erro ao processar sua solicitação.');
+    expect(erro.message).toContain('Código de suporte: abc-123');
+    expect(erro.correlationId).toBe('abc-123');
+    expect(erro.status).toBe(500);
+  });
+
+  it('se a API não devolver o header, usa o id que enviou', async () => {
+    const f = vi.spyOn(globalThis, 'fetch').mockResolvedValue(resposta(503, { erro: 'Fora do ar' }));
+
+    const erro = await falha(api.get('/x'));
+    const enviado = ((f.mock.calls[0][1] as RequestInit).headers as Record<string, string>)['X-Correlation-Id'];
+
+    expect(erro.message).toContain(`Código de suporte: ${enviado}`);
+  });
+
+  it('erro 4xx (regra de negócio) NÃO ganha código de suporte: a mensagem fica como está', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(resposta(400, { erro: 'Estoque insuficiente' }, { 'X-Correlation-Id': 'abc' }));
+
+    const erro = await falha(api.post('/x', {}));
+
+    expect(erro.message).toBe('Estoque insuficiente');
+    expect(erro.status).toBe(400);
+  });
+
+  it('falha de rede mantém a mensagem de sempre', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
+    const erro = await falha(api.get('/x'));
+    expect(erro.message).toBe('Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.');
+  });
+
+  it('download de 5xx também mostra o código de suporte', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(resposta(500, { erro: 'Falhou' }, { 'X-Correlation-Id': 'dl-1' }));
+    const erro = await falha(api.download('/pdf'));
+    expect(erro.message).toContain('Código de suporte: dl-1');
+  });
+});
+
+describe('api — loja para o Sentry', () => {
+  it('repassa o X-Loja-Id das respostas', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(resposta(200, {}, { 'X-Loja-Id': 'loja-9' }));
+    await api.get('/x');
+    expect(ouvinteLoja).toHaveBeenCalledWith('loja-9');
+  });
+
+  it('sem o header não mexe na loja', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(resposta(200, {}));
+    await api.get('/x');
+    expect(ouvinteLoja).not.toHaveBeenCalled();
+  });
+});

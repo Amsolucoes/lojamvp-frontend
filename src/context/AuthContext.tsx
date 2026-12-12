@@ -1,5 +1,7 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { api } from '../services/api';
+import { definirLoja, identificarUsuario } from '../observabilidade/sentry';
+import { usuarioIdDoToken } from '../observabilidade/jwt';
 
 interface Usuario {
   nome: string;
@@ -33,6 +35,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Ao abrir o app com uma sessão já salva (sem passar pelo login), registra o acesso mesmo assim
   useEffect(() => {
     if (usuario) {
+      identificarUsuario(usuarioIdDoToken(usuario.token));
       api.get('/api/auth/me').catch(() => {});
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -54,6 +57,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       setUsuario(u);
       salvarSessao(u);
+      identificarUsuario(usuarioIdDoToken(u.token));
       return { ok: true };
     } catch (err) {
       const e = err as Error & { bloqueado?: boolean };
@@ -64,11 +68,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   function setSessao(u: Usuario) {
     setUsuario(u);
     salvarSessao(u);
+    identificarUsuario(usuarioIdDoToken(u.token));
   }
 
   function logout() {
     setUsuario(null);
     localStorage.removeItem('loja:sessao');
+    identificarUsuario(null);
+    definirLoja(null);
   }
 
   return <Ctx.Provider value={{ usuario, login, setSessao, logout }}>{children}</Ctx.Provider>;
