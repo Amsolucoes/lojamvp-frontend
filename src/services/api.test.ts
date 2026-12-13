@@ -90,3 +90,40 @@ describe('api — loja para o Sentry', () => {
     expect(ouvinteLoja).not.toHaveBeenCalled();
   });
 });
+
+describe('api — upload de arquivo', () => {
+  it('envia o FormData como está, sem forçar Content-Type JSON (o navegador coloca o boundary)', async () => {
+    localStorage.setItem('loja:sessao', JSON.stringify({ token: 'tok' }));
+    const f = vi.spyOn(globalThis, 'fetch').mockResolvedValue(resposta(200, { ok: 1 }));
+    const form = new FormData();
+    form.append('contaBancariaId', 'c1');
+    form.append('arquivo', new File(['<OFX>'], 'extrato.ofx'));
+
+    const r = await api.upload<{ ok: number }>('/api/financeiro/extrato/importar', form);
+
+    const [url, init] = f.mock.calls[0] as [string, RequestInit];
+    expect(url).toContain('/api/financeiro/extrato/importar');
+    expect(init.method).toBe('POST');
+    expect(init.body).toBe(form);
+    const h = init.headers as Record<string, string>;
+    expect(h['Content-Type']).toBeUndefined();
+    expect(h.Authorization).toBe('Bearer tok');
+    expect(h['X-Correlation-Id']).toBeTruthy();
+    expect(r).toEqual({ ok: 1 });
+  });
+
+  it('as chamadas JSON de sempre continuam com Content-Type JSON e o corpo em texto', async () => {
+    const f = vi.spyOn(globalThis, 'fetch').mockResolvedValue(resposta(200, {}));
+    await api.post('/x', { a: 1 });
+    const init = f.mock.calls[0][1] as RequestInit;
+    expect((init.headers as Record<string, string>)['Content-Type']).toBe('application/json');
+    expect(init.body).toBe('{"a":1}');
+  });
+
+  it('erro 400 do servidor (arquivo inválido) mostra a mensagem em português', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(resposta(400, { erro: 'A movimentação 1 do arquivo está com a data inválida.' }));
+    const erro = await falha(api.upload('/x', new FormData()));
+    expect(erro.message).toBe('A movimentação 1 do arquivo está com a data inválida.');
+    expect(erro.status).toBe(400);
+  });
+});

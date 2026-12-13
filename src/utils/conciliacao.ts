@@ -1,0 +1,172 @@
+import { dataLocalISO } from './data';
+
+// Regras puras da tela "Conciliação bancária" (extrato OFX): formatação, escolhas do usuário, pedido do lote e filtros.
+// Datas: o servidor manda o DIA ao meio-dia UTC ("2026-12-03T12:00:00Z"). O dia é lido do próprio texto (nunca com new Date),
+// para não "virar o dia" no fuso de Campo Grande (UTC-4).
+
+export type SituacaoLinha = 'pendente' | 'conciliada' | 'criada' | 'ignorada';
+
+export interface Candidato { lancamentoId: string; descricao: string; valor: number; vencimento: string; pontos: number; motivo: string; valorDiferente: boolean }
+export interface Sugestao { candidatos: Candidato[]; jaLancado: Candidato | null; dica: string | null; textoDica: string | null; ambigua: boolean }
+export interface LancamentoResumo { id: string; tipo: string; status: string; descricao: string; valor: number; vencimento: string; contaBancariaId: string; contaNome: string | null }
+export interface LinhaExtrato {
+  id: string; importacaoId: string; contaBancariaId: string; data: string; valor: number; descricao: string; tipo: string; status: SituacaoLinha; decisao: string | null;
+  lancamentoId: string | null; lancamento: LancamentoResumo | null; sugestao: Sugestao | null; decididoEm: string | null; decididoPorNome: string | null;
+}
+export interface ResultadoImportacao {
+  importacaoId: string; nomeArquivo: string; periodoInicio: string | null; periodoFim: string | null; qtdLinhas: number; qtdNovas: number; qtdDuplicadas: number;
+  arquivoJaImportado: boolean; saldoFinal: number | null; dataSaldoFinal: string | null;
+}
+export interface ResultadoLote { conciliadas: number; falhas: number; resultados: { linhaId: string; ok: boolean; erro: string | null }[] }
+export interface CategoriaSimples { id: string; nome: string; tipo: string; ativa?: boolean; icone?: string | null }
+
+// ── Datas e valores ──────────────────────────────────────────────────────────
+
+const DIA = /^(\d{4})-(\d{2})-(\d{2})/;
+
+export function dataBr(iso?: string | null): string {
+  const m = DIA.exec(iso ?? '');
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
+}
+
+export function dataCurta(iso?: string | null): string {
+  const m = DIA.exec(iso ?? '');
+  return m ? `${m[3]}/${m[2]}` : '';
+}
+
+export function periodoTexto(inicio?: string | null, fim?: string | null): string {
+  const a = dataCurta(inicio);
+  const b = dataCurta(fim);
+  if (a && b) return `${a} a ${b}`;
+  if (a) return `a partir de ${a}`;
+  if (b) return `até ${b}`;
+  return '';
+}
+
+export const valorBr = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }).replace(/\u00a0/g, ' ');
+export const ehEntrada = (valor: number) => valor > 0;
+export const valorComSinal = (valor: number) => `${valor < 0 ? '−' : '+'} ${valorBr(Math.abs(valor))}`;
+
+// ── Importação ───────────────────────────────────────────────────────────────
+
+const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+
+export function resumoDaImportacao(r: ResultadoImportacao): { texto: string; aviso: string | null } {
+  const periodo = periodoTexto(r.periodoInicio, r.periodoFim);
+  const texto = `${plural(r.qtdNovas, 'linha nova', 'linhas novas')}, ${plural(r.qtdDuplicadas, 'já importada antes (ignorada)', 'já importadas antes (ignoradas)')}${periodo ? `, período ${periodo}` : ''}`;
+  let aviso: string | null = null;
+  if (r.arquivoJaImportado) {
+    aviso = r.qtdNovas === 0
+      ? 'Este arquivo já foi importado antes. Nada de novo foi adicionado.'
+      : `Este arquivo já foi importado antes, mas trouxe ${plural(r.qtdNovas, 'linha que ainda não estava', 'linhas que ainda não estavam')} aqui.`;
+  }
+  return { texto, aviso };
+}
+
+export const TAMANHO_MAXIMO_OFX = 2 * 1024 * 1024;
+
+export function erroDoArquivoOfx(nome: string | null | undefined, tamanho: number): string | null {
+  if (!nome) return 'Escolha o arquivo OFX do extrato.';
+  if (tamanho <= 0) return 'O arquivo está vazio.';
+  if (tamanho > TAMANHO_MAXIMO_OFX) return 'O arquivo é grande demais (máximo de 2 MB). Baixe um período menor do extrato.';
+  if (!/\.(ofx|qfx)$/i.test(nome)) return 'Escolha um arquivo no formato OFX (termina em .ofx). No internet banking, procure exportar o extrato em OFX.';
+  return null;
+}
+
+// ── Sugestão e escolha ───────────────────────────────────────────────────────
+
+export const textoDaSugestao = (c: Candidato) => `Parece com: ${c.descricao} — ${valorBr(c.valor)} — vence ${dataCurta(c.vencimento)}`;
+
+// Só vem escolhido sozinho (para facilitar) um candidato forte: valor igual, sem empate e sem dica de fatura/transferência.
+// Mesmo assim NADA é confirmado até o usuário clicar.
+export function escolhaPadrao(l: LinhaExtrato): string | null {
+  if (l.status !== 'pendente' || !l.sugestao || l.sugestao.dica || l.sugestao.ambigua) return null;
+  const primeiro = l.sugestao.candidatos[0];
+  return primeiro && !primeiro.valorDiferente ? primeiro.lancamentoId : null;
+}
+
+export function escolhaDaLinha(l: LinhaExtrato, escolhas: Record<string, string>): string | null {
+  if (l.status !== 'pendente') return null;
+  return escolhas[l.id] ?? escolhaPadrao(l);
+}
+
+export const podeSelecionar = (l: LinhaExtrato, escolhas: Record<string, string>) => escolhaDaLinha(l, escolhas) !== null;
+
+// ── Lote ─────────────────────────────────────────────────────────────────────
+
+export function montarPedidoDoLote(linhas: LinhaExtrato[], selecionadas: ReadonlySet<string>, escolhas: Record<string, string>) {
+  const itens: { linhaId: string; lancamentoId: string }[] = [];
+  const semEscolha: string[] = [];
+  for (const l of linhas) {
+    if (!selecionadas.has(l.id) || l.status !== 'pendente') continue;
+    const lancamentoId = escolhaDaLinha(l, escolhas);
+    if (lancamentoId) itens.push({ linhaId: l.id, lancamentoId });
+    else semEscolha.push(l.id);
+  }
+  return { itens, semEscolha };
+}
+
+export function resumoDoLote(r: ResultadoLote): { tipo: 'sucesso' | 'aviso' | 'erro'; texto: string } {
+  const erros = r.resultados.filter(x => !x.ok && x.erro).map(x => x.erro as string);
+  const primeiro = erros[0] ?? 'veja a lista.';
+  if (r.falhas === 0) return { tipo: 'sucesso', texto: `${plural(r.conciliadas, 'linha confirmada', 'linhas confirmadas')}.` };
+  if (r.conciliadas === 0) {
+    const resto = erros.length > 1 ? ` (e mais ${erros.length - 1})` : '';
+    return { tipo: 'erro', texto: `Nenhuma linha foi confirmada. ${r.falhas} com problema: ${primeiro}${resto}` };
+  }
+  return { tipo: 'aviso', texto: `${plural(r.conciliadas, 'linha confirmada', 'linhas confirmadas')}. ${r.falhas} não foi confirmada: ${primeiro}` };
+}
+
+// ── Lista ────────────────────────────────────────────────────────────────────
+
+export interface FiltrosLinhas { status: SituacaoLinha | 'todas'; contaId: string; busca: string; de: string; ate: string; pagina: number; tamanho: number }
+
+export function montarQueryLinhas(f: FiltrosLinhas): string {
+  const p: string[] = [`status=${f.status}`];
+  if (f.contaId) p.push(`contaBancariaId=${encodeURIComponent(f.contaId)}`);
+  if (f.busca.trim()) p.push(`busca=${encodeURIComponent(f.busca.trim())}`);
+  if (f.de) p.push(`de=${f.de}`);
+  if (f.ate) p.push(`ate=${f.ate}`);
+  p.push(`pagina=${f.pagina}`, `tamanho=${f.tamanho}`);
+  return p.join('&');
+}
+
+const ABAS: { chave: SituacaoLinha; rotulo: string }[] = [
+  { chave: 'pendente', rotulo: 'Pendentes' }, { chave: 'conciliada', rotulo: 'Conciliadas' }, { chave: 'criada', rotulo: 'Criadas' }, { chave: 'ignorada', rotulo: 'Ignoradas' },
+];
+
+export const contagemDasAbas = (totais?: Partial<Record<SituacaoLinha, number>>) => ABAS.map(a => ({ ...a, qtd: totais?.[a.chave] ?? 0 }));
+
+export const categoriasParaLinha = (categorias: CategoriaSimples[], valor: number) =>
+  categorias.filter(c => c.ativa !== false && (c.tipo === 'ambos' || c.tipo === (valor < 0 ? 'pagar' : 'receber')));
+
+export const rotuloDaDecisao = (decisao: string | null): string => {
+  switch (decisao) {
+    case 'pagou': return 'Confirmada com um lançamento';
+    case 'ja_lancado': return 'Já estava lançado';
+    case 'criou': return 'Lançamento criado';
+    case 'ignorou': return 'Ignorada';
+    default: return '';
+  }
+};
+
+// ── Período rápido ───────────────────────────────────────────────────────────
+// Sempre pelo dia do relógio de quem usa (dataLocalISO), nunca por toISOString: em Campo Grande (UTC-4), depois das 20h o UTC já é "amanhã".
+
+export type PeriodoRapido = 'tudo' | 'mes' | '30dias' | 'personalizado';
+
+export function periodoRapido(chave: Exclude<PeriodoRapido, 'personalizado'>, agora: Date = new Date()): { de: string; ate: string } {
+  if (chave === 'tudo') return { de: '', ate: '' };
+  const hoje = dataLocalISO(agora);
+  if (chave === 'mes') return { de: dataLocalISO(new Date(agora.getFullYear(), agora.getMonth(), 1)), ate: hoje };
+  return { de: dataLocalISO(new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() - 29)), ate: hoje };
+}
+
+export function periodoAtual(de: string, ate: string, agora: Date = new Date()): PeriodoRapido {
+  if (!de && !ate) return 'tudo';
+  for (const chave of ['mes', '30dias'] as const) {
+    const p = periodoRapido(chave, agora);
+    if (p.de === de && p.ate === ate) return chave;
+  }
+  return 'personalizado';
+}

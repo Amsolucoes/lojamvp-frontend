@@ -1,7 +1,7 @@
 import { NavLink, Link, useLocation } from 'react-router-dom';
 import { LayoutDashboard, Package, Users, ShoppingCart, BarChart2, Boxes, 
   TrendingUp, LogOut, Menu, X, Scissors, Calendar, CreditCard, Wallet, Users2, Filter, Settings, 
-  FileText, HelpCircle, Home, BarChart3, Target, ChevronDown, ChevronsLeft, ChevronsRight, Image, CalendarHeart, UserCog, Percent, Tag, Wrench, ClipboardCheck, Truck } from 'lucide-react';
+  FileText, HelpCircle, Home, BarChart3, Target, ChevronDown, ChevronsLeft, ChevronsRight, Image, CalendarHeart, UserCog, Percent, Tag, Wrench, ClipboardCheck, Truck, Landmark } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
 import { Fragment, useEffect, useState } from 'react';
@@ -164,6 +164,7 @@ export function Sidebar() {
     { to: '/financeiro/categorias', icon: Tag, label: 'Categorias' },
     { to: '/financeiro/balanco', icon: BarChart3, label: 'Balanço mensal' },
     { to: '/financeiro/planejamento', icon: Target, label: 'Planejamento' },
+    { to: '/financeiro/conciliacao', icon: Landmark, label: 'Conciliação bancária' },
   ] : [];
 
   // Ao navegar para uma página, abre o grupo dela (para o item ativo nunca ficar escondido)
