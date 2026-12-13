@@ -34,17 +34,19 @@ async function request<T>(
 ): Promise<T> {
   const token = getToken();
   const idEnviado = novoCorrelationId();
+  // Upload de arquivo (FormData): o navegador monta o Content-Type (multipart + boundary); forçar application/json quebraria o envio.
+  const ehFormulario = typeof FormData !== 'undefined' && body instanceof FormData;
 
   let res: Response;
   try {
     res = await fetch(`${BASE}${path}`, {
       method,
       headers: {
-        'Content-Type': 'application/json',
+        ...(ehFormulario ? {} : { 'Content-Type': 'application/json' }),
         [CABECALHO_CORRELATION]: idEnviado,
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: body ? JSON.stringify(body) : undefined,
+      body: ehFormulario ? (body as FormData) : body ? JSON.stringify(body) : undefined,
     });
   } catch {
     // fetch() lançou antes de qualquer resposta chegar — sem internet, servidor
@@ -121,5 +123,6 @@ export const api = {
   put:      <T>(path: string, body: unknown) => request<T>('PUT',    path, body),
   patch:    <T>(path: string, body: unknown) => request<T>('PATCH',  path, body),
   delete:   <T>(path: string)               => request<T>('DELETE', path),
+  upload:   <T>(path: string, form: FormData) => request<T>('POST',  path, form),
   download: (path: string)                  => downloadBlob(path),
 };

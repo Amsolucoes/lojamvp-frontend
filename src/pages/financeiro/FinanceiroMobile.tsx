@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { PaginacaoCompacta } from '../../components/PaginacaoCompacta';
+import { ConciliacaoBancaria } from './ConciliacaoBancaria';
 import { useAlturaCss } from '../../hooks/useAlturaCss';
 import { useRolarAoTrocarPagina } from '../../hooks/useRolarAoTrocarPagina';
 import { useFiltrando } from '../../hooks/useFiltrando';
 import { useNavigate } from 'react-router-dom';
-import { LayoutDashboard, ArrowDownCircle, ArrowUpCircle, CreditCard, Wallet, Menu, X, LogOut, HelpCircle, Settings, Plus, Check, Trash2, ChevronLeft, ChevronRight, BarChart3, TrendingUp, TrendingDown, RotateCcw, Loader2, Bell, Printer, ListChecks } from 'lucide-react';
+import { LayoutDashboard, ArrowDownCircle, ArrowUpCircle, CreditCard, Wallet, Menu, X, LogOut, HelpCircle, Settings, Plus, Check, Trash2, ChevronLeft, ChevronRight, BarChart3, TrendingUp, TrendingDown, RotateCcw, Loader2, Bell, Printer, ListChecks, Landmark } from 'lucide-react';
 import { PagarLoteModal, rotuloForma } from './PagarLoteModal';
 import { ParcelasModal } from './ParcelasModal';
 import { ParcelarSaldoAcao } from './ParcelarSaldoModal';
@@ -115,7 +116,7 @@ export function FinanceiroMobile() {
   const { pull, recarregando, setRef } = usePullToRefresh(() => {
     window.dispatchEvent(new Event('pullToRefresh'));
   });
-  const [tela, setTela] = useState<'visao' | 'pagar' | 'receber' | 'cartoes' | 'contas'>('visao');
+  const [tela, setTela] = useState<'visao' | 'pagar' | 'receber' | 'cartoes' | 'contas' | 'conciliacao'>('visao');
   const [linhasPagar, setLinhasPagar] = useState<LinhaPagar[]>([]);
   const [carregandoPagar, setCarregandoPagar] = useState(true);
   const [categoriasPagar, setCategoriasPagar] = useState<Categoria[]>([]);
@@ -1964,6 +1965,8 @@ export function FinanceiroMobile() {
         </>
       )}
 
+      {tela === 'conciliacao' && <ConciliacaoBancaria compacto />}
+
       {tela === 'contas' && (
         <>
           <div className="fm-barra-lista">
@@ -3239,6 +3242,9 @@ export function FinanceiroMobile() {
               <button className="btn-ghost" onClick={() => setMenuAberto(false)}><X size={18} /></button>
             </div>
             <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+              <button className="sidebar-link" onClick={() => { setMenuAberto(false); setTela('conciliacao'); }}>
+                <Landmark size={16} /> <span>Conciliação bancária</span>
+              </button>
               <button className="sidebar-link" onClick={() => { setMenuAberto(false); navigate('/ajuda?voltar=financeiro'); }}>
                 <HelpCircle size={16} /> <span>Central de Ajuda</span>
               </button>
