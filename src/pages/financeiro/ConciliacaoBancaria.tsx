@@ -7,17 +7,19 @@ import { useToast } from '../../context/ToastContext';
 import { useRolarAoTrocarPagina } from '../../hooks/useRolarAoTrocarPagina';
 import {
   contagemDasAbas, escolhaDaLinha, montarPedidoDoLote, montarQueryLinhas, periodoAtual, periodoRapido, resumoDoLote, type PeriodoRapido,
-  type Candidato, type CategoriaSimples, type FiltrosLinhas, type LancamentoResumo, type LinhaExtrato, type ResultadoLote, type SituacaoLinha,
+  type Candidato, type CartaoSimples, type CategoriaSimples, type FiltrosLinhas, type LancamentoResumo, type LinhaExtrato, type ResultadoLote, type SituacaoLinha,
 } from '../../utils/conciliacao';
 import { ConfirmarLoteExtratoModal } from './ConfirmarLoteExtratoModal';
 import { CriarLancamentoExtratoModal } from './CriarLancamentoExtratoModal';
 import { EscolherLancamentoModal } from './EscolherLancamentoModal';
 import { ImportadorExtrato, type ContaDoExtrato } from './ImportadorExtrato';
+import { PagarFaturaExtratoModal } from './PagarFaturaExtratoModal';
+import { TransferenciaExtratoModal } from './TransferenciaExtratoModal';
 import { LinhaExtratoItem, type EscolhaMostrada } from './LinhaExtratoItem';
 import './ConciliacaoBancaria.css';
 
 interface Dados { itens: LinhaExtrato[]; total: number; totaisPorSituacao: Partial<Record<SituacaoLinha, number>> }
-type Modal = { tipo: 'criar' | 'outra' | 'ja'; linha: LinhaExtrato } | { tipo: 'lote' } | null;
+type Modal = { tipo: 'criar' | 'outra' | 'ja' | 'fatura' | 'transferencia'; linha: LinhaExtrato } | { tipo: 'lote' } | null;
 type Detalhe = { descricao: string; valor: number; vencimento: string };
 
 const TAMANHOS = [20, 50, 100];
@@ -29,6 +31,7 @@ export function ConciliacaoBancaria({ compacto = false }: Readonly<{ compacto?: 
   const { sucesso, erro, aviso } = useToast();
   const [contas, setContas] = useState<(ContaDoExtrato & { banco?: string | null })[]>([]);
   const [categorias, setCategorias] = useState<CategoriaSimples[] | null>(null);
+  const [cartoes, setCartoes] = useState<CartaoSimples[] | null>(null);
   const [filtros, setFiltros] = useState<FiltrosLinhas>(FILTROS_INICIAIS);
   const [buscaDigitada, setBuscaDigitada] = useState('');
   const [dados, setDados] = useState<Dados | null>(null);
@@ -109,10 +112,14 @@ export function ConciliacaoBancaria({ compacto = false }: Readonly<{ compacto?: 
     const lancamentoId = escolhaDaLinha(l, escolhas);
     if (lancamentoId) executar(l.id, () => api.post(rota(l, 'conciliar'), { lancamentoId }), 'Linha confirmada: o lançamento foi marcado como pago/recebido.');
   };
-  const criar = (l: LinhaExtrato, d: { categoriaId: string | null; descricao: string }) =>
+  const criar = (l: LinhaExtrato, d: { categoriaId: string | null; descricao: string; data: string }) =>
     executar(l.id, () => api.post(rota(l, 'criar-lancamento'), d), 'Lançamento criado.');
   const jaLancado = (l: LinhaExtrato, lancamentoId: string) =>
     executar(l.id, () => api.post(rota(l, 'ja-lancado'), { lancamentoId }), 'Linha ligada ao lançamento que já existia.');
+  const pagarFatura = (l: LinhaExtrato, pedido: object) =>
+    executar(l.id, () => api.post(rota(l, 'pagar-fatura'), pedido), 'Pagamento ligado à fatura do cartão.');
+  const transferir = (l: LinhaExtrato, pedido: object) =>
+    executar(l.id, () => api.post(rota(l, 'transferencia'), pedido), 'Transferência registrada.');
   const ignorar = (l: LinhaExtrato) => executar(l.id, () => api.post(rota(l, 'ignorar'), {}), 'Linha ignorada.');
   const desfazer = (l: LinhaExtrato) => executar(l.id, () => api.post(rota(l, 'desfazer'), {}), 'Decisão desfeita: a linha voltou para pendente.');
 
@@ -130,6 +137,12 @@ export function ConciliacaoBancaria({ compacto = false }: Readonly<{ compacto?: 
     setModal({ tipo: 'criar', linha: l });
     if (categorias) return;
     try { setCategorias(await api.get<CategoriaSimples[]>('/api/financeiro/categorias')); } catch { setCategorias([]); }
+  }
+
+  async function abrirFatura(l: LinhaExtrato) {
+    setModal({ tipo: 'fatura', linha: l });
+    if (cartoes) return;
+    try { setCartoes(await api.get<CartaoSimples[]>('/api/financeiro/cartoes')); } catch { setCartoes([]); }
   }
 
   const pedido = useMemo(() => montarPedidoDoLote(linhas, selecionadas, escolhas), [linhas, selecionadas, escolhas]);
@@ -238,7 +251,7 @@ export function ConciliacaoBancaria({ compacto = false }: Readonly<{ compacto?: 
               <LinhaExtratoItem key={l.id} linha={l} escolha={escolhaMostrada(l)} selecionada={selecionadas.has(l.id)} ocupada={!!ocupada}
                 onSelecionar={m => setSelecionadas(s => { const n = new Set(s); if (m) n.add(l.id); else n.delete(l.id); return n; })}
                 onConfirmar={() => confirmar(l)} onUsarCandidato={c => usarCandidato(l, c)} onOutra={() => setModal({ tipo: 'outra', linha: l })}
-                onCriar={() => abrirCriar(l)}
+                onCriar={() => abrirCriar(l)} onFatura={() => abrirFatura(l)} onTransferencia={() => setModal({ tipo: 'transferencia', linha: l })}
                 onJaLancado={() => (l.sugestao?.jaLancado ? jaLancado(l, l.sugestao.jaLancado.lancamentoId) : setModal({ tipo: 'ja', linha: l }))}
                 onIgnorar={() => ignorar(l)} onDesfazer={() => desfazer(l)} />
             ))}
@@ -254,6 +267,15 @@ export function ConciliacaoBancaria({ compacto = false }: Readonly<{ compacto?: 
       {modal?.tipo === 'criar' && (
         <CriarLancamentoExtratoModal linha={modal.linha} categorias={categorias ?? []} contaNome={nomeDaConta[modal.linha.contaBancariaId] ?? 'da importação'}
           salvando={ocupada === modal.linha.id} onFechar={() => setModal(null)} onConfirmar={d => criar(modal.linha, d)} />
+      )}
+      {modal?.tipo === 'fatura' && cartoes && (
+        <PagarFaturaExtratoModal linha={modal.linha} cartoes={cartoes} cartaoInicialId={modal.linha.sugestao?.cartaoSugeridoId ?? null}
+          contaNome={nomeDaConta[modal.linha.contaBancariaId] ?? 'da importação'} salvando={ocupada === modal.linha.id}
+          onFechar={() => setModal(null)} onConfirmar={p => pagarFatura(modal.linha, p)} />
+      )}
+      {modal?.tipo === 'transferencia' && (
+        <TransferenciaExtratoModal linha={modal.linha} contas={contas} contaNome={nomeDaConta[modal.linha.contaBancariaId] ?? 'da importação'}
+          salvando={ocupada === modal.linha.id} onFechar={() => setModal(null)} onConfirmar={p => transferir(modal.linha, p)} />
       )}
       {modal?.tipo === 'outra' && (
         <EscolherLancamentoModal linha={modal.linha} pagos={false} onFechar={() => setModal(null)} onEscolher={lanc => escolherOutra(modal.linha, lanc)} />

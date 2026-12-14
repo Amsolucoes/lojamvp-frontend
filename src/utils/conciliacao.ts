@@ -7,11 +7,18 @@ import { dataLocalISO } from './data';
 export type SituacaoLinha = 'pendente' | 'conciliada' | 'criada' | 'ignorada';
 
 export interface Candidato { lancamentoId: string; descricao: string; valor: number; vencimento: string; pontos: number; motivo: string; valorDiferente: boolean }
-export interface Sugestao { candidatos: Candidato[]; jaLancado: Candidato | null; dica: string | null; textoDica: string | null; ambigua: boolean }
+export interface TransferenciaExistente { grupoId: string; valor: number; data: string; observacao: string | null }
+export interface Sugestao {
+  candidatos: Candidato[]; jaLancado: Candidato | null; dica: string | null; textoDica: string | null; ambigua: boolean;
+  cartaoSugeridoId?: string | null; cartaoSugeridoNome?: string | null; transferenciaExistente?: TransferenciaExistente | null;
+}
+export interface FaturaDaLinha { faturaId: string; cartaoNome: string; ano: number; mes: number; status: string; antecipado: boolean }
+export interface TransferenciaDaLinha { grupoId: string; outraContaNome: string | null; valor: number }
 export interface LancamentoResumo { id: string; tipo: string; status: string; descricao: string; valor: number; vencimento: string; contaBancariaId: string; contaNome: string | null }
 export interface LinhaExtrato {
   id: string; importacaoId: string; contaBancariaId: string; data: string; valor: number; descricao: string; tipo: string; status: SituacaoLinha; decisao: string | null;
   lancamentoId: string | null; lancamento: LancamentoResumo | null; sugestao: Sugestao | null; decididoEm: string | null; decididoPorNome: string | null;
+  fatura?: FaturaDaLinha | null; transferencia?: TransferenciaDaLinha | null;
 }
 export interface ResultadoImportacao {
   importacaoId: string; nomeArquivo: string; periodoInicio: string | null; periodoFim: string | null; qtdLinhas: number; qtdNovas: number; qtdDuplicadas: number;
@@ -152,6 +159,9 @@ export const rotuloDaDecisao = (decisao: string | null): string => {
     case 'ja_lancado': return 'Já estava lançado';
     case 'criou': return 'Lançamento criado';
     case 'ignorou': return 'Ignorada';
+    case 'fatura': return 'Pagamento de fatura de cartão';
+    case 'transferiu': return 'Transferência entre contas registrada';
+    case 'ja_registrada': return 'Ligada a uma transferência que já estava registrada';
     default: return '';
   }
 };
@@ -175,4 +185,79 @@ export function periodoAtual(de: string, ate: string, agora: Date = new Date()):
     if (p.de === de && p.ate === ate) return chave;
   }
   return 'personalizado';
+}
+
+// ── Pagar fatura de cartão e transferência (a partir do extrato) ─────────────
+
+export type ModoFatura = 'total' | 'parcelado' | 'parcial' | 'antecipado';
+export interface MesDaFatura { ano: number; mes: number; vencimento: string; status: string }
+export interface PrevisaoFatura {
+  cartaoId: string; cartaoNome: string; taxaJurosMensal: number; ano: number; mes: number; vencimento: string; status: string;
+  totalCompras: number; antecipado: number; parcelasDoMes: number; devido: number; valorDoExtrato: number; formaSugerida: ModoFatura; meses: MesDaFatura[];
+}
+export interface CartaoSimples { id: string; nome: string; ativo?: boolean; taxaJurosMensal?: number }
+export interface DadosPagarFatura { cartaoId: string; ano: number; mes: number; modo: ModoFatura; totalParcelas: number; primeiraParcela: string }
+
+export const ROTULO_MODO_FATURA: Record<ModoFatura, string> = {
+  total: 'Paguei a fatura toda', parcelado: 'Parcelei o resto da fatura', parcial: 'Paguei só uma parte', antecipado: 'Antecipei (adiantei) compras',
+};
+
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+export const nomeDoMes = (ano: number, mes: number) => `${MESES[(mes - 1 + 12) % 12]} de ${ano}`;
+
+export const cartoesAtivos = (cartoes: CartaoSimples[]) => cartoes.filter(c => c.ativo !== false);
+
+// Mesma conta do servidor (FaturaRegras.ValorDaParcelaFinanciada): juros simples de (taxa × parcelas), dividido pelas parcelas, em centavos
+export function parcelaDoFinanciamento(valorFinanciar: number, taxaJurosMensal: number, parcelas: number): number {
+  if (parcelas < 1 || valorFinanciar <= 0) return 0;
+  return Math.round((valorFinanciar * (1 + (taxaJurosMensal / 100) * parcelas) / parcelas) * 100) / 100;
+}
+
+export const restanteAParcelar = (devido: number, entrada: number) => Math.max(0, Math.round((devido - entrada) * 100) / 100);
+
+// Mesma regra do servidor: devolve o motivo de não poder enviar (ou null)
+export function erroDoPagamentoDeFatura(p: PrevisaoFatura | null, modo: ModoFatura, parcelas: number): string | null {
+  if (!p) return 'Escolha o cartão e espere a fatura carregar.';
+  const v = p.valorDoExtrato;
+  if (p.status === 'pago') return 'Esta fatura já está paga. Escolha outro mês.';
+  switch (modo) {
+    case 'total':
+      if (p.devido <= 0) return 'Esta fatura não tem nada a pagar.';
+      return Math.abs(p.devido - v) <= Math.max(1, v * 0.01) ? null : `O valor do extrato (${valorBr(v)}) é diferente do total da fatura (${valorBr(p.devido)}). Escolha parcelar o resto, pagar só uma parte ou antecipação.`;
+    case 'parcial':
+      return v < p.devido ? null : `Para pagar só uma parte, o valor do extrato (${valorBr(v)}) tem que ser menor que o total da fatura (${valorBr(p.devido)}).`;
+    case 'parcelado':
+      if (v >= p.devido) return `Para parcelar o resto, o valor do extrato (${valorBr(v)}) tem que ser menor que o total da fatura (${valorBr(p.devido)}): ele é a entrada.`;
+      return Number.isInteger(parcelas) && parcelas >= 2 && parcelas <= 24 ? null : 'Escolha entre 2 e 24 parcelas.';
+    default:
+      return p.antecipado + v <= p.totalCompras ? null : 'O valor adiantado não pode ultrapassar o total da fatura.';
+  }
+}
+
+export function pedidoDePagarFatura(d: DadosPagarFatura) {
+  const base = { cartaoId: d.cartaoId, ano: d.ano, mes: d.mes, modo: d.modo };
+  if (d.modo !== 'parcelado') return base;
+  return { ...base, totalParcelas: d.totalParcelas, primeiraParcela: d.primeiraParcela || null };
+}
+
+export const textoDoCartaoSugerido = (nome?: string | null) => (nome ? `Parece pagamento do cartão ${nome}.` : '');
+
+export function pedidoDeTransferencia(contaOutraId: string, existente: TransferenciaExistente | null | undefined, usarExistente: boolean) {
+  return usarExistente && existente ? { contaOutraId, transferenciaGrupoId: existente.grupoId } : { contaOutraId };
+}
+
+// Contas que podem ser a "outra ponta" da transferência: ativas e diferentes da conta do extrato
+export const contasParaTransferencia = <T extends { id: string; ativa?: boolean }>(contas: T[], contaDaLinhaId: string) =>
+  contas.filter(c => c.ativa !== false && c.id !== contaDaLinhaId);
+
+// ── Data do lançamento criado pelo extrato ───────────────────────────────────
+// O banco pode lançar no dia útil seguinte (débito de sábado aparece na segunda): o usuário pode informar o dia real.
+
+export const diaDaLinha = (linha: { data: string }) => DIA.exec(linha.data)?.slice(1, 4).join('-') ?? '';
+
+export function erroDaDataDoLancamento(data: string, hoje: string = dataLocalISO()): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return 'Informe a data.';
+  if (data < '2000-01-01') return 'A data precisa ser de 2000 em diante.';
+  if (data > hoje) return 'A data não pode ser no futuro.';
+  return null;
 }

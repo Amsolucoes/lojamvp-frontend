@@ -3,6 +3,8 @@ import {
   ACEITA_EXTRATO, categoriasParaLinha, contagemDasAbas, dataBr, dataCurta, ehEntrada, erroDoArquivoExtrato, escolhaDaLinha, escolhaPadrao, montarPedidoDoLote,
   montarQueryLinhas, periodoAtual, periodoRapido, periodoTexto, podeSelecionar, resumoDoLote, resumoDaImportacao, textoDaSugestao, valorBr, valorComSinal,
   type Candidato, type LinhaExtrato, type ResultadoImportacao,
+  cartoesAtivos, contasParaTransferencia, diaDaLinha, erroDaDataDoLancamento, erroDoPagamentoDeFatura, nomeDoMes, parcelaDoFinanciamento, pedidoDePagarFatura,
+  pedidoDeTransferencia, restanteAParcelar, rotuloDaDecisao, textoDoCartaoSugerido, type PrevisaoFatura,
 } from './conciliacao';
 
 const cand = (o: Partial<Candidato> = {}): Candidato => ({
@@ -204,5 +206,107 @@ describe('período rápido (dia do relógio local, nunca UTC)', () => {
     expect(periodoAtual('2026-12-02', '2026-12-31', noite)).toBe('30dias');
     expect(periodoAtual('2026-11-01', '2026-11-15', noite)).toBe('personalizado');
     expect(periodoAtual('2026-12-01', '', noite)).toBe('personalizado');
+  });
+});
+
+const previsao = (o: Partial<PrevisaoFatura> = {}): PrevisaoFatura => ({
+  cartaoId: 'c1', cartaoNome: 'Mercado Pago', taxaJurosMensal: 8, ano: 2026, mes: 12, vencimento: '2026-12-14T12:00:00Z', status: 'pendente',
+  totalCompras: 488.23, antecipado: 0, parcelasDoMes: 0, devido: 488.23, valorDoExtrato: 187.47, formaSugerida: 'parcelado', meses: [], ...o,
+});
+
+describe('pagar fatura pelo extrato', () => {
+  it('rótulos das decisões novas', () => {
+    expect(rotuloDaDecisao('fatura')).toBe('Pagamento de fatura de cartão');
+    expect(rotuloDaDecisao('transferiu')).toBe('Transferência entre contas registrada');
+    expect(rotuloDaDecisao('ja_registrada')).toBe('Ligada a uma transferência que já estava registrada');
+  });
+
+  it('parcela do financiamento: mesma conta do servidor (juros simples, centavos)', () => {
+    expect(parcelaDoFinanciamento(300.76, 0, 2)).toBe(150.38);
+    expect(parcelaDoFinanciamento(100, 10, 2)).toBe(60);
+    expect(parcelaDoFinanciamento(0, 10, 2)).toBe(0);
+    expect(parcelaDoFinanciamento(100, 10, 0)).toBe(0);
+  });
+
+  it('restante a parcelar nunca fica negativo', () => {
+    expect(restanteAParcelar(488.23, 187.47)).toBe(300.76);
+    expect(restanteAParcelar(100, 150)).toBe(0);
+  });
+
+  it('total: aceita diferença pequena e recusa a grande', () => {
+    expect(erroDoPagamentoDeFatura(previsao({ valorDoExtrato: 488.23 }), 'total', 2)).toBeNull();
+    expect(erroDoPagamentoDeFatura(previsao({ valorDoExtrato: 487.5 }), 'total', 2)).toBeNull();
+    expect(erroDoPagamentoDeFatura(previsao(), 'total', 2)).toContain('é diferente do total da fatura');
+    expect(erroDoPagamentoDeFatura(previsao({ devido: 0 }), 'total', 2)).toBe('Esta fatura não tem nada a pagar.');
+  });
+
+  it('parcial só com valor menor que o devido', () => {
+    expect(erroDoPagamentoDeFatura(previsao(), 'parcial', 2)).toBeNull();
+    expect(erroDoPagamentoDeFatura(previsao({ valorDoExtrato: 488.23 }), 'parcial', 2)).toContain('menor que o total');
+  });
+
+  it('parcelado: entrada menor que o devido e de 2 a 24 parcelas', () => {
+    expect(erroDoPagamentoDeFatura(previsao(), 'parcelado', 2)).toBeNull();
+    expect(erroDoPagamentoDeFatura(previsao(), 'parcelado', 24)).toBeNull();
+    expect(erroDoPagamentoDeFatura(previsao(), 'parcelado', 1)).toBe('Escolha entre 2 e 24 parcelas.');
+    expect(erroDoPagamentoDeFatura(previsao(), 'parcelado', 25)).toBe('Escolha entre 2 e 24 parcelas.');
+    expect(erroDoPagamentoDeFatura(previsao(), 'parcelado', 2.5)).toBe('Escolha entre 2 e 24 parcelas.');
+    expect(erroDoPagamentoDeFatura(previsao({ valorDoExtrato: 488.23 }), 'parcelado', 2)).toContain('ele é a entrada');
+  });
+
+  it('antecipação não passa do total das compras', () => {
+    expect(erroDoPagamentoDeFatura(previsao(), 'antecipado', 2)).toBeNull();
+    expect(erroDoPagamentoDeFatura(previsao({ antecipado: 400 }), 'antecipado', 2)).toBe('O valor adiantado não pode ultrapassar o total da fatura.');
+  });
+
+  it('fatura já paga e sem previsão', () => {
+    expect(erroDoPagamentoDeFatura(previsao({ status: 'pago' }), 'total', 2)).toBe('Esta fatura já está paga. Escolha outro mês.');
+    expect(erroDoPagamentoDeFatura(null, 'total', 2)).toBe('Escolha o cartão e espere a fatura carregar.');
+  });
+
+  it('pedido: só o parcelado leva parcelas e a primeira parcela vazia vira nula', () => {
+    const d = { cartaoId: 'c1', ano: 2026, mes: 12, modo: 'total' as const, totalParcelas: 2, primeiraParcela: '2027-01-14' };
+    expect(pedidoDePagarFatura(d)).toEqual({ cartaoId: 'c1', ano: 2026, mes: 12, modo: 'total' });
+    expect(pedidoDePagarFatura({ ...d, modo: 'parcelado' })).toEqual({ cartaoId: 'c1', ano: 2026, mes: 12, modo: 'parcelado', totalParcelas: 2, primeiraParcela: '2027-01-14' });
+    expect(pedidoDePagarFatura({ ...d, modo: 'parcelado', primeiraParcela: '' })).toMatchObject({ primeiraParcela: null });
+  });
+
+  it('nome do mês, cartões ativos e texto do cartão sugerido', () => {
+    expect(nomeDoMes(2026, 12)).toBe('dezembro de 2026');
+    expect(nomeDoMes(2027, 1)).toBe('janeiro de 2027');
+    expect(cartoesAtivos([{ id: 'a', nome: 'A' }, { id: 'b', nome: 'B', ativo: false }]).map(c => c.id)).toEqual(['a']);
+    expect(textoDoCartaoSugerido('Mercado Pago')).toBe('Parece pagamento do cartão Mercado Pago.');
+    expect(textoDoCartaoSugerido(null)).toBe('');
+  });
+});
+
+describe('transferência pelo extrato', () => {
+  const existente = { grupoId: 'g1', valor: 500, data: '2026-12-10T12:00:00Z', observacao: null };
+
+  it('só manda o grupo quando o usuário escolheu ligar à transferência que já existe', () => {
+    expect(pedidoDeTransferencia('c2', existente, true)).toEqual({ contaOutraId: 'c2', transferenciaGrupoId: 'g1' });
+    expect(pedidoDeTransferencia('c2', existente, false)).toEqual({ contaOutraId: 'c2' });
+    expect(pedidoDeTransferencia('c2', null, true)).toEqual({ contaOutraId: 'c2' });
+  });
+
+  it('outra conta: ativas e diferentes da conta do extrato', () => {
+    const contas = [{ id: 'c1', ativa: true }, { id: 'c2', ativa: true }, { id: 'c3', ativa: false }, { id: 'c4' }];
+    expect(contasParaTransferencia(contas, 'c1').map(c => c.id)).toEqual(['c2', 'c4']);
+  });
+});
+
+describe('data do lançamento criado pelo extrato', () => {
+  it('o dia da linha vem do texto, sem virar o dia pelo fuso', () => {
+    expect(diaDaLinha({ data: '2026-12-14T12:00:00Z' })).toBe('2026-12-14');
+    expect(diaDaLinha({ data: '2026-12-14T00:00:00Z' })).toBe('2026-12-14');
+    expect(diaDaLinha({ data: 'x' })).toBe('');
+  });
+
+  it('valida data vazia, antiga demais e futura; hoje vale', () => {
+    expect(erroDaDataDoLancamento('', '2026-12-14')).toBe('Informe a data.');
+    expect(erroDaDataDoLancamento('1999-12-31', '2026-12-14')).toBe('A data precisa ser de 2000 em diante.');
+    expect(erroDaDataDoLancamento('2026-12-15', '2026-12-14')).toBe('A data não pode ser no futuro.');
+    expect(erroDaDataDoLancamento('2026-12-14', '2026-12-14')).toBeNull();
+    expect(erroDaDataDoLancamento('2026-12-12', '2026-12-14')).toBeNull();
   });
 });

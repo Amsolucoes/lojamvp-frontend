@@ -185,6 +185,44 @@ describe('ConciliacaoBancaria — ações por linha (só por clique)', () => {
     await waitFor(() => expect(post).toHaveBeenCalledWith('/api/financeiro/extrato/linhas/linha-3/conciliar', { lancamentoId: 'lanc-50' }));
   });
 
+  it('Pagar fatura do cartão: carrega os cartões, pré-seleciona o sugerido e envia o pagamento', async () => {
+    const mp = linhaExtrato({ id: 'linha-9', valor: -187.47, descricao: 'Pix enviado - Mercado pago', sugestao: { candidatos: [], jaLancado: null, dica: null, textoDica: null, ambigua: false, cartaoSugeridoId: 'c1', cartaoSugeridoNome: 'Mercado Pago' } });
+    respostaLinhas = { itens: [mp], total: 1, totaisPorSituacao: totais({ pendente: 1 }) };
+    const antes = get.getMockImplementation()!;
+    get.mockImplementation((url: string) => {
+      if (url === '/api/financeiro/cartoes') return Promise.resolve([{ id: 'c1', nome: 'Mercado Pago', ativo: true, taxaJurosMensal: 8 }]);
+      if (url.startsWith('/api/financeiro/extrato/linhas/linha-9/fatura')) return Promise.resolve({
+        cartaoId: 'c1', cartaoNome: 'Mercado Pago', taxaJurosMensal: 8, ano: 2026, mes: 12, vencimento: '2026-12-14T12:00:00Z', status: 'pendente', totalCompras: 488.23, antecipado: 0,
+        parcelasDoMes: 0, devido: 488.23, valorDoExtrato: 187.47, formaSugerida: 'parcelado', meses: [{ ano: 2026, mes: 12, vencimento: '2026-12-14T12:00:00Z', status: 'pendente' }],
+      });
+      return antes(url);
+    });
+    render(<ConciliacaoBancaria />);
+    await screen.findByText('Pix enviado - Mercado pago');
+    expect(screen.getByText(/Parece pagamento do cartão Mercado Pago/)).toBeTruthy();
+
+    fireEvent.click(screen.getByText('Pagar fatura do cartão', { selector: 'button' }));
+    const modal = await screen.findByRole('dialog', { name: 'Pagar fatura de cartão pelo extrato' });
+    await within(modal).findByText('Falta pagar:');
+    expect(post).not.toHaveBeenCalled();
+    fireEvent.click(within(modal).getByText('Pagar fatura', { selector: 'button.btn-primary' }));
+
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/api/financeiro/extrato/linhas/linha-9/pagar-fatura', { cartaoId: 'c1', ano: 2026, mes: 12, modo: 'parcelado', totalParcelas: 2, primeiraParcela: null }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(sucesso).toHaveBeenCalledWith('Pagamento ligado à fatura do cartão.');
+  });
+
+  it('Transferência entre contas: escolhe a outra conta e registra', async () => {
+    await carregada();
+    fireEvent.click(within(screen.getByTestId('linha-linha-3')).getByText('Transferência entre contas'));
+    const modal = await screen.findByRole('dialog', { name: 'Transferência entre contas pelo extrato' });
+    fireEvent.change(within(modal).getByLabelText('O dinheiro foi para qual conta?'), { target: { value: 'conta-2' } });
+    fireEvent.click(within(modal).getByText('Registrar transferência'));
+
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/api/financeiro/extrato/linhas/linha-3/transferencia', { contaOutraId: 'conta-2' }));
+    expect(sucesso).toHaveBeenCalledWith('Transferência registrada.');
+  });
+
   it('Criar lançamento abre o modal só com categorias do tipo certo e envia a escolhida', async () => {
     await carregada();
     fireEvent.click(within(screen.getByTestId('linha-linha-3')).getByText('Criar lançamento'));
@@ -199,7 +237,7 @@ describe('ConciliacaoBancaria — ações por linha (só por clique)', () => {
 
     fireEvent.click(within(modal).getByRole('button', { name: 'Criar lançamento' }));
 
-    await waitFor(() => expect(post).toHaveBeenCalledWith('/api/financeiro/extrato/linhas/linha-3/criar-lancamento', { categoriaId: 'cat-1', descricao: 'Tarifa do pacote' }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/api/financeiro/extrato/linhas/linha-3/criar-lancamento', { categoriaId: 'cat-1', descricao: 'Tarifa do pacote', data: '2026-12-05' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(sucesso).toHaveBeenCalledWith('Lançamento criado.');
   });

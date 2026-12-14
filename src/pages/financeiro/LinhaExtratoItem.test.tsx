@@ -11,7 +11,7 @@ const escolhaSugerida: EscolhaMostrada = { lancamentoId: 'lanc-1', descricao: 'A
 function montar(over: Partial<React.ComponentProps<typeof LinhaExtratoItem>> = {}) {
   const props = {
     linha: linhaExtrato(), escolha: escolhaSugerida, selecionada: false, ocupada: false,
-    onSelecionar: vi.fn(), onConfirmar: vi.fn(), onUsarCandidato: vi.fn(), onOutra: vi.fn(), onCriar: vi.fn(), onJaLancado: vi.fn(), onIgnorar: vi.fn(), onDesfazer: vi.fn(), ...over,
+    onSelecionar: vi.fn(), onConfirmar: vi.fn(), onUsarCandidato: vi.fn(), onOutra: vi.fn(), onCriar: vi.fn(), onFatura: vi.fn(), onTransferencia: vi.fn(), onJaLancado: vi.fn(), onIgnorar: vi.fn(), onDesfazer: vi.fn(), ...over,
   };
   render(<LinhaExtratoItem {...props} />);
   return props;
@@ -72,7 +72,7 @@ describe('LinhaExtratoItem — pendente', () => {
   it('dica de fatura de cartão aparece em destaque', () => {
     montar({ escolha: null, linha: linhaExtrato({ descricao: 'PAGAMENTO FATURA', sugestao: { candidatos: [], jaLancado: null, dica: 'fatura_cartao', textoDica: 'Parece pagamento de fatura de cartão', ambigua: false } }) });
     expect(screen.getByText(/Parece pagamento de fatura de cartão/)).toBeTruthy();
-    expect(screen.getByText(/crie o lançamento ou ignore/)).toBeTruthy();
+    expect(screen.getByText(/crie o lançamento, pague a fatura, registre a transferência ou ignore/)).toBeTruthy();
   });
 
   it('empate mostra o aviso e as alternativas para "Usar esta"', () => {
@@ -103,7 +103,7 @@ describe('LinhaExtratoItem — pendente', () => {
 
   it('enquanto outra ação roda, os botões ficam desligados', () => {
     montar({ ocupada: true });
-    for (const t of ['Confirmar', 'Outra conta…', 'Criar lançamento', 'Já lançado', 'Ignorar']) expect((screen.getByText(t) as HTMLButtonElement).disabled).toBe(true);
+    for (const t of ['Confirmar', 'Outra conta…', 'Criar lançamento', 'Pagar fatura do cartão', 'Transferência entre contas', 'Já lançado', 'Ignorar']) expect((screen.getByText(t) as HTMLButtonElement).disabled).toBe(true);
   });
 });
 
@@ -133,5 +133,51 @@ describe('LinhaExtratoItem — decidida', () => {
   it('criada e ignorada têm o rótulo certo', () => {
     montar({ linha: linhaExtrato({ status: 'ignorada', decisao: 'ignorou', sugestao: null }), escolha: null });
     expect(screen.getByText('Ignorada', { selector: 'span.badge' })).toBeTruthy();
+  });
+});
+
+describe('LinhaExtratoItem — cartão e transferência', () => {
+  const semCandidatos = { candidatos: [], jaLancado: null, dica: null, textoDica: null, ambigua: false };
+
+  it('saída com cartão sugerido avisa e destaca "Pagar fatura do cartão"', () => {
+    const p = montar({ escolha: null, linha: linhaExtrato({ valor: -187.47, descricao: 'Pix enviado - Mercado pago', sugestao: { ...semCandidatos, cartaoSugeridoId: 'c1', cartaoSugeridoNome: 'Mercado Pago' } }) });
+
+    expect(screen.getByText(/Parece pagamento do cartão Mercado Pago\./)).toBeTruthy();
+    expect(screen.getByText('Pagar fatura do cartão').className).toContain('btn-primary');
+    fireEvent.click(screen.getByText('Pagar fatura do cartão'));
+    expect(p.onFatura).toHaveBeenCalledTimes(1);
+  });
+
+  it('sem cartão sugerido o botão existe, sem destaque; entrada não oferece pagar fatura', () => {
+    montar({ escolha: null, linha: linhaExtrato({ valor: -50, sugestao: semCandidatos }) });
+    expect(screen.getByText('Pagar fatura do cartão').className).toContain('btn-secondary');
+    expect(screen.queryByText(/Parece pagamento do cartão/)).toBeNull();
+    cleanup();
+    montar({ escolha: null, linha: linhaExtrato({ valor: 500, sugestao: { ...semCandidatos, cartaoSugeridoId: 'c1', cartaoSugeridoNome: 'Mercado Pago' } }) });
+    expect(screen.queryByText('Pagar fatura do cartão')).toBeNull();
+    expect(screen.queryByText(/Parece pagamento do cartão/)).toBeNull();
+  });
+
+  it('o botão Transferência chama a ação e fica destacado quando já existe a transferência registrada', () => {
+    const p = montar({ escolha: null, linha: linhaExtrato({ valor: 500, sugestao: { ...semCandidatos, transferenciaExistente: { grupoId: 'g1', valor: 500, data: '2026-12-10T12:00:00Z', observacao: null } } }) });
+
+    expect(screen.getByText(/Já existe uma transferência de R\$ 500,00 em 10\/12\/2026/)).toBeTruthy();
+    expect(screen.getByText('Transferência entre contas').className).toContain('btn-primary');
+    fireEvent.click(screen.getByText('Transferência entre contas'));
+    expect(p.onTransferencia).toHaveBeenCalledTimes(1);
+  });
+
+  it('linha decidida mostra a fatura e a transferência', () => {
+    montar({ escolha: null, linha: linhaExtrato({ status: 'conciliada', decisao: 'fatura', sugestao: null, fatura: { faturaId: 'f1', cartaoNome: 'Mercado Pago', ano: 2026, mes: 12, status: 'financiada', antecipado: false } }) });
+    expect(screen.getByText(/Pagamento de fatura de cartão/)).toBeTruthy();
+    expect(screen.getByText('Mercado Pago')).toBeTruthy();
+    expect(screen.getByText(/fatura de dezembro de 2026/)).toBeTruthy();
+    cleanup();
+    montar({ escolha: null, linha: linhaExtrato({ status: 'conciliada', decisao: 'transferiu', sugestao: null, transferencia: { grupoId: 'g1', outraContaNome: 'Caixa da loja', valor: 500 } }) });
+    expect(screen.getByText(/Transferência entre contas registrada/)).toBeTruthy();
+    expect(screen.getByText('Caixa da loja')).toBeTruthy();
+    cleanup();
+    montar({ escolha: null, linha: linhaExtrato({ status: 'conciliada', decisao: 'fatura', sugestao: null, fatura: { faturaId: 'f1', cartaoNome: 'Nubank', ano: 2027, mes: 1, status: 'pendente', antecipado: true } }) });
+    expect(screen.getByText(/\(antecipação\)/)).toBeTruthy();
   });
 });
