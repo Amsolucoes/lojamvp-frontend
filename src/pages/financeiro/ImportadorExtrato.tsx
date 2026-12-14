@@ -2,7 +2,7 @@ import { useRef, useState, type DragEvent } from 'react';
 import { FileUp } from 'lucide-react';
 import { api } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
-import { erroDoArquivoOfx, resumoDaImportacao, type ResultadoImportacao } from '../../utils/conciliacao';
+import { ACEITA_EXTRATO, erroDoArquivoExtrato, resumoDaImportacao, type ResultadoImportacao } from '../../utils/conciliacao';
 
 export interface ContaDoExtrato { id: string; nome: string; ativa: boolean }
 
@@ -11,7 +11,7 @@ interface Props {
   onImportado: (resultado: ResultadoImportacao, contaId: string) => void;
 }
 
-// Passo 1 da conciliação: escolher a conta, anexar o .ofx (clicando ou arrastando) e importar.
+// Passo 1 da conciliação: escolher a conta, anexar o arquivo do extrato (OFX, CSV ou Excel), clicando ou arrastando, e importar.
 // Importar só grava as linhas do extrato como "pendentes": nada no Financeiro muda até o usuário confirmar cada uma.
 export function ImportadorExtrato({ contas, onImportado }: Readonly<Props>) {
   const { sucesso, erro } = useToast();
@@ -30,7 +30,7 @@ export function ImportadorExtrato({ contas, onImportado }: Readonly<Props>) {
   function escolher(f: File | null) {
     setArquivo(f);
     setResultado(null);
-    setErroLocal(f ? erroDoArquivoOfx(f.name, f.size) : null);
+    setErroLocal(f ? erroDoArquivoExtrato(f.name, f.size) : null);
   }
 
   function soltar(e: DragEvent<HTMLDivElement>) {
@@ -41,7 +41,7 @@ export function ImportadorExtrato({ contas, onImportado }: Readonly<Props>) {
 
   async function importar() {
     if (enviando) return;
-    const problema = erroDoArquivoOfx(arquivo?.name, arquivo?.size ?? 0) ?? (contaEscolhida ? null : 'Escolha a conta bancária do extrato.');
+    const problema = erroDoArquivoExtrato(arquivo?.name, arquivo?.size ?? 0) ?? (contaEscolhida ? null : 'Escolha a conta bancária do extrato.');
     if (problema || !arquivo) { setErroLocal(problema); if (problema) erro(problema); return; }
     setEnviando(true);
     try {
@@ -66,7 +66,7 @@ export function ImportadorExtrato({ contas, onImportado }: Readonly<Props>) {
 
   return (
     <div className="card conc-importar">
-      <div className="conc-importar-titulo">1. Importar o extrato do banco (arquivo OFX)</div>
+      <div className="conc-importar-titulo">1. Importar o extrato do banco (OFX, CSV ou Excel)</div>
 
       <div className="conc-importar-grade">
         <div className="form-group">
@@ -86,11 +86,11 @@ export function ImportadorExtrato({ contas, onImportado }: Readonly<Props>) {
         >
           <FileUp size={18} />
           <div className="conc-solta-texto">
-            {arquivo ? <strong>{arquivo.name}</strong> : <span>Arraste o arquivo .ofx aqui ou</span>}
+            {arquivo ? <strong>{arquivo.name}</strong> : <span>Arraste o arquivo (.ofx, .csv ou .xlsx) aqui ou</span>}
           </div>
           <label className="btn-secondary conc-escolher">
             {arquivo ? 'Trocar arquivo' : 'Escolher arquivo'}
-            <input ref={campoArquivo} type="file" accept=".ofx,.qfx" aria-label="Arquivo do extrato (OFX)" hidden onChange={e => escolher(e.target.files?.[0] ?? null)} />
+            <input ref={campoArquivo} type="file" accept={ACEITA_EXTRATO} aria-label="Arquivo do extrato" hidden onChange={e => escolher(e.target.files?.[0] ?? null)} />
           </label>
         </div>
 
@@ -109,12 +109,12 @@ export function ImportadorExtrato({ contas, onImportado }: Readonly<Props>) {
       )}
 
       <details className="conc-ajuda">
-        <summary>Como baixar o extrato em OFX</summary>
+        <summary>Como baixar o extrato do banco</summary>
         <ol>
-          <li><strong>Santander:</strong> no internet banking, abra <em>Conta Corrente → Extrato</em>, escolha o período e use <em>exportar/baixar</em> no formato <strong>OFX</strong> (ou "Money").</li>
-          <li>Itaú, Nubank, Bradesco, Caixa e outros também têm "Exportar extrato" com a opção OFX.</li>
-          <li>No seu banco o nome do menu pode variar. Se aparecer só PDF ou Excel, procure outra opção no mesmo lugar.</li>
-          <li>Não precisa se preocupar em baixar o mesmo período de novo: o que já foi importado é ignorado.</li>
+          <li><strong>App do Santander (celular):</strong> em <em>Exportar extrato</em>, escolha o período e o formato <strong>CSV</strong> ou <strong>Excel</strong> (PDF não dá para importar). Depois compartilhe/salve o arquivo e anexe aqui.</li>
+          <li><strong>Site do banco (computador):</strong> <em>Conta Corrente → Extrato</em>, escolha o período e use <em>exportar/baixar</em>. Se aparecer <strong>OFX</strong> (às vezes "Money"), também serve.</li>
+          <li>Itaú, Nubank, Bradesco, Caixa e outros também têm "Exportar extrato". No seu banco o nome do menu pode variar.</li>
+          <li>Não precisa se preocupar em baixar o mesmo período de novo: o que já foi importado é ignorado. Importar o mesmo período em CSV e depois em Excel também não duplica.</li>
         </ol>
         <p>Importar não muda nada no Financeiro. Você confirma cada linha (ou várias de uma vez) depois.</p>
       </details>

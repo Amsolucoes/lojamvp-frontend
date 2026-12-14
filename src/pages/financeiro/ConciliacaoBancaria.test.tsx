@@ -299,7 +299,7 @@ describe('ConciliacaoBancaria — importação', () => {
     await carregada();
     const antes = chamadasLinhas().length;
 
-    fireEvent.change(screen.getByLabelText('Arquivo do extrato (OFX)'), { target: { files: [new File(['x'], 'e.ofx')] } });
+    fireEvent.change(screen.getByLabelText('Arquivo do extrato'), { target: { files: [new File(['x'], 'e.ofx')] } });
     fireEvent.click(screen.getByText('Importar'));
 
     await waitFor(() => expect(upload).toHaveBeenCalledOnce());

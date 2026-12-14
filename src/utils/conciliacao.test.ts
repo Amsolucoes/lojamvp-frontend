@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  categoriasParaLinha, contagemDasAbas, dataBr, dataCurta, ehEntrada, erroDoArquivoOfx, escolhaDaLinha, escolhaPadrao, montarPedidoDoLote,
+  ACEITA_EXTRATO, categoriasParaLinha, contagemDasAbas, dataBr, dataCurta, ehEntrada, erroDoArquivoExtrato, escolhaDaLinha, escolhaPadrao, montarPedidoDoLote,
   montarQueryLinhas, periodoAtual, periodoRapido, periodoTexto, podeSelecionar, resumoDoLote, resumoDaImportacao, textoDaSugestao, valorBr, valorComSinal,
   type Candidato, type LinhaExtrato, type ResultadoImportacao,
 } from './conciliacao';
@@ -71,19 +71,25 @@ describe('importação', () => {
   });
 });
 
-describe('arquivo OFX', () => {
-  it('aceita .ofx e .qfx em qualquer caixa', () => {
-    expect(erroDoArquivoOfx('extrato.ofx', 1000)).toBeNull();
-    expect(erroDoArquivoOfx('EXTRATO.OFX', 1000)).toBeNull();
-    expect(erroDoArquivoOfx('extrato.qfx', 1000)).toBeNull();
+describe('arquivo do extrato', () => {
+  it('aceita OFX, QFX, CSV e XLSX em qualquer caixa', () => {
+    for (const nome of ['extrato.ofx', 'EXTRATO.OFX', 'extrato.qfx', 'extrato_08-12-2026_a_14-12-2026_ABC.csv', 'Extrato.CSV', 'extrato.xlsx', 'EXTRATO.XLSX']) {
+      expect(erroDoArquivoExtrato(nome, 1000), nome).toBeNull();
+    }
   });
-  it('recusa sem arquivo, vazio, grande demais e outro formato', () => {
-    expect(erroDoArquivoOfx(null, 0)).toBe('Escolha o arquivo OFX do extrato.');
-    expect(erroDoArquivoOfx('e.ofx', 0)).toBe('O arquivo está vazio.');
-    expect(erroDoArquivoOfx('e.ofx', 2 * 1024 * 1024 + 1)).toBe('O arquivo é grande demais (máximo de 2 MB). Baixe um período menor do extrato.');
-    expect(erroDoArquivoOfx('e.ofx', 2 * 1024 * 1024)).toBeNull();
-    expect(erroDoArquivoOfx('extrato.pdf', 1000)).toBe('Escolha um arquivo no formato OFX (termina em .ofx). No internet banking, procure exportar o extrato em OFX.');
-    expect(erroDoArquivoOfx('extrato.csv', 1000)).toContain('formato OFX');
+  it('recusa sem arquivo, vazio e grande demais', () => {
+    expect(erroDoArquivoExtrato(null, 0)).toBe('Escolha o arquivo do extrato (OFX, CSV ou Excel).');
+    expect(erroDoArquivoExtrato('e.csv', 0)).toBe('O arquivo está vazio.');
+    expect(erroDoArquivoExtrato('e.xlsx', 2 * 1024 * 1024 + 1)).toBe('O arquivo é grande demais (máximo de 2 MB). Baixe um período menor do extrato.');
+    expect(erroDoArquivoExtrato('e.csv', 2 * 1024 * 1024)).toBeNull();
+  });
+  it('PDF e Excel antigo têm mensagem própria; outros formatos pedem OFX, CSV ou Excel', () => {
+    expect(erroDoArquivoExtrato('extrato.pdf', 1000)).toContain('PDF não dá para importar');
+    expect(erroDoArquivoExtrato('extrato.xls', 1000)).toContain('.xls');
+    expect(erroDoArquivoExtrato('extrato.txt', 1000)).toBe('Escolha um arquivo do extrato em OFX, CSV ou Excel (.xlsx).');
+  });
+  it('a lista do campo de arquivo bate com o que é aceito', () => {
+    expect(ACEITA_EXTRATO).toBe('.ofx,.qfx,.csv,.xlsx');
   });
 });
 

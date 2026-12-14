@@ -23,7 +23,7 @@ type Detalhe = { descricao: string; valor: number; vencimento: string };
 const TAMANHOS = [20, 50, 100];
 const FILTROS_INICIAIS: FiltrosLinhas = { status: 'pendente', contaId: '', busca: '', de: '', ate: '', pagina: 1, tamanho: 20 };
 
-// Conciliação bancária: importa o extrato OFX da conta e deixa o usuário CONFIRMAR, linha a linha ou em lote, com quê cada movimentação se parece.
+// Conciliação bancária: importa o extrato (OFX, CSV ou Excel) da conta e deixa o usuário CONFIRMAR, linha a linha ou em lote, com quê cada movimentação se parece.
 // A tela só sugere; nada é pago, criado, ligado ou ignorado sem um clique do usuário.
 export function ConciliacaoBancaria({ compacto = false }: Readonly<{ compacto?: boolean }>) {
   const { sucesso, erro, aviso } = useToast();
