@@ -65,11 +65,17 @@ export function resumoDaImportacao(r: ResultadoImportacao): { texto: string; avi
 
 export const TAMANHO_MAXIMO_OFX = 2 * 1024 * 1024;
 
-export function erroDoArquivoOfx(nome: string | null | undefined, tamanho: number): string | null {
-  if (!nome) return 'Escolha o arquivo OFX do extrato.';
+// Formatos aceitos: OFX (e QFX), CSV e Excel (.xlsx). O servidor confere pelo conteúdo; aqui só se evita enviar um arquivo de outro tipo (PDF, .xls antigo...).
+export const EXTENSOES_DO_EXTRATO = ['.ofx', '.qfx', '.csv', '.xlsx'];
+export const ACEITA_EXTRATO = EXTENSOES_DO_EXTRATO.join(',');
+
+export function erroDoArquivoExtrato(nome: string | null | undefined, tamanho: number): string | null {
+  if (!nome) return 'Escolha o arquivo do extrato (OFX, CSV ou Excel).';
   if (tamanho <= 0) return 'O arquivo está vazio.';
   if (tamanho > TAMANHO_MAXIMO_OFX) return 'O arquivo é grande demais (máximo de 2 MB). Baixe um período menor do extrato.';
-  if (!/\.(ofx|qfx)$/i.test(nome)) return 'Escolha um arquivo no formato OFX (termina em .ofx). No internet banking, procure exportar o extrato em OFX.';
+  if (/\.pdf$/i.test(nome)) return 'PDF não dá para importar. No app ou no site do banco, exporte o extrato em CSV, Excel (.xlsx) ou OFX.';
+  if (/\.xls$/i.test(nome)) return 'Arquivo Excel antigo (.xls) não é aceito. Exporte em CSV ou Excel (.xlsx), ou abra e salve como .xlsx.';
+  if (!/\.(ofx|qfx|csv|xlsx)$/i.test(nome)) return 'Escolha um arquivo do extrato em OFX, CSV ou Excel (.xlsx).';
   return null;
 }
 

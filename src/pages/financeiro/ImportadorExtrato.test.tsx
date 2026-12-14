@@ -17,7 +17,7 @@ const resposta = (o: Record<string, unknown> = {}) => ({
 });
 
 const arquivo = (nome = 'extrato.ofx', tamanho = 20) => new File(['x'.repeat(tamanho)], nome);
-const campoArquivo = () => screen.getByLabelText('Arquivo do extrato (OFX)') as HTMLInputElement;
+const campoArquivo = () => screen.getByLabelText('Arquivo do extrato') as HTMLInputElement;
 const escolher = (f: File) => fireEvent.change(campoArquivo(), { target: { files: [f] } });
 
 beforeEach(() => { upload.mockReset().mockResolvedValue(resposta()); sucesso.mockReset(); erro.mockReset(); });
@@ -31,11 +31,29 @@ describe('ImportadorExtrato', () => {
     expect((screen.getByText('Importar') as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it('mostra a ajuda de como baixar o OFX no Santander', () => {
+  it('mostra a ajuda: CSV ou Excel no app do Santander, OFX no site, e que PDF não serve', () => {
     render(<ImportadorExtrato contas={contas} onImportado={vi.fn()} />);
-    expect(screen.getByText('Como baixar o extrato em OFX')).toBeTruthy();
+    expect(screen.getByText('Como baixar o extrato do banco')).toBeTruthy();
+    expect(screen.getByText(/App do Santander/)).toBeTruthy();
+    expect(screen.getByText(/PDF não dá para importar/)).toBeTruthy();
     expect(screen.getByText(/Conta Corrente → Extrato/)).toBeTruthy();
     expect(screen.getByText(/pode variar/)).toBeTruthy();
+  });
+
+  it('o campo de arquivo aceita OFX, CSV e XLSX', () => {
+    render(<ImportadorExtrato contas={contas} onImportado={vi.fn()} />);
+    expect(campoArquivo().accept).toBe('.ofx,.qfx,.csv,.xlsx');
+  });
+
+  it.each(['extrato_08-12-2026_a_14-12-2026.csv', 'extrato.xlsx'])('envia %s como multipart sem reclamar do formato', async nome => {
+    render(<ImportadorExtrato contas={contas} onImportado={vi.fn()} />);
+    escolher(arquivo(nome));
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    fireEvent.click(screen.getByText('Importar'));
+
+    await waitFor(() => expect(upload).toHaveBeenCalledOnce());
+    expect(((upload.mock.calls[0] as [string, FormData])[1].get('arquivo') as File).name).toBe(nome);
   });
 
   it('envia a conta e o arquivo como multipart e mostra o resumo (novas, já importadas e período)', async () => {
@@ -68,11 +86,13 @@ describe('ImportadorExtrato', () => {
     await waitFor(() => expect(screen.getByText('Este arquivo já foi importado antes. Nada de novo foi adicionado.')).toBeTruthy());
   });
 
-  it('arquivo que não é OFX ou é grande demais é recusado antes de enviar', () => {
+  it('PDF, .xls antigo e arquivo grande demais são recusados antes de enviar', () => {
     render(<ImportadorExtrato contas={contas} onImportado={vi.fn()} />);
 
     escolher(arquivo('extrato.pdf'));
-    expect(screen.getByRole('alert').textContent).toContain('formato OFX');
+    expect(screen.getByRole('alert').textContent).toContain('PDF não dá para importar');
+    escolher(arquivo('extrato.xls'));
+    expect(screen.getByRole('alert').textContent).toContain('.xls');
 
     escolher(arquivo('extrato.ofx', 2 * 1024 * 1024 + 1));
     expect(screen.getByRole('alert').textContent).toContain('grande demais');
