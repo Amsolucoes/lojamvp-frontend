@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
-import { categoriasParaLinha, dataBr, ehEntrada, valorBr, type CategoriaSimples, type LinhaExtrato } from '../../utils/conciliacao';
+import { dataLocalISO } from '../../utils/data';
+import { categoriasParaLinha, dataBr, diaDaLinha, ehEntrada, erroDaDataDoLancamento, valorBr, type CategoriaSimples, type LinhaExtrato } from '../../utils/conciliacao';
 
 interface Props {
   linha: LinhaExtrato;
   categorias: CategoriaSimples[];
   contaNome: string;
   salvando: boolean;
-  onConfirmar: (dados: { categoriaId: string | null; descricao: string }) => void;
+  onConfirmar: (dados: { categoriaId: string | null; descricao: string; data: string }) => void;
   onFechar: () => void;
 }
 
@@ -15,6 +16,8 @@ interface Props {
 export function CriarLancamentoExtratoModal({ linha, categorias, contaNome, salvando, onConfirmar, onFechar }: Readonly<Props>) {
   const [categoriaId, setCategoriaId] = useState('');
   const [descricao, setDescricao] = useState(linha.descricao);
+  const [data, setData] = useState(diaDaLinha(linha));
+  const erroData = erroDaDataDoLancamento(data);
   const opcoes = categoriasParaLinha(categorias, linha.valor);
   const entrada = ehEntrada(linha.valor);
 
@@ -27,7 +30,7 @@ export function CriarLancamentoExtratoModal({ linha, categorias, contaNome, salv
         </div>
         <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <p style={{ fontSize: 13, color: 'var(--text-2)', lineHeight: 1.5 }}>
-            Vai criar {entrada ? 'uma entrada já recebida' : 'uma saída já paga'} de <strong>{valorBr(Math.abs(linha.valor))}</strong> em {dataBr(linha.data)}, na conta <strong>{contaNome}</strong>.
+            Vai criar {entrada ? 'uma entrada já recebida' : 'uma saída já paga'} de <strong>{valorBr(Math.abs(linha.valor))}</strong> no dia escolhido abaixo, na conta <strong>{contaNome}</strong>.
           </p>
           <div className="form-group">
             <label className="form-label" htmlFor="conc-cat">Categoria</label>
@@ -37,13 +40,21 @@ export function CriarLancamentoExtratoModal({ linha, categorias, contaNome, salv
             </select>
           </div>
           <div className="form-group">
+            <label className="form-label" htmlFor="conc-data">Data do {entrada ? 'recebimento' : 'pagamento'} e do vencimento</label>
+            <input id="conc-data" type="date" value={data} max={dataLocalISO()} onChange={e => setData(e.target.value)} />
+            <span style={{ fontSize: 12, color: 'var(--text-3)' }}>
+              O extrato mostra {dataBr(linha.data)}, o dia em que o banco lançou. Se foi feito antes (ex.: débito de sábado que cai na segunda), corrija aqui.
+            </span>
+            {erroData && <span className="conc-aviso" role="alert">{erroData}</span>}
+          </div>
+          <div className="form-group">
             <label className="form-label" htmlFor="conc-desc">Descrição</label>
             <input id="conc-desc" value={descricao} maxLength={150} onChange={e => setDescricao(e.target.value)} />
           </div>
         </div>
         <div className="modal-footer">
           <button className="btn-secondary" onClick={onFechar} disabled={salvando}>Cancelar</button>
-          <button className="btn-primary" disabled={salvando} onClick={() => onConfirmar({ categoriaId: categoriaId || null, descricao: descricao.trim() })}>
+          <button className="btn-primary" disabled={salvando || !!erroData} onClick={() => onConfirmar({ categoriaId: categoriaId || null, descricao: descricao.trim(), data })}>
             {salvando ? 'Criando…' : 'Criar lançamento'}
           </button>
         </div>

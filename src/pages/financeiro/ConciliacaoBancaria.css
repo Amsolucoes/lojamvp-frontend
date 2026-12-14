@@ -103,3 +103,14 @@
   .conc-filtros-extra select { max-width: none; flex: 1 1 100%; }
   .conc-selecao { flex-wrap: wrap; }
 }
+
+/* pagar fatura / transferência */
+.conc-cartao { background: var(--blue-bg, var(--yellow-bg)); color: var(--blue, var(--yellow)); }
+.conc-fatura-resumo { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--bg-2, rgba(128,128,128,.08)); font-size: 13px; line-height: 1.45; }
+.conc-modos { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.conc-modo { display: flex; align-items: flex-start; gap: 8px; font-size: 13.5px; line-height: 1.4; cursor: pointer; }
+.conc-modo input { margin-top: 3px; flex: 0 0 auto; width: 16px; height: 16px; padding: 0; }
+.conc-parcelado { display: flex; flex-direction: column; gap: 10px; }
+.conc-linha-campos { display: flex; gap: 10px; flex-wrap: wrap; }
+.conc-linha-campos .form-group { flex: 1 1 140px; min-width: 0; }
+.conc-aviso-neutro { padding: 8px 10px; border-radius: var(--radius-sm); background: var(--yellow-bg); color: var(--text-2); font-size: 12.5px; line-height: 1.5; overflow-wrap: anywhere; }
