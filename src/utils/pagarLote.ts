@@ -68,3 +68,30 @@ export function textoDosAjustes(a: Ajustes, forma: FormaLote): string {
   ].filter(Boolean);
   return itens.length ? ` (${itens.join(' + ')})` : '';
 }
+
+// ── Editar o valor de uma conta dentro do "Pagar conta" ────────────────────────
+export interface ItemEditavel {
+  id: string;
+  descricao: string;
+  categoriaId?: string | null;
+  contaBancariaId?: string | null;
+  vencimento: string;
+  observacao?: string | null;
+}
+
+// Corpo do PUT /api/financeiro/lancamentos/{id}?modo=unica que troca só o valor, mantendo o resto da conta como está.
+export function montarEdicaoDeValor(item: ItemEditavel, novoValor: number, contaPadrao: string): { erro: string } | { corpo: Record<string, unknown> } {
+  if (!(novoValor > 0)) return { erro: 'Informe um valor maior que zero.' };
+  const contaBancariaId = item.contaBancariaId || contaPadrao;
+  if (!contaBancariaId) return { erro: 'Escolha a conta bancária antes de editar o valor.' };
+  return {
+    corpo: {
+      descricao: item.descricao,
+      categoriaId: item.categoriaId || null,
+      contaBancariaId,
+      valor: centavos(novoValor),
+      vencimento: (item.vencimento ?? '').slice(0, 10),
+      observacao: item.observacao || null,
+    },
+  };
+}

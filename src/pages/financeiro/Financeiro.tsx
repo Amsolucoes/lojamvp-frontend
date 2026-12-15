@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useFiltrando } from '../../hooks/useFiltrando';
 import { barraEstaPresa } from '../../utils/barraPresa';
 import { useAlturaCss } from '../../hooks/useAlturaCss';
+import { mesInicialDaFatura } from '../../utils/faturaInicial';
 import { useRolarAoTrocarPagina } from '../../hooks/useRolarAoTrocarPagina';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Plus, X, Wallet, Tag, Trash2, Check, ChevronLeft, ChevronRight, Settings, TrendingUp, TrendingDown, CreditCard, BarChart3, RotateCcw, Loader2, Printer, ListChecks } from 'lucide-react';
@@ -745,15 +746,22 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
 
   function abrirFatura(c: Cartao) {
     const agora = new Date();
-    const ano = agora.getFullYear();
-    const mes = agora.getMonth() + 1;
+    const hoje = { ano: agora.getFullYear(), mes: agora.getMonth() + 1 };
     setFaturaAberta(c);
-    setFaturaAno(ano);
-    setFaturaMes(mes);
+    setFaturaAno(hoje.ano);
+    setFaturaMes(hoje.mes);
     setBuscaFatura('');
     setPaginaFatura(1);
-    carregarFatura(c.id, ano, mes);
-    api.get<any>(`/api/financeiro/cartoes/${c.id}/faturas-referencia`).then(setReferenciasFatura).catch(() => {});
+    setReferenciasFatura(null);
+    setCarregandoFatura(true);
+    // Se a fatura que já fechou foi paga, abre direto na fatura EM ABERTO (o que já vai vir para o próximo mês)
+    api.get<any>(`/api/financeiro/cartoes/${c.id}/faturas-referencia`).then(refs => {
+      setReferenciasFatura(refs);
+      const alvo = mesInicialDaFatura(refs, hoje);
+      setFaturaAno(alvo.ano);
+      setFaturaMes(alvo.mes);
+      carregarFatura(c.id, alvo.ano, alvo.mes);
+    }).catch(() => carregarFatura(c.id, hoje.ano, hoje.mes));
   }
 
   function navFaturaMes(delta: number) {
@@ -1241,13 +1249,13 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
               <div className="table-wrap fin-table-desktop">
                 <table>
                   <thead>
-                    <tr>{selecionando && <th style={{ width: 34 }}></th>}<th>Descrição</th><th>Categoria</th><th>Conta</th><th>Vencimento</th><th>Valor</th><th>Status</th><th></th></tr>
+                    <tr>{selecionando && <th style={{ width: 34 }}></th>}<th>Descrição</th><th>Categoria</th><th>Conta</th><th>Vencimento</th><th>Valor</th><th>Forma de pagamento</th><th>Status</th><th></th></tr>
                   </thead>
                   <tbody>
                     {agruparPorData(listaPagar).map(([data, itens]) => (
                       <>
                         <tr key={`grupo-${data}`}>
-                          <td colSpan={selecionando ? 8 : 7} style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)', padding: '8px 12px', background: 'var(--accent-bg)', borderTop: '1px solid var(--accent-border)', borderBottom: '1px solid var(--accent-border)' }}>
+                          <td colSpan={selecionando ? 9 : 8} style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)', padding: '8px 12px', background: 'var(--accent-bg)', borderTop: '1px solid var(--accent-border)', borderBottom: '1px solid var(--accent-border)' }}>
                             {data !== 'sem-data' ? new Date(data + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' }) : 'Sem data'}
                             <span style={{ fontWeight: 400, color: 'var(--text-3)', marginLeft: 8 }}>
                               {fmt(itens.reduce((s, i) => s + i.valor, 0))}
@@ -1291,11 +1299,14 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
                             {l.vencimento ? new Date(l.vencimento).toLocaleDateString('pt-BR') : '—'}
                             {l.pagoEm && (
                               <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 2 }}>
-                                Pago em {new Date(l.pagoEm).toLocaleDateString('pt-BR')}{l.formaPagamento ? ` · ${rotuloForma(l.formaPagamento)}` : ''}
+                                Pago em {new Date(l.pagoEm).toLocaleDateString('pt-BR')}
                               </div>
                             )}
                           </td>
                           <td style={{ fontWeight: 600 }}>{fmt(l.valor)}</td>
+                          <td>
+                            {l.formaPagamento ? <span className="badge badge-blue">{rotuloForma(l.formaPagamento)}</span> : <span style={{ color: 'var(--text-3)' }}>—</span>}
+                          </td>
                           <td>
                             {ehFinanciada ? <span className="badge badge-blue">Financiada</span>
                               : l.status === 'parcial' ? <span className="badge badge-yellow">Pago parcialmente</span>
@@ -1367,7 +1378,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
                           <div style={{ fontSize: 12, color: 'var(--text-3)' }}>
                             {l.categoriaNome ? <>{iconeCategoria(l.categoriaNome)} {l.categoriaNome}</> : '—'} · {nomeConta(l.contaBancariaId)} · {l.vencimento ? new Date(l.vencimento).toLocaleDateString('pt-BR') : '—'}
                           </div>
-                          {l.pagoEm && <div style={{ fontSize: 11, color: 'var(--text-3)' }}>Pago em {new Date(l.pagoEm).toLocaleDateString('pt-BR')}{l.formaPagamento ? ` · ${rotuloForma(l.formaPagamento)}` : ''}</div>}
+                          {l.pagoEm && <div style={{ fontSize: 11, color: 'var(--text-3)' }}>Pago em {new Date(l.pagoEm).toLocaleDateString('pt-BR')}{l.formaPagamento && <span className="badge badge-blue" style={{ marginLeft: 6 }}>{rotuloForma(l.formaPagamento)}</span>}</div>}
                           {l.numeroParcela && <div style={{ fontSize: 11, color: 'var(--text-3)' }}>Parcela {l.numeroParcela}/{l.totalParcelas}</div>}
                         </div>
                         <span style={{ fontWeight: 600 }}>{fmt(l.valor)}</span>
@@ -1569,9 +1580,10 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
       {/* Modal pagar uma conta */}
       {itemPagar && (
         <PagarLoteModal
-          itens={[{ id: itemPagar.id, descricao: itemPagar.descricao, valor: itemPagar.valor, categoriaNome: itemPagar.categoriaNome, vencimento: itemPagar.vencimento, contaBancariaId: itemPagar.contaBancariaId }]}
+          itens={[{ id: itemPagar.id, descricao: itemPagar.descricao, valor: itemPagar.valor, categoriaNome: itemPagar.categoriaNome, vencimento: itemPagar.vencimento, contaBancariaId: itemPagar.contaBancariaId, categoriaId: itemPagar.categoriaId, observacao: itemPagar.observacao }]}
           contas={contas as any}
           permitirCartao={itemPagar.modo === 'avulsa'}
+          onEditado={() => { carregarLancamentos(); carregarResumo(); }}
           onClose={() => setItemPagar(null)}
           onConcluido={async msg => {
             setItemPagar(null);
@@ -1584,8 +1596,9 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
       {/* Modal pagar várias contas */}
       {modalLote && (
         <PagarLoteModal
-          itens={itensLote.map(l => ({ id: l.id, descricao: l.descricao, valor: l.valor, categoriaNome: l.categoriaNome, vencimento: l.vencimento }))}
+          itens={itensLote.map(l => ({ id: l.id, descricao: l.descricao, valor: l.valor, categoriaNome: l.categoriaNome, vencimento: l.vencimento, contaBancariaId: l.contaBancariaId, categoriaId: l.categoriaId, observacao: l.observacao }))}
           contas={contas as any}
+          onEditado={() => { carregarLancamentos(); carregarResumo(); }}
           onClose={() => setModalLote(false)}
           onConcluido={async msg => {
             setModalLote(false);
