@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { PaginacaoCompacta } from '../../components/PaginacaoCompacta';
 import { ConciliacaoBancaria } from './ConciliacaoBancaria';
 import { useAlturaCss } from '../../hooks/useAlturaCss';
-import { mesInicialDaFatura } from '../../utils/faturaInicial';
+import { mesDeHoje, resolverFaturaInicial } from '../../utils/faturaInicial';
+import { paraItemDoLote } from '../../utils/pagarLote';
 import { useRolarAoTrocarPagina } from '../../hooks/useRolarAoTrocarPagina';
 import { useFiltrando } from '../../hooks/useFiltrando';
 import { useNavigate } from 'react-router-dom';
@@ -591,21 +592,19 @@ export function FinanceiroMobile() {
   }
 
   function abrirFatura(c: Cartao) {
-    const agora = new Date();
-    const hoje = { ano: agora.getFullYear(), mes: agora.getMonth() + 1 };
+    const hoje = mesDeHoje();
     setFaturaAberta(c);
     setFaturaAno(hoje.ano);
     setFaturaMes(hoje.mes);
     setReferenciasFatura(null);
     setCarregandoFatura(true);
     // Se a fatura que já fechou foi paga, abre direto na fatura EM ABERTO (o que já vai vir para o próximo mês)
-    api.get<any>(`/api/financeiro/cartoes/${c.id}/faturas-referencia`).then(refs => {
-      setReferenciasFatura(refs);
-      const alvo = mesInicialDaFatura(refs, hoje);
+    resolverFaturaInicial(() => api.get<any>(`/api/financeiro/cartoes/${c.id}/faturas-referencia`), hoje).then(({ referencias, alvo }) => {
+      if (referencias) setReferenciasFatura(referencias);
       setFaturaAno(alvo.ano);
       setFaturaMes(alvo.mes);
       carregarFatura(c.id, alvo.ano, alvo.mes);
-    }).catch(() => carregarFatura(c.id, hoje.ano, hoje.mes));
+    });
   }
 
   function navFaturaMes(delta: number) {
@@ -2081,7 +2080,7 @@ export function FinanceiroMobile() {
 
       {itemPagar && (
         <PagarLoteModal
-          itens={[{ id: itemPagar.id, descricao: itemPagar.descricao, valor: itemPagar.valor, categoriaNome: itemPagar.categoriaNome, vencimento: itemPagar.vencimento, contaBancariaId: itemPagar.contaBancariaId, categoriaId: itemPagar.categoriaId, observacao: itemPagar.observacao }]}
+          itens={[paraItemDoLote(itemPagar)]}
           contas={contas as any}
           permitirCartao={itemPagar.modo === 'avulsa'}
           onEditado={() => { recarregarPagar(); }}
@@ -2096,7 +2095,7 @@ export function FinanceiroMobile() {
 
       {modalLote && (
         <PagarLoteModal
-          itens={itensLote.map(l => ({ id: l.id, descricao: l.descricao, valor: l.valor, categoriaNome: l.categoriaNome, vencimento: l.vencimento, contaBancariaId: l.contaBancariaId, categoriaId: l.categoriaId, observacao: l.observacao }))}
+          itens={itensLote.map(paraItemDoLote)}
           contas={contas as any}
           onEditado={() => { recarregarPagar(); }}
           onClose={() => setModalLote(false)}

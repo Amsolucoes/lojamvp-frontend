@@ -95,3 +95,14 @@ export function montarEdicaoDeValor(item: ItemEditavel, novoValor: number, conta
     },
   };
 }
+
+// Converte um lançamento da lista para o item que o modal "Pagar conta" recebe (inclui o que é preciso para editar o valor).
+export function paraItemDoLote(l: {
+  id: string; descricao: string; valor: number; categoriaNome: string | null; vencimento: string;
+  contaBancariaId?: string | null; categoriaId?: string | null; observacao?: string | null;
+}) {
+  return {
+    id: l.id, descricao: l.descricao, valor: l.valor, categoriaNome: l.categoriaNome, vencimento: l.vencimento,
+    contaBancariaId: l.contaBancariaId, categoriaId: l.categoriaId, observacao: l.observacao,
+  };
+}

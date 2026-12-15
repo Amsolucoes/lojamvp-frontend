@@ -2,7 +2,8 @@ import { useState, useEffect, useRef } from 'react';
 import { useFiltrando } from '../../hooks/useFiltrando';
 import { barraEstaPresa } from '../../utils/barraPresa';
 import { useAlturaCss } from '../../hooks/useAlturaCss';
-import { mesInicialDaFatura } from '../../utils/faturaInicial';
+import { mesDeHoje, resolverFaturaInicial } from '../../utils/faturaInicial';
+import { paraItemDoLote } from '../../utils/pagarLote';
 import { useRolarAoTrocarPagina } from '../../hooks/useRolarAoTrocarPagina';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Plus, X, Wallet, Tag, Trash2, Check, ChevronLeft, ChevronRight, Settings, TrendingUp, TrendingDown, CreditCard, BarChart3, RotateCcw, Loader2, Printer, ListChecks } from 'lucide-react';
@@ -745,8 +746,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
   }
 
   function abrirFatura(c: Cartao) {
-    const agora = new Date();
-    const hoje = { ano: agora.getFullYear(), mes: agora.getMonth() + 1 };
+    const hoje = mesDeHoje();
     setFaturaAberta(c);
     setFaturaAno(hoje.ano);
     setFaturaMes(hoje.mes);
@@ -755,13 +755,12 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
     setReferenciasFatura(null);
     setCarregandoFatura(true);
     // Se a fatura que já fechou foi paga, abre direto na fatura EM ABERTO (o que já vai vir para o próximo mês)
-    api.get<any>(`/api/financeiro/cartoes/${c.id}/faturas-referencia`).then(refs => {
-      setReferenciasFatura(refs);
-      const alvo = mesInicialDaFatura(refs, hoje);
+    resolverFaturaInicial(() => api.get<any>(`/api/financeiro/cartoes/${c.id}/faturas-referencia`), hoje).then(({ referencias, alvo }) => {
+      if (referencias) setReferenciasFatura(referencias);
       setFaturaAno(alvo.ano);
       setFaturaMes(alvo.mes);
       carregarFatura(c.id, alvo.ano, alvo.mes);
-    }).catch(() => carregarFatura(c.id, hoje.ano, hoje.mes));
+    });
   }
 
   function navFaturaMes(delta: number) {
@@ -1580,7 +1579,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
       {/* Modal pagar uma conta */}
       {itemPagar && (
         <PagarLoteModal
-          itens={[{ id: itemPagar.id, descricao: itemPagar.descricao, valor: itemPagar.valor, categoriaNome: itemPagar.categoriaNome, vencimento: itemPagar.vencimento, contaBancariaId: itemPagar.contaBancariaId, categoriaId: itemPagar.categoriaId, observacao: itemPagar.observacao }]}
+          itens={[paraItemDoLote(itemPagar)]}
           contas={contas as any}
           permitirCartao={itemPagar.modo === 'avulsa'}
           onEditado={() => { carregarLancamentos(); carregarResumo(); }}
@@ -1596,7 +1595,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
       {/* Modal pagar várias contas */}
       {modalLote && (
         <PagarLoteModal
-          itens={itensLote.map(l => ({ id: l.id, descricao: l.descricao, valor: l.valor, categoriaNome: l.categoriaNome, vencimento: l.vencimento, contaBancariaId: l.contaBancariaId, categoriaId: l.categoriaId, observacao: l.observacao }))}
+          itens={itensLote.map(paraItemDoLote)}
           contas={contas as any}
           onEditado={() => { carregarLancamentos(); carregarResumo(); }}
           onClose={() => setModalLote(false)}

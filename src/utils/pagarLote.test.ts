@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AJUSTES_ZERADOS, descontoNaForma, montarPedidoPagarLote, textoDosAjustes, totalAPagar, totalDosAcrescimos, validarAjustes } from './pagarLote';
+import { AJUSTES_ZERADOS, descontoNaForma, montarPedidoPagarLote, paraItemDoLote, textoDosAjustes, totalAPagar, totalDosAcrescimos, validarAjustes } from './pagarLote';
 
 const ajustes = { desconto: 10, juros: 3, multa: 2, taxa: 15 };
 
@@ -97,5 +97,12 @@ describe('montarEdicaoDeValor', () => {
 
   it('sem conta no lançamento e sem conta escolhida, pede a conta', () => {
     expect(montarEdicaoDeValor({ ...item, contaBancariaId: null }, 50, '')).toEqual({ erro: 'Escolha a conta bancária antes de editar o valor.' });
+  });
+});
+
+describe('paraItemDoLote', () => {
+  it('copia só os campos que o modal usa', () => {
+    const l = { id: 'a', descricao: 'Luz', valor: 10, categoriaNome: 'Casa', vencimento: '2026-12-10', contaBancariaId: 'c1', categoriaId: 'k1', observacao: 'x', extra: 1 };
+    expect(paraItemDoLote(l)).toEqual({ id: 'a', descricao: 'Luz', valor: 10, categoriaNome: 'Casa', vencimento: '2026-12-10', contaBancariaId: 'c1', categoriaId: 'k1', observacao: 'x' });
   });
 });

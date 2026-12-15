@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mesInicialDaFatura, type ReferenciasDaFatura } from './faturaInicial';
+import { mesDeHoje, mesInicialDaFatura, resolverFaturaInicial, type ReferenciasDaFatura } from './faturaInicial';
 
 const hoje = { ano: 2026, mes: 12 };
 const refs = (status: string, aberta = { ano: 2027, mes: 1 }): ReferenciasDaFatura => ({
@@ -24,5 +24,26 @@ describe('mesInicialDaFatura', () => {
 
   it('a aberta no mesmo mês de hoje continua valendo', () => {
     expect(mesInicialDaFatura(refs('pago', { ano: 2026, mes: 12 }), hoje)).toEqual({ ano: 2026, mes: 12 });
+  });
+});
+
+describe('resolverFaturaInicial', () => {
+  it('devolve as referências e o mês alvo (aberta quando a fechada está paga)', async () => {
+    const r = refs('pago');
+    const res = await resolverFaturaInicial(async () => r, hoje);
+    expect(res.referencias).toBe(r);
+    expect(res.alvo).toEqual({ ano: 2027, mes: 1 });
+  });
+
+  it('se a busca falhar, abre no mês de hoje sem referências', async () => {
+    const res = await resolverFaturaInicial(async () => { throw new Error('rede'); }, hoje);
+    expect(res).toEqual({ referencias: null, alvo: hoje });
+  });
+});
+
+describe('mesDeHoje', () => {
+  it('converte a data para ano e mês de 1 a 12', () => {
+    expect(mesDeHoje(new Date(2026, 11, 15))).toEqual({ ano: 2026, mes: 12 });
+    expect(mesDeHoje(new Date(2027, 0, 1))).toEqual({ ano: 2027, mes: 1 });
   });
 });
