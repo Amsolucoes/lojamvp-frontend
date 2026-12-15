@@ -15,18 +15,13 @@ export function AjustesDoPagamento({ valores, forma, onChange }: { valores: Ajus
   const comDesconto = forma === 'conta';
   return (
     <div style={{ marginTop: 14 }}>
-      <div className="form-label" style={{ marginBottom: 6 }}>Desconto, juros, multa e taxa (R$, opcional)</div>
+      <div className="form-label" style={{ marginBottom: 6 }}>R$ (opcional)</div>
       <div className="pl-ajustes" data-cols={comDesconto ? 4 : 3}>
         {comDesconto && campo('desconto', 'Desconto')}
         {campo('juros', 'Juros')}
         {campo('multa', 'Multa')}
         {campo('taxa', 'Taxa')}
       </div>
-      <p style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 6, lineHeight: 1.5 }}>
-        {comDesconto
-          ? 'O desconto reduz o valor pago e fica registrado como entrada ("Descontos obtidos"). Juros, multa e taxa são lançados à parte, cada um na sua categoria.'
-          : 'No cartão, juros, multa e taxa viram compras à vista no cartão, cada uma na sua categoria. O desconto só vale pagando pela conta.'}
-      </p>
     </div>
   );
 }

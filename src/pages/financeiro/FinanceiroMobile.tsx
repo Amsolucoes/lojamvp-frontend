@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { PaginacaoCompacta } from '../../components/PaginacaoCompacta';
 import { ConciliacaoBancaria } from './ConciliacaoBancaria';
 import { useAlturaCss } from '../../hooks/useAlturaCss';
+import { mesDeHoje, resolverFaturaInicial } from '../../utils/faturaInicial';
+import { paraItemDoLote } from '../../utils/pagarLote';
 import { useRolarAoTrocarPagina } from '../../hooks/useRolarAoTrocarPagina';
 import { useFiltrando } from '../../hooks/useFiltrando';
 import { useNavigate } from 'react-router-dom';
@@ -590,14 +592,19 @@ export function FinanceiroMobile() {
   }
 
   function abrirFatura(c: Cartao) {
-    const agora = new Date();
-    const ano = agora.getFullYear();
-    const mes = agora.getMonth() + 1;
+    const hoje = mesDeHoje();
     setFaturaAberta(c);
-    setFaturaAno(ano);
-    setFaturaMes(mes);
-    carregarFatura(c.id, ano, mes);
-    api.get<any>(`/api/financeiro/cartoes/${c.id}/faturas-referencia`).then(setReferenciasFatura).catch(() => {});
+    setFaturaAno(hoje.ano);
+    setFaturaMes(hoje.mes);
+    setReferenciasFatura(null);
+    setCarregandoFatura(true);
+    // Se a fatura que já fechou foi paga, abre direto na fatura EM ABERTO (o que já vai vir para o próximo mês)
+    resolverFaturaInicial(() => api.get<any>(`/api/financeiro/cartoes/${c.id}/faturas-referencia`), hoje).then(({ referencias, alvo }) => {
+      if (referencias) setReferenciasFatura(referencias);
+      setFaturaAno(alvo.ano);
+      setFaturaMes(alvo.mes);
+      carregarFatura(c.id, alvo.ano, alvo.mes);
+    });
   }
 
   function navFaturaMes(delta: number) {
@@ -1652,7 +1659,8 @@ export function FinanceiroMobile() {
                                 <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', marginTop: 4 }}>
                                   {l.categoriaNome && <span className="fm-tag-neutra">{iconeCategoria(categoriasPagar, l.categoriaNome)} {l.categoriaNome}</span>}
                                   <span style={{ fontSize: 11.5, color: 'var(--text-3)' }}>{new Date(l.vencimento).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })}</span>
-                                  {l.pagoEm && <span style={{ fontSize: 11.5, color: 'var(--text-3)' }}>· Pago em {new Date(l.pagoEm).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })}{l.formaPagamento ? ` · ${rotuloForma(l.formaPagamento)}` : ''}</span>}
+                                  {l.pagoEm && <span style={{ fontSize: 11.5, color: 'var(--text-3)' }}>· Pago em {new Date(l.pagoEm).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })}</span>}
+                                  {l.formaPagamento && <span className="fm-tag-neutra">{rotuloForma(l.formaPagamento)}</span>}
                                   {l.numeroParcela && <span className="fm-tag-neutra">{l.numeroParcela}/{l.totalParcelas}</span>}
                                 </div>
                               </div>
@@ -2072,9 +2080,10 @@ export function FinanceiroMobile() {
 
       {itemPagar && (
         <PagarLoteModal
-          itens={[{ id: itemPagar.id, descricao: itemPagar.descricao, valor: itemPagar.valor, categoriaNome: itemPagar.categoriaNome, vencimento: itemPagar.vencimento, contaBancariaId: itemPagar.contaBancariaId }]}
+          itens={[paraItemDoLote(itemPagar)]}
           contas={contas as any}
           permitirCartao={itemPagar.modo === 'avulsa'}
+          onEditado={() => { recarregarPagar(); }}
           onClose={() => setItemPagar(null)}
           onConcluido={async msg => {
             setItemPagar(null);
@@ -2086,8 +2095,9 @@ export function FinanceiroMobile() {
 
       {modalLote && (
         <PagarLoteModal
-          itens={itensLote.map(l => ({ id: l.id, descricao: l.descricao, valor: l.valor, categoriaNome: l.categoriaNome, vencimento: l.vencimento }))}
+          itens={itensLote.map(paraItemDoLote)}
           contas={contas as any}
+          onEditado={() => { recarregarPagar(); }}
           onClose={() => setModalLote(false)}
           onConcluido={async msg => {
             setModalLote(false);

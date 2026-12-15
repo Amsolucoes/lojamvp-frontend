@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AJUSTES_ZERADOS, descontoNaForma, montarPedidoPagarLote, textoDosAjustes, totalAPagar, totalDosAcrescimos, validarAjustes } from './pagarLote';
+import { AJUSTES_ZERADOS, descontoNaForma, montarPedidoPagarLote, paraItemDoLote, textoDosAjustes, totalAPagar, totalDosAcrescimos, validarAjustes } from './pagarLote';
 
 const ajustes = { desconto: 10, juros: 3, multa: 2, taxa: 15 };
 
@@ -70,4 +70,39 @@ describe('textoDosAjustes', () => {
   it('fica vazio sem ajustes', () => expect(textoDosAjustes(AJUSTES_ZERADOS, 'conta')).toBe(''));
   it('no cartão ignora o desconto', () =>
     expect(textoDosAjustes({ ...AJUSTES_ZERADOS, desconto: 10, multa: 2 }, 'cartao')).toBe(' (R$ 2,00 de multa)'));
+});
+
+import { montarEdicaoDeValor } from './pagarLote';
+
+describe('montarEdicaoDeValor', () => {
+  const item = { id: 'c1', descricao: 'Aluguel', categoriaId: 'k1', contaBancariaId: 'b1', vencimento: '2026-12-05T12:00:00Z', observacao: 'obs' };
+
+  it('troca só o valor e mantém o resto da conta', () => {
+    expect(montarEdicaoDeValor(item, 1234.5, 'b9')).toEqual({
+      corpo: { descricao: 'Aluguel', categoriaId: 'k1', contaBancariaId: 'b1', valor: 1234.5, vencimento: '2026-12-05', observacao: 'obs' },
+    });
+  });
+
+  it('arredonda em centavos e normaliza campos vazios para null', () => {
+    const r = montarEdicaoDeValor({ id: 'c2', descricao: 'X', categoriaId: '', contaBancariaId: null, vencimento: '2026-01-02', observacao: '' }, 10.005, 'b9') as { corpo: Record<string, unknown> };
+    expect(r.corpo.valor).toBe(10.01);
+    expect(r.corpo.categoriaId).toBeNull();
+    expect(r.corpo.observacao).toBeNull();
+    expect(r.corpo.contaBancariaId).toBe('b9');   // sem conta no lançamento, usa a conta escolhida no pagamento
+  });
+
+  it('recusa valor zero, negativo ou vazio', () => {
+    for (const v of [0, -5, NaN]) expect(montarEdicaoDeValor(item, v, 'b1')).toEqual({ erro: 'Informe um valor maior que zero.' });
+  });
+
+  it('sem conta no lançamento e sem conta escolhida, pede a conta', () => {
+    expect(montarEdicaoDeValor({ ...item, contaBancariaId: null }, 50, '')).toEqual({ erro: 'Escolha a conta bancária antes de editar o valor.' });
+  });
+});
+
+describe('paraItemDoLote', () => {
+  it('copia só os campos que o modal usa', () => {
+    const l = { id: 'a', descricao: 'Luz', valor: 10, categoriaNome: 'Casa', vencimento: '2026-12-10', contaBancariaId: 'c1', categoriaId: 'k1', observacao: 'x', extra: 1 };
+    expect(paraItemDoLote(l)).toEqual({ id: 'a', descricao: 'Luz', valor: 10, categoriaNome: 'Casa', vencimento: '2026-12-10', contaBancariaId: 'c1', categoriaId: 'k1', observacao: 'x' });
+  });
 });

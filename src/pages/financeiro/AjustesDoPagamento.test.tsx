@@ -47,11 +47,17 @@ describe('AjustesDoPagamento', () => {
     expect(ultimo).toEqual({ desconto: 25, juros: 3, multa: 0, taxa: 15 });
   });
 
-  it('no cartão esconde o desconto e explica o motivo', () => {
+  it('no cartão esconde o desconto (só 3 campos)', () => {
     const { container } = render(<Teste forma="cartao" />);
     expect(screen.queryByLabelText('Desconto')).toBeNull();
     expect(container.querySelector('.pl-ajustes')?.getAttribute('data-cols')).toBe('3');
-    expect(screen.getByText(/desconto só vale pagando pela conta/i)).toBeTruthy();
+  });
+
+  it('o título é só "R$ (opcional)": os campos já dizem o que são, sem texto repetindo a lista nem parágrafo explicativo', () => {
+    const { container } = render(<Teste forma="conta" />);
+    expect(screen.getByText('R$ (opcional)')).toBeTruthy();
+    expect(screen.queryByText(/Desconto, juros, multa e taxa/)).toBeNull();
+    expect(container.querySelector('p')).toBeNull();
   });
 });
 
