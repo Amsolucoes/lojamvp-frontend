@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AJUSTES_ZERADOS, descontoNaForma, montarPedidoPagarLote, paraItemDoLote, textoDosAjustes, totalAPagar, totalDosAcrescimos, validarAjustes } from './pagarLote';
+import { AJUSTES_ZERADOS, descontoNaForma, formaDoLancamento, montarPedidoPagarLote, paraItemDoLote, textoDosAjustes, totalAPagar, totalDosAcrescimos, validarAjustes } from './pagarLote';
 
 const ajustes = { desconto: 10, juros: 3, multa: 2, taxa: 15 };
 
@@ -104,5 +104,15 @@ describe('paraItemDoLote', () => {
   it('copia só os campos que o modal usa', () => {
     const l = { id: 'a', descricao: 'Luz', valor: 10, categoriaNome: 'Casa', vencimento: '2026-12-10', contaBancariaId: 'c1', categoriaId: 'k1', observacao: 'x', extra: 1 };
     expect(paraItemDoLote(l)).toEqual({ id: 'a', descricao: 'Luz', valor: 10, categoriaNome: 'Casa', vencimento: '2026-12-10', contaBancariaId: 'c1', categoriaId: 'k1', observacao: 'x' });
+  });
+});
+
+describe('formaDoLancamento', () => {
+  it('só envia a forma quando o lançamento já nasce pago', () => {
+    expect(formaDoLancamento(true, 'pix')).toBe('pix');
+    expect(formaDoLancamento(false, 'pix')).toBeNull();
+  });
+  it('sem forma escolhida vai null', () => {
+    expect(formaDoLancamento(true, '')).toBeNull();
   });
 });

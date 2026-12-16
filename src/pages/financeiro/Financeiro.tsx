@@ -3,11 +3,12 @@ import { useFiltrando } from '../../hooks/useFiltrando';
 import { barraEstaPresa } from '../../utils/barraPresa';
 import { useAlturaCss } from '../../hooks/useAlturaCss';
 import { mesDeHoje, resolverFaturaInicial } from '../../utils/faturaInicial';
-import { paraItemDoLote } from '../../utils/pagarLote';
+import { formaDoLancamento, paraItemDoLote } from '../../utils/pagarLote';
 import { useRolarAoTrocarPagina } from '../../hooks/useRolarAoTrocarPagina';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Plus, X, Wallet, Tag, Trash2, Check, ChevronLeft, ChevronRight, Settings, TrendingUp, TrendingDown, CreditCard, BarChart3, RotateCcw, Loader2, Printer, ListChecks } from 'lucide-react';
 import { PagarLoteModal, rotuloForma } from './PagarLoteModal';
+import { SeletorFormaPagamento } from './SeletorFormaPagamento';
 import { ParcelasModal } from './ParcelasModal';
 import { ParcelarSaldoAcao } from './ParcelarSaldoModal';
 import { PrimeirosPassosFinanceiro } from './PrimeirosPassosFinanceiro';
@@ -256,7 +257,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
     totalParcelas: '2', diaVencimento: '10',
     tipoParcelamento: 'quantidade' as 'quantidade' | 'dataFim',
     dataFim: dataLocalISO(),
-    jaPago: false,
+    jaPago: false, formaPagamento: '',
     dataInicio: dataLocalISO(),
     avisar: true,
   });
@@ -543,7 +544,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
       vencimento: dataLocalISO(),
       totalParcelas: '2', diaVencimento: '10',
       tipoParcelamento: 'quantidade', dataFim: dataLocalISO(),
-      jaPago: false,
+      jaPago: false, formaPagamento: '',
       dataInicio: dataLocalISO(),
       avisar: true,
     });
@@ -567,7 +568,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
           categoriaId: formLanc.categoriaId || null,
           observacao: formLanc.observacao || null,
           valor: parseFloat(formLanc.valor), vencimento: formLanc.vencimento,
-          jaPago: formLanc.jaPago,
+          jaPago: formLanc.jaPago, formaPagamento: formaDoLancamento(formLanc.jaPago, formLanc.formaPagamento),
           avisar: formLanc.avisar,
         });
       } else if (formLanc.modo === 'parcelada') {
@@ -580,7 +581,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
           totalParcelas: formLanc.tipoParcelamento === 'quantidade' ? (parseInt(formLanc.totalParcelas) || 2) : null,
           dataFim: formLanc.tipoParcelamento === 'dataFim' ? formLanc.dataFim : null,
           primeiroVencimento: formLanc.vencimento,
-          jaPago: formLanc.jaPago,
+          jaPago: formLanc.jaPago, formaPagamento: formaDoLancamento(formLanc.jaPago, formLanc.formaPagamento),
           avisar: formLanc.avisar,
         });
       } else {
@@ -591,7 +592,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
           observacao: formLanc.observacao || null,
           valor: parseFloat(formLanc.valor),
           diaVencimento: parseInt(formLanc.diaVencimento) || 10,
-          jaPago: formLanc.jaPago,
+          jaPago: formLanc.jaPago, formaPagamento: formaDoLancamento(formLanc.jaPago, formLanc.formaPagamento),
           dataInicio: formLanc.dataInicio || null,
           avisar: formLanc.avisar,
         });
@@ -1637,6 +1638,10 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
                   onChange={e => setFormLanc(f => ({ ...f, avisar: e.target.checked }))} />
                 🔔 Me avisar por e-mail no dia do vencimento
               </label>
+              {formLanc.jaPago && (
+                <SeletorFormaPagamento valor={formLanc.formaPagamento} style={{ marginBottom: 14 }}
+                  onChange={v => setFormLanc(f => ({ ...f, formaPagamento: v }))} />
+              )}
               {formLanc.jaPago && (formLanc.modo === 'parcelada' || formLanc.modo === 'fixa') && (
                 <p style={{ fontSize: 11, color: 'var(--text-3)', marginTop: -8, marginBottom: 14 }}>
                   {formLanc.modo === 'parcelada' ? 'Marca só a 1ª parcela como paga.' : 'Marca só este mês como pago.'}

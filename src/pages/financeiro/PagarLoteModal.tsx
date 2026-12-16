@@ -4,6 +4,7 @@ import { api } from '../../services/api';
 import { BandeiraBadge } from '../../utils/bandeiras';
 import { AJUSTES_ZERADOS, montarEdicaoDeValor, montarPedidoPagarLote, textoDosAjustes, totalAPagar, validarAjustes, type Ajustes } from '../../utils/pagarLote';
 import { ItemDoLote } from './ItemDoLote';
+import { SeletorFormaPagamento } from './SeletorFormaPagamento';
 import { AjustesDoPagamento, ResumoDoPagamento } from './AjustesDoPagamento';
 
 export interface ItemLote {
@@ -20,11 +21,7 @@ export interface ItemLote {
 interface Conta { id: string; nome: string; ativa: boolean; }
 interface Cartao { id: string; nome: string; ativo: boolean; bandeira?: string | null; }
 
-export const FORMAS_PAGAMENTO: { v: string; t: string }[] = [
-  { v: 'pix', t: 'Pix' }, { v: 'boleto', t: 'Boleto' }, { v: 'debito', t: 'Débito' },
-  { v: 'dinheiro', t: 'Dinheiro' }, { v: 'transferencia', t: 'Transferência' }, { v: 'outro', t: 'Outro' },
-];
-export const rotuloForma = (v?: string | null) => FORMAS_PAGAMENTO.find(f => f.v === v)?.t ?? '';
+export { FORMAS_PAGAMENTO, rotuloForma } from './SeletorFormaPagamento';
 
 const fmt = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -249,13 +246,7 @@ export function PagarLoteModal({ itens, contas, onClose, onConcluido, onEditado,
             </>
           )}
           {forma === 'conta' && (
-            <div className="form-group" style={{ marginTop: 14 }}>
-              <label className="form-label">Forma de pagamento (opcional)</label>
-              <select value={formaPag} onChange={e => setFormaPag(e.target.value)}>
-                <option value="">Não informar</option>
-                {FORMAS_PAGAMENTO.map(f => <option key={f.v} value={f.v}>{f.t}</option>)}
-              </select>
-            </div>
+            <SeletorFormaPagamento valor={formaPag} onChange={setFormaPag} style={{ marginTop: 14 }} />
           )}
           <AjustesDoPagamento valores={ajustes} forma={forma} onChange={setAjustes} />
           <ResumoDoPagamento totalDasContas={total} ajustes={ajustes} forma={forma} />

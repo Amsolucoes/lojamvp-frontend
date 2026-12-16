@@ -106,3 +106,8 @@ export function paraItemDoLote(l: {
     contaBancariaId: l.contaBancariaId, categoriaId: l.categoriaId, observacao: l.observacao,
   };
 }
+
+// Forma de pagamento enviada ao criar um lançamento: só vale quando ele já nasce pago; vazio vira null.
+export function formaDoLancamento(jaPago: boolean, forma: string): string | null {
+  return jaPago && forma ? forma : null;
+}

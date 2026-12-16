@@ -117,3 +117,18 @@ input[type="date"] {
 /* Modal de categorias (celular): o botão "Nova categoria" e as abas ficam presos no topo do modal; só a lista rola */
 /* .modal-body tem 20px de margem interna em cima: o "sticky" desconta isso, então sobe -20px para colar na borda de cima */
 .fm-modal-barra { position: sticky; top: -20px; z-index: 5; background: var(--bg-2); margin: -20px -24px 12px; padding: 24px 24px 10px; border-bottom: 1px solid var(--border); }
+
+/* Botão de adicionar conta (A Pagar / A Receber): acompanha a rolagem, no canto, semitransparente para não esconder a lista */
+.fm-fab-flutuante {
+  position: fixed;
+  right: 20px;
+  bottom: calc(var(--bottom-nav-h) + 16px + env(safe-area-inset-bottom, 0px));
+  z-index: 40;
+  width: 52px;
+  height: 52px;
+  opacity: 0.55;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(2px);
+  transition: opacity 0.15s;
+}
+.fm-fab-flutuante:hover, .fm-fab-flutuante:active, .fm-fab-flutuante:focus-visible { opacity: 1; }
