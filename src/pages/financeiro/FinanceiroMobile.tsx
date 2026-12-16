@@ -9,6 +9,7 @@ import { useFiltrando } from '../../hooks/useFiltrando';
 import { useNavigate } from 'react-router-dom';
 import { LayoutDashboard, ArrowDownCircle, ArrowUpCircle, CreditCard, Wallet, Menu, X, LogOut, HelpCircle, Settings, Plus, Check, Trash2, ChevronLeft, ChevronRight, BarChart3, TrendingUp, TrendingDown, RotateCcw, Loader2, Bell, Printer, ListChecks, Landmark } from 'lucide-react';
 import { PagarLoteModal, rotuloForma } from './PagarLoteModal';
+import { BotaoAdicionarFlutuante } from '../../components/BotaoAdicionarFlutuante';
 import { SeletorFormaPagamento } from './SeletorFormaPagamento';
 import { ParcelasModal } from './ParcelasModal';
 import { ParcelarSaldoAcao } from './ParcelarSaldoModal';
@@ -1443,10 +1444,7 @@ export function FinanceiroMobile() {
       {tela === 'pagar' && (
         <>
           <div style={{ height: 4, borderRadius: 4, background: 'var(--red)', opacity: 0.7, marginBottom: 14 }} />
-          <button className="fm-fab-novo fm-fab-flutuante" aria-label="Nova conta a pagar" style={{ background: 'var(--red-bg)', borderColor: 'var(--red)', color: 'var(--red)' }}
-            onClick={() => abrirNovoLancamento('pagar')}>
-            <Plus size={22} />
-          </button>
+          <BotaoAdicionarFlutuante cor="red" rotulo="Nova conta a pagar" onClick={() => abrirNovoLancamento('pagar')} />
           <div className="card fm-card fm-pagar-filtro" style={{ marginBottom: 14 }}>
             <div className="cx-tipo-toggle" style={{ marginBottom: 10, display: 'flex' }}>
               <button className={periodoTipo === 'mes' ? 'active' : ''} onClick={() => setPeriodoTipo('mes')}>Mês</button>
@@ -1704,10 +1702,7 @@ export function FinanceiroMobile() {
       {tela === 'receber' && (
         <>
           <div style={{ height: 4, borderRadius: 4, background: 'var(--green)', opacity: 0.7, marginBottom: 14 }} />
-          <button className="fm-fab-novo fm-fab-flutuante" aria-label="Nova conta a receber" style={{ background: 'var(--green-bg)', borderColor: 'var(--green)', color: 'var(--green)' }}
-            onClick={() => abrirNovoLancamento('receber')}>
-            <Plus size={22} />
-          </button>
+          <BotaoAdicionarFlutuante cor="green" rotulo="Nova conta a receber" onClick={() => abrirNovoLancamento('receber')} />
 
           <div className="card fm-card" style={{ marginBottom: 14, overflow: 'visible', padding: '14px 10px' }}>
             <div className="cx-tipo-toggle" style={{ marginBottom: 10 }}>

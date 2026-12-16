@@ -118,7 +118,9 @@ input[type="date"] {
 /* .modal-body tem 20px de margem interna em cima: o "sticky" desconta isso, então sobe -20px para colar na borda de cima */
 .fm-modal-barra { position: sticky; top: -20px; z-index: 5; background: var(--bg-2); margin: -20px -24px 12px; padding: 24px 24px 10px; border-bottom: 1px solid var(--border); }
 
-/* Botão de adicionar conta (A Pagar / A Receber): acompanha a rolagem, no canto, semitransparente para não esconder a lista */
+/* Botão de adicionar conta (A Pagar / A Receber): fica centralizado no topo; ao rolar, acompanha a rolagem no canto, semitransparente.
+   O .fm-fab-lugar guarda o espaço original para a lista não pular quando o botão sai do lugar. */
+.fm-fab-lugar { display: flex; justify-content: center; height: 44px; margin-bottom: 14px; }
 .fm-fab-flutuante {
   position: fixed;
   right: 20px;
