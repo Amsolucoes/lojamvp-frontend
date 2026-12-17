@@ -11,6 +11,7 @@ import { somaPrecosDoKit, estoqueDoKit, validarItensDoKit, descontoDoKit } from 
 import { useToast } from '../../context/ToastContext';
 import { InputMoeda } from '../../components/InputMoeda';
 import { VendasDoProdutoModal } from '../../components/VendasDoProdutoModal';
+import { AcoesDaLinha } from '../../components/AcoesDaLinha';
 import './Produtos.css';
 import { Paginacao } from '@/components/Paginacao';
 
@@ -690,7 +691,7 @@ export function Produtos() {
                     </th>
                     <th>Produto</th>{temOrdemServico && <th>Marca</th>}<th>Categoria</th><th>Cód. barras</th><th>Fornecedor</th><th>Custo</th>
                     <th>Venda</th><th>Margem</th><th>Estoque</th><th>Mín.</th>
-                    <th>Status</th><th></th>
+                    <th>Status</th><th className="acoes-celula">Ações</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -736,11 +737,8 @@ export function Produtos() {
                       </td>
                       <td style={{ color: 'var(--text-2)' }}>{fmtEstoque({ ...p, estoque: p.estoqueMinimo })}</td>
                       <td><span className={`badge ${p.ativo ? 'badge-green' : 'badge-red'}`}>{p.ativo ? 'Ativo' : 'Inativo'}</span></td>
-                      <td>
-                        <div className="row-actions">
-                          <button className="btn-ghost" onClick={() => abrirEditar(p)} title="Editar"><Edit2 size={14} /></button>
-                          <button className="btn-ghost" onClick={() => confirmarDelete(p.id)} title="Excluir" style={{ color: 'var(--red)' }}><Trash2 size={14} /></button>
-                        </div>
+                      <td className="acoes-celula">
+                        <AcoesDaLinha nome={p.nome} onEditar={() => abrirEditar(p)} onExcluir={() => confirmarDelete(p.id)} />
                       </td>
                     </tr>
                   ))}
@@ -760,10 +758,6 @@ export function Produtos() {
                         {p.codigoBarras && <div className="prod-cod">{p.codigoBarras}</div>}
                         <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>{p.nomeFornecedor || 'Sem fornecedor'}</div>
                       </div>
-                    </div>
-                    <div style={{ display: 'flex', gap: 4 }}>
-                      <button className="btn-ghost" onClick={() => abrirEditar(p)}><Edit2 size={14} /></button>
-                      <button className="btn-ghost" onClick={() => confirmarDelete(p.id)} style={{ color: 'var(--red)' }}><Trash2 size={14} /></button>
                     </div>
                   </div>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
@@ -793,6 +787,7 @@ export function Produtos() {
                       </span>
                     )}
                   </div>
+                  <AcoesDaLinha variante="cartao" nome={p.nome} onEditar={() => abrirEditar(p)} onExcluir={() => confirmarDelete(p.id)} />
                 </div>
               ))}
             </div>
