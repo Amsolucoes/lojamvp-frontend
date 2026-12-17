@@ -1,5 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Plus, Search, Edit2, Trash2, Users, X, Phone, Mail, MapPin, FileText, ArrowUp, ArrowDown } from 'lucide-react';
+import { BarraFixaMobile } from '../../components/BarraFixaMobile';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { useApp } from '../../context/AppContext';
 import { Cliente } from '../../types';
 import { api } from '../../services/api';
@@ -52,6 +54,7 @@ const OS_STATUS_BADGE: Record<string, string> = {
 
 export function Clientes() {
   const { clientes, vendas, trocas, soServicos, addCliente, updateCliente, deleteCliente, temCorretora, temTurmas, temProdutos, temServicos: temServicosCtx, nomeLoja, recarregar } = useApp();
+  const isMobile = useIsMobile();
   const ehAluno = temTurmas && !temProdutos && !temServicosCtx;
   const label = ehAluno ? 'aluno' : 'cliente';
   const labelCap = ehAluno ? 'Aluno' : 'Cliente';
@@ -236,6 +239,17 @@ export function Clientes() {
   const iconeOrdem = (col: ColunaOrdem) => ordem.col !== col ? null
     : ordem.dir === 1 ? <ArrowUp size={11} /> : <ArrowDown size={11} />;
 
+  const botaoNovo = (
+    <button className="btn-primary" onClick={abrirNovo}>
+      <Plus size={15} style={{ verticalAlign: -2 }} /> Novo {label}
+    </button>
+  );
+  const botaoDevedores = temProdutos && clientes.some(c => (c.saldoCarteira ?? 0) > 0) ? (
+    <button type="button" className={soDevedores ? 'btn-primary' : 'btn-secondary'} onClick={() => setSoDevedores(v => !v)}>
+      👛 Só quem deve na carteira
+    </button>
+  ) : null;
+
   return (
     <div className="page">
       <div className="page-header">
@@ -243,10 +257,22 @@ export function Clientes() {
           <h1 className="page-title">{labelPlural}</h1>
           <p className="page-subtitle">{clientes.length} {label}(s) cadastrado(s)</p>
         </div>
-        <button className="btn-primary" onClick={abrirNovo}>
-          <Plus size={15} style={{ verticalAlign: -2 }} /> Novo {label}
-        </button>
+        {!isMobile && botaoNovo}
       </div>
+
+      {/* Celular: botão de novo e busca presos no topo enquanto a lista rola */}
+      {isMobile && (
+        <BarraFixaMobile classe="cli-barra-mobile">
+          <div className="cli-barra-linha">
+            <div className="search-wrap cli-busca-mobile">
+              <Search size={14} className="search-icon" />
+              <input className="search-input" placeholder={`Buscar ${label}...`} value={busca} onChange={e => setBusca(e.target.value)} />
+            </div>
+            {botaoNovo}
+          </div>
+          {botaoDevedores}
+        </BarraFixaMobile>
+      )}
 
       {/* Resumo da base */}
       {clientes.length > 0 && (() => {
@@ -269,8 +295,8 @@ export function Clientes() {
         );
       })()}
 
-      {/* Busca */}
-      <div className="cli-filters" style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+      {/* Busca (computador e tablet) */}
+      {!isMobile && <div className="cli-filters" style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
         <div className="search-wrap" style={{ maxWidth: 360 }}>
           <Search size={14} className="search-icon" />
           <input
@@ -280,12 +306,8 @@ export function Clientes() {
             onChange={e => setBusca(e.target.value)}
           />
         </div>
-        {temProdutos && clientes.some(c => (c.saldoCarteira ?? 0) > 0) && (
-          <button type="button" className={soDevedores ? 'btn-primary' : 'btn-secondary'} onClick={() => setSoDevedores(v => !v)}>
-            👛 Só quem deve na carteira
-          </button>
-        )}
-      </div>
+        {!isMobile && botaoDevedores}
+      </div>}
 
       {/* Grid de cards */}
       {lista.length === 0 ? (

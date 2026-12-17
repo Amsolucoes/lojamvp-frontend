@@ -12,6 +12,8 @@ import { useToast } from '../../context/ToastContext';
 import { InputMoeda } from '../../components/InputMoeda';
 import { VendasDoProdutoModal } from '../../components/VendasDoProdutoModal';
 import { AcoesDaLinha } from '../../components/AcoesDaLinha';
+import { BarraFixaMobile } from '../../components/BarraFixaMobile';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { FotoDoProduto } from '../../components/FotoDoProduto';
 import { MiniaturaProduto } from '../../components/MiniaturaProduto';
 import { AlteracaoFoto, enviarAlteracaoDaFoto, lojaTemFotos } from '../../utils/fotoProduto';
@@ -52,6 +54,7 @@ export function Produtos() {
   const navigate = useNavigate();
   const location = useLocation();
   const { produtos, fornecedores, deleteProduto, recarregar, fotosProdutoDisponivel } = useApp();
+  const isMobile = useIsMobile();
   const mostrarFotos = fotosProdutoDisponivel && lojaTemFotos(produtos);   // a coluna de foto só aparece depois que a loja cadastra a primeira foto
   const [temOrdemServico, setTemOrdemServico] = useState(false);
   const [marcas, setMarcas] = useState<{ id: string; nome: string }[]>([]);
@@ -512,13 +515,7 @@ export function Produtos() {
     return () => document.removeEventListener('mousedown', aoClicarFora);
   }, []);
 
-  return (
-    <div className="page">
-      <div className="page-header">
-        <div>
-          <h1 className="page-title">Produtos</h1>
-          <p className="page-subtitle">{produtos.length} produto(s) cadastrado(s)</p>
-        </div>
+  const acoesCabecalho = (
         <div className="prod-header-actions">
           {/* Desktop: botões separados */}
           <div className="prod-actions-desktop">
@@ -563,10 +560,9 @@ export function Produtos() {
             <Plus size={15} style={{ verticalAlign: -2 }} /> Novo produto
           </button>
         </div>
-      </div>
+  );
 
-      {/* Resumo do catálogo */}
-      {(() => {
+  const resumoCatalogo = (() => {
         const ativos = produtos.filter(p => p.ativo);
         const emFalta = ativos.filter(p => {
           const vars = (p as any).variacoes?.filter((v: any) => v.ativo);
@@ -589,9 +585,9 @@ export function Produtos() {
             <div className="stat-card"><div className="stat-label">Valor em estoque</div><div className="stat-value">{fmt(valorEstoque)}</div><div className="stat-sub">a preço de custo</div></div>
           </div>
         );
-      })()}
+      })();
 
-      {/* Filtros */}
+  const filtrosDesktop = (
       <div className="prod-filters">
         <div className="search-wrap">
           <Search size={14} className="search-icon" />
@@ -672,6 +668,55 @@ export function Produtos() {
           {fornecedoresOrdenados.map(f => <option key={f.id} value={f.id}>{f.nome}</option>)}
         </select>
       </div>
+  );
+
+  // Celular: botões, busca e filtros numa barra presa no topo. Categoria e fornecedor em select; status em pílulas, numa linha abaixo.
+  const barraCelular = (
+    <BarraFixaMobile classe="prod-barra-mobile">
+      {acoesCabecalho}
+      <div className="search-wrap prod-busca-mobile">
+        <Search size={14} className="search-icon" />
+        <input className="search-input" placeholder="Buscar por nome ou código..." value={busca} onChange={e => setBusca(e.target.value)} />
+      </div>
+      <div className="prod-selects-mobile">
+        <select className="prod-filtro-select" value={catFiltro} onChange={e => setCat(e.target.value)} aria-label="Categoria">
+          <option value="todas">Categorias</option>
+          {catsOrdenadas.map(c => <option key={c.id} value={c.nome}>{c.nome} ({contagemPorCategoria[c.nome] ?? 0})</option>)}
+        </select>
+        <select className="prod-filtro-select" value={fornecedorFiltro} onChange={e => setFornecedorFiltro(e.target.value)} aria-label="Fornecedor">
+          <option value="todos">Fornecedores</option>
+          <option value="sem">Sem fornecedor</option>
+          {fornecedoresOrdenados.map(f => <option key={f.id} value={f.id}>{f.nome}</option>)}
+        </select>
+        {temOrdemServico && marcas.length > 0 && (
+          <select className="prod-filtro-select" value={marcaFiltro} onChange={e => setMarcaFiltro(e.target.value)} aria-label="Marca">
+            <option value="todas">Todas as marcas</option>
+            {marcas.map(m => <option key={m.id} value={m.id}>{m.nome}</option>)}
+          </select>
+        )}
+      </div>
+      <div className="cat-tabs prod-status-mobile">
+        <button className={`cat-tab${statusFiltro === 'todos' ? ' active' : ''}`} onClick={() => setStatus('todos')}>Todos</button>
+        <button className={`cat-tab${statusFiltro === 'ativo' ? ' active' : ''}`} onClick={() => setStatus('ativo')}>Ativos</button>
+        <button className={`cat-tab${statusFiltro === 'inativo' ? ' active' : ''}`} onClick={() => setStatus('inativo')}>Inativos</button>
+      </div>
+    </BarraFixaMobile>
+  );
+
+  return (
+    <div className="page">
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Produtos</h1>
+          <p className="page-subtitle">{produtos.length} produto(s) cadastrado(s)</p>
+        </div>
+        {!isMobile && acoesCabecalho}
+      </div>
+
+      {isMobile && barraCelular}
+      {resumoCatalogo}
+
+      {!isMobile && filtrosDesktop}
 
       {/* Ação em massa */}
       {selecionados.size > 0 && (
