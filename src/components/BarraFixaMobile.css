@@ -1,0 +1,27 @@
+/* No celular quem rola é o miolo do layout (.layout-main), que não tem margem em cima; o .page tem 16px de margem lateral */
+@media (max-width: 768px) {
+  .barra-fixa-mobile {
+    position: sticky; top: 0; z-index: 40; background: var(--bg);
+    margin: 0 -16px 12px; padding: 10px 16px 8px; border-bottom: 1px solid var(--border);
+  }
+  /* abas do Dashboard dentro da barra: sem a margem e a linha de baixo que elas têm sozinhas */
+  .barra-fixa-mobile .planos-tabs { margin-bottom: 0 !important; border-bottom: none; }
+}
+
+/* Clientes: busca ocupa o espaço que sobra ao lado do botão de novo; o filtro "só quem deve" vai numa linha abaixo */
+@media (max-width: 768px) {
+  .cli-barra-mobile { display: flex; flex-direction: column; gap: 8px; }
+  .cli-barra-linha { display: flex; gap: 8px; align-items: center; }
+  .cli-barra-linha .cli-busca-mobile { flex: 1 1 auto; min-width: 0; max-width: none; }
+  .cli-barra-linha > .btn-primary { flex: 0 0 auto; white-space: nowrap; }
+  .cli-barra-mobile > .btn-secondary, .cli-barra-mobile > .btn-primary { width: 100%; justify-content: center; }
+  .cli-barra-linha > .btn-primary { width: auto; }
+}
+
+/* Fornecedores: botão, busca e status um embaixo do outro, todos da mesma largura e altura */
+@media (max-width: 768px) {
+  .forn-barra-mobile { display: flex; flex-direction: column; gap: 8px; }
+  .forn-barra-mobile > .btn-primary { width: 100%; justify-content: center; }
+  .forn-barra-mobile input, .forn-barra-mobile select { width: 100%; min-width: 0; box-sizing: border-box; }
+  .forn-barra-mobile > .btn-ghost { align-self: flex-start; }
+}

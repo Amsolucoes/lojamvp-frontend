@@ -379,3 +379,22 @@ tr:hover .row-actions { opacity: 1; }
 .acoes-cartao { margin-top: 12px; gap: 8px; }
 .acoes-cartao .acao-btn { flex: 1; height: 40px; font-size: 13.5px; }
 .acoes-cartao .acao-txt { display: inline; }
+
+/* ── Celular: barra presa com botões, busca e filtros ─────────────────────────── */
+@media (max-width: 768px) {
+  .prod-barra-mobile { display: flex; flex-direction: column; gap: 8px; }
+  /* Gerenciar e Novo produto lado a lado */
+  .prod-barra-mobile .prod-header-actions { flex-direction: row; flex-wrap: nowrap; gap: 8px; width: 100%; }
+  .prod-barra-mobile .prod-header-actions > * { flex: 1 1 0; min-width: 0; width: auto; }
+  .prod-barra-mobile .prod-header-actions button { width: 100%; justify-content: center; }
+  .prod-barra-mobile .prod-busca-mobile { max-width: none; min-width: 0; width: 100%; flex: none; }
+  /* Categoria e fornecedor em select arredondado; se não couberem lado a lado, quebram para a linha de baixo */
+  .prod-selects-mobile { display: flex; flex-wrap: wrap; gap: 8px; }
+  .prod-selects-mobile .prod-filtro-select {
+    flex: 1 1 160px; width: auto; min-width: 0; max-width: none; border-radius: 20px; padding-left: 12px; padding-right: 28px; font-size: 13px; text-overflow: ellipsis;
+    background-color: var(--bg-2); border: 1px solid var(--border);
+  }
+  /* Status (Todos / Ativos / Inativos) numa linha só, abaixo */
+  .prod-status-mobile { flex-wrap: nowrap; }
+  .prod-status-mobile .cat-tab { flex: 1 1 0; padding-left: 6px; padding-right: 6px; text-align: center; }
+}

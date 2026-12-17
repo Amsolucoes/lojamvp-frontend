@@ -1,4 +1,5 @@
 import { ShoppingCart, Package, TrendingUp, AlertTriangle, Clock, Store, Wallet, Filter, Users2, Home, ArrowUpRight, ArrowDownRight, CreditCard } from 'lucide-react';
+import { BarraFixaMobile } from '../components/BarraFixaMobile';
 import { useApp } from '../context/AppContext';
 import { Venda, ItemVenda } from '../types';
 import { useState, useEffect } from 'react';
@@ -62,13 +63,16 @@ export function Dashboard() {
 
   return (
     <div className="page">
-      <div className="planos-tabs" style={{ marginBottom: 20 }}>
-        {abasDisponiveis.map(a => (
-          <button key={a.chave} className={`planos-tab${abaDash === a.chave ? ' ativo' : ''}`} onClick={() => setAbaDash(a.chave)}>
-            <a.Icon size={15} /> {a.label}
-          </button>
-        ))}
-      </div>
+      {/* No celular as abas (Loja / Financeiro...) ficam presas no topo enquanto o dashboard rola */}
+      <BarraFixaMobile>
+        <div className="planos-tabs" style={{ marginBottom: 20 }}>
+          {abasDisponiveis.map(a => (
+            <button key={a.chave} className={`planos-tab${abaDash === a.chave ? ' ativo' : ''}`} onClick={() => setAbaDash(a.chave)}>
+              <a.Icon size={15} /> {a.label}
+            </button>
+          ))}
+        </div>
+      </BarraFixaMobile>
       {abaDash === 'loja' && <DashboardLoja />}
       {abaDash === 'financeiro' && <DashboardFinanceiro />}
       {abaDash === 'corretora' && <DashboardCorretora />}
