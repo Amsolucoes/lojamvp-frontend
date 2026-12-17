@@ -23,5 +23,7 @@
   .forn-barra-mobile { display: flex; flex-direction: column; gap: 8px; }
   .forn-barra-mobile > .btn-primary { width: 100%; justify-content: center; }
   .forn-barra-mobile input, .forn-barra-mobile select { width: 100%; min-width: 0; box-sizing: border-box; }
+  /* Texto do status ("Todos os status"...) centralizado no botão; text-align-last é o que centraliza o texto de um select */
+  .forn-barra-mobile select { text-align: center; text-align-last: center; }
   .forn-barra-mobile > .btn-ghost { align-self: flex-start; }
 }
