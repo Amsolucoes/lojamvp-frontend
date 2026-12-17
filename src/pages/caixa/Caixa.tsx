@@ -1,6 +1,8 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, Plus, Minus, Trash2, ShoppingCart, X, Check, User, Scissors, Printer, Gift } from 'lucide-react';
+import { MiniaturaProduto } from '../../components/MiniaturaProduto';
+import { lojaTemFotos } from '../../utils/fotoProduto';
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
 import { ItemVenda, FormaPagamento, Venda } from '../../types';
@@ -143,7 +145,12 @@ function hojeStrMovimento() {
 }
 
 export function Caixa() {
-  const { produtos, clientes, registrarVenda, vendas, recarregar, temProdutos, temServicos, soServicos, temFinanceiro, temCupomNaoFiscal, temFuncionarios, nomeLoja } = useApp();
+  const { produtos, clientes, registrarVenda, vendas, recarregar, temProdutos, temServicos, soServicos, temFinanceiro, temCupomNaoFiscal, temFuncionarios, nomeLoja, exibirFotoNoCaixa, fotosProdutoDisponivel } = useApp();
+  // Foto na busca e no carrinho: opção da loja, e só se ela já tem alguma foto cadastrada
+  const produtosComFoto = useMemo(
+    () => (exibirFotoNoCaixa && fotosProdutoDisponivel && lojaTemFotos(produtos) ? new Map(produtos.map(p => [p.id, p])) : null),
+    [produtos, exibirFotoNoCaixa, fotosProdutoDisponivel],
+  );
   const navigate = useNavigate();
   const [cupomVenda, setCupomVenda] = useState<Venda | null>(null);
   const [modalCupom, setModalCupom] = useState(false);
@@ -1004,18 +1011,23 @@ export function Caixa() {
                   <div className="cx-dropdown-empty">Nenhum produto encontrado</div>
                 ) : prodsFiltrados.slice(0, 8).map(p => (
                   <button key={p.id} className="cx-dropdown-item" style={p.estoque <= 0 ? { opacity: 0.6 } : undefined} onMouseDown={() => addProduto(p.id)}>
-                    <div className="cx-drop-nome">{p.nome}</div>
-                    <div className="cx-drop-info">
-                      <span className="badge badge-accent" style={{ fontSize: 10 }}>{p.categoria}</span>
-                      {p.estoque <= 0 && <span className="badge badge-red" style={{ fontSize: 10 }}>Sem estoque</span>}
-                      <span style={{ color: 'var(--text-3)', fontSize: 12 }}>
-                        {p.tipoVenda === 'fracionado'
-                          ? `${p.estoque.toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} ${p.unidadeMedida}`
-                          : `${p.estoque} ${sufixoUnidade(p.tipoVenda, p.estoque)}`}
-                      </span>
-                      <span style={{ fontWeight: 600, color: 'var(--accent)' }}>
-                        {fmt(p.precoVenda)}{p.tipoVenda === 'fracionado' ? `/${p.unidadeMedida}` : p.tipoVenda === 'par' ? '/par' : ''}
-                      </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      {produtosComFoto && <MiniaturaProduto miniUrl={p.fotoMiniaturaUrl} nome={p.nome} tamanho={44} />}
+                      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                      <div className="cx-drop-nome">{p.nome}</div>
+                      <div className="cx-drop-info">
+                        <span className="badge badge-accent" style={{ fontSize: 10 }}>{p.categoria}</span>
+                        {p.estoque <= 0 && <span className="badge badge-red" style={{ fontSize: 10 }}>Sem estoque</span>}
+                        <span style={{ color: 'var(--text-3)', fontSize: 12 }}>
+                          {p.tipoVenda === 'fracionado'
+                            ? `${p.estoque.toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} ${p.unidadeMedida}`
+                            : `${p.estoque} ${sufixoUnidade(p.tipoVenda, p.estoque)}`}
+                        </span>
+                        <span style={{ fontWeight: 600, color: 'var(--accent)' }}>
+                          {fmt(p.precoVenda)}{p.tipoVenda === 'fracionado' ? `/${p.unidadeMedida}` : p.tipoVenda === 'par' ? '/par' : ''}
+                        </span>
+                      </div>
+                      </div>
                     </div>
                   </button>
                 ))}
@@ -1122,6 +1134,7 @@ export function Caixa() {
                       <tr key={itemKey(item)}>
                         <td>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                            {item.tipo === 'produto' && produtosComFoto && <MiniaturaProduto miniUrl={produtosComFoto.get(item.produtoId)?.fotoMiniaturaUrl} nome={item.nomeProduto} tamanho={36} />}
                             {item.tipo === 'servico' && <Scissors size={12} style={{ color: 'var(--accent)', flexShrink: 0 }} />}
                             <div style={{ fontWeight: 500 }}>{item.nomeProduto}</div>
                             {item.incluidoPlano && <span className="badge badge-green" style={{ fontSize: 10 }}>Incluso no plano</span>}
@@ -1190,6 +1203,7 @@ export function Caixa() {
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          {item.tipo === 'produto' && produtosComFoto && <MiniaturaProduto miniUrl={produtosComFoto.get(item.produtoId)?.fotoMiniaturaUrl} nome={item.nomeProduto} tamanho={40} />}
                           {item.tipo === 'servico' && <Scissors size={12} style={{ color: 'var(--accent)', flexShrink: 0 }} />}
                           <div style={{ fontWeight: 500, fontSize: 14 }}>{item.nomeProduto}</div>
                         </div>

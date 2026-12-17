@@ -42,6 +42,8 @@ export interface Produto {
   variacoes?: ProdutoVariacao[];
   componentes?: ComponenteKit[] | null;       // só nos kits (tipoVenda === 'kit')
   somaPrecosComponentes?: number | null;      // quanto custariam os itens do kit comprados separados
+  fotoUrl?: string | null;                    // foto do produto (versão média); null se não tem
+  fotoMiniaturaUrl?: string | null;           // miniatura para listas e caixa
 }
 
 // ── Cliente ───────────────────────────────────────────────────────
