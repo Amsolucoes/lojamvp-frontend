@@ -12,6 +12,9 @@ import { useToast } from '../../context/ToastContext';
 import { InputMoeda } from '../../components/InputMoeda';
 import { VendasDoProdutoModal } from '../../components/VendasDoProdutoModal';
 import { AcoesDaLinha } from '../../components/AcoesDaLinha';
+import { FotoDoProduto } from '../../components/FotoDoProduto';
+import { MiniaturaProduto } from '../../components/MiniaturaProduto';
+import { AlteracaoFoto, enviarAlteracaoDaFoto, lojaTemFotos } from '../../utils/fotoProduto';
 import './Produtos.css';
 import { Paginacao } from '@/components/Paginacao';
 
@@ -48,7 +51,8 @@ const EMPTY: FormData = {
 export function Produtos() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { produtos, fornecedores, deleteProduto, recarregar } = useApp();
+  const { produtos, fornecedores, deleteProduto, recarregar, fotosProdutoDisponivel } = useApp();
+  const mostrarFotos = fotosProdutoDisponivel && lojaTemFotos(produtos);   // a coluna de foto só aparece depois que a loja cadastra a primeira foto
   const [temOrdemServico, setTemOrdemServico] = useState(false);
   const [marcas, setMarcas] = useState<{ id: string; nome: string }[]>([]);
   const [marcaFiltro, setMarcaFiltro] = useState<string>('todas');
@@ -69,6 +73,7 @@ export function Produtos() {
   const [vendasDoProduto, setVendasDoProduto] = useState<{ id: string; nome: string } | null>(null);
   const [editId, setEditId]       = useState<string | null>(null);
   const [form, setForm]           = useState<FormData>(EMPTY);
+  const [alteracaoFoto, setAlteracaoFoto] = useState<AlteracaoFoto>(null);   // foto nova/remoção pedida no cadastro (vai ao salvar)
   const [confirmDel, setDel]      = useState<string | null>(null);
   const [cats, setCats] = useState<{id: string; nome: string; tipoTamanho?: string; usaTamanho?: boolean; usaCor?: boolean; tamanhosPersonalizados?: string}[]>([]);
   const [variacoes, setVariacoes] = useState<Variacao[]>([]);
@@ -301,6 +306,7 @@ export function Produtos() {
     setVariacoes([]);
     setKitItens([]);
     setUsarCodigoPorVariacao(false);
+    setAlteracaoFoto(null);
     setEditId(null);
     setModal('novo');
   }
@@ -309,6 +315,7 @@ export function Produtos() {
     setForm({ ...p });
     setKitItens((p.componentes ?? []).map(c => ({ produtoId: c.produtoId, quantidade: c.quantidade })));
     setEstoqueInicial(p.estoque ?? 0);
+    setAlteracaoFoto(null);
     setEditId(p.id);
     setModal('editar');
     const cat = cats.find(c => c.nome === p.categoria);
@@ -388,8 +395,13 @@ export function Produtos() {
         else      await api.post(`/api/produtos/${produtoId}/variacoes`, payload);
       }
 
+      // A foto vai depois de salvar o produto; se ela falhar, o produto já está salvo e a pessoa é avisada
+      let erroFoto: string | null = null;
+      try { await enviarAlteracaoDaFoto(produtoId, alteracaoFoto); } catch (ef) { erroFoto = (ef as Error).message; }
+
       await recarregar();
-      sucesso(modal === 'novo' ? 'Produto cadastrado.' : 'Produto atualizado.');
+      if (erroFoto) aviso(`Produto salvo, mas a foto não foi enviada: ${erroFoto}`);
+      else sucesso(modal === 'novo' ? 'Produto cadastrado.' : 'Produto atualizado.');
       setModal(null);
     } catch (e) {
       const err = e as Error & { status?: number };
@@ -689,7 +701,7 @@ export function Produtos() {
                     <th style={{ width: 32 }}>
                       <input type="checkbox" className="prod-checkbox" checked={todosFiltradosSelecionados} onChange={toggleSelecionarTodosFiltrados} />
                     </th>
-                    <th>Produto</th>{temOrdemServico && <th>Marca</th>}<th>Categoria</th><th>Cód. barras</th><th>Fornecedor</th><th>Custo</th>
+                    {mostrarFotos && <th style={{ width: 56 }}></th>}<th>Produto</th>{temOrdemServico && <th>Marca</th>}<th>Categoria</th><th>Cód. barras</th><th>Fornecedor</th><th>Custo</th>
                     <th>Venda</th><th>Margem</th><th>Estoque</th><th>Mín.</th>
                     <th>Status</th><th className="acoes-celula">Ações</th>
                   </tr>
@@ -700,6 +712,7 @@ export function Produtos() {
                       <td>
                         <input type="checkbox" className="prod-checkbox" checked={selecionados.has(p.id)} onChange={() => toggleSelecionado(p.id)} />
                       </td>
+                      {mostrarFotos && <td><MiniaturaProduto miniUrl={p.fotoMiniaturaUrl} fotoUrl={p.fotoUrl} nome={p.nome} tamanho={44} ampliavel /></td>}
                       <td>
                         <div className="prod-nome">{p.nome}</div>
                       </td>
@@ -753,6 +766,7 @@ export function Produtos() {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                     <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
                       <input type="checkbox" className="prod-checkbox" checked={selecionados.has(p.id)} onChange={() => toggleSelecionado(p.id)} style={{ marginTop: 3 }} />
+                      {mostrarFotos && <MiniaturaProduto miniUrl={p.fotoMiniaturaUrl} fotoUrl={p.fotoUrl} nome={p.nome} tamanho={52} ampliavel />}
                       <div>
                         <div className="prod-nome">{p.nome}{temOrdemServico && p.nomeMarca ? ` — ${p.nomeMarca}` : ''}</div>
                         {p.codigoBarras && <div className="prod-cod">{p.codigoBarras}</div>}
@@ -844,6 +858,12 @@ export function Produtos() {
             </div>
             <div className="modal-body">
               <div className="form-grid">
+                {fotosProdutoDisponivel && (
+                  <div className="form-group" style={{ gridColumn: '1/-1' }}>
+                    <label className="form-label">Foto do produto</label>
+                    <FotoDoProduto nome={form.nome} fotoAtualUrl={modal === 'editar' ? (form as any).fotoUrl : null} alteracao={alteracaoFoto} aoAlterar={setAlteracaoFoto} />
+                  </div>
+                )}
                 <div className="form-group" style={{ gridColumn: '1/-1' }}>
                   <label className="form-label">Nome *</label>
                   <input value={form.nome} onChange={e => setForm(f => ({ ...f, nome: e.target.value }))} placeholder="Ex: Camiseta Básica" />

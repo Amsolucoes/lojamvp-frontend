@@ -6,6 +6,7 @@ import { X, Save, Upload, ArrowLeft } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { useApp } from '../../context/AppContext';
 import { AvisosPush } from '../../components/AvisosPush';
+import { ConfigFotoNoCaixa } from '../../components/ConfigFotoNoCaixa';
 import { ConfigImpressoraCupom } from '../../components/ConfigImpressoraCupom';
 import './Configuracoes.css';
 
@@ -67,7 +68,7 @@ export function Configuracoes() {
   const [modulosPreco, setModulosPreco] = useState<ModuloPreco[]>([]);
   const [modulosAtivos, setModulosAtivos] = useState<string[]>([]);
   const [cooldowns, setCooldowns] = useState<Record<string, number>>({});
-  const { temCorretora, temProdutos, soFinanceiro, temChacaraReservas, temServicos, tipoPlano, temCupomNaoFiscal } = useApp();
+  const { temCorretora, temProdutos, soFinanceiro, temChacaraReservas, temServicos, tipoPlano, temCupomNaoFiscal, fotosProdutoDisponivel } = useApp();
   const [mensalidadeAtual, setMensalidadeAtual] = useState(0);
   const [slugChacara, setSlugChacara] = useState('');
   const [slugAtual, setSlugAtual] = useState('');
@@ -552,6 +553,9 @@ export function Configuracoes() {
           </div>
         </div>
       )}
+
+      {/* Foto dos produtos no caixa (só se a loja usa produtos e o armazenamento de fotos está configurado) */}
+      {temProdutos && fotosProdutoDisponivel && <ConfigFotoNoCaixa />}
 
       {/* Impressora de cupom não fiscal (só com o módulo ativo) */}
       {temCupomNaoFiscal && <ConfigImpressoraCupom />}
