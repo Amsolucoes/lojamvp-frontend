@@ -9,6 +9,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Plus, X, Wallet, Tag, Trash2, Check, ChevronLeft, ChevronRight, Settings, TrendingUp, TrendingDown, CreditCard, BarChart3, RotateCcw, Loader2, Printer, ListChecks } from 'lucide-react';
 import { PagarLoteModal, rotuloForma } from './PagarLoteModal';
 import { SeletorFormaPagamento } from './SeletorFormaPagamento';
+import { contaPaga, corpoDaEdicao, formaNaEdicao } from '../../utils/edicaoConta';
 import { ParcelasModal } from './ParcelasModal';
 import { ParcelarSaldoAcao } from './ParcelarSaldoModal';
 import { PrimeirosPassosFinanceiro } from './PrimeirosPassosFinanceiro';
@@ -245,7 +246,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
   const [confirmExcluir, setConfirmExcluir] = useState<LinhaPagar | null>(null);
   const [excluindoLancamento, setExcluindoLancamento] = useState(false);
   const [editandoLancamento, setEditandoLancamento] = useState<LinhaPagar | null>(null);
-  const [formEdit, setFormEdit] = useState({ contaBancariaId: '', categoriaId: '', categoriaTexto: '', descricao: '', valor: '', vencimento: '', observacao: '' });
+  const [formEdit, setFormEdit] = useState({ contaBancariaId: '', categoriaId: '', categoriaTexto: '', descricao: '', valor: '', vencimento: '', observacao: '', formaPagamento: '' });
   const [salvandoEdit, setSalvandoEdit] = useState(false);
   const [escopoSalvando, setEscopoSalvando] = useState<'unica' | 'futuras' | 'todas' | null>(null);
   const [escopoEdit, setEscopoEdit] = useState<'unica' | 'futuras' | 'todas' | null>(null);
@@ -646,6 +647,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
       valor: String(l.valor),
       vencimento: l.vencimento ? l.vencimento.slice(0, 10) : '',
       observacao: l.observacao ?? '',
+      formaPagamento: formaNaEdicao(l),
     });
     api.get<string[]>(`/api/financeiro/lancamentos/descricoes?tipo=${aba}`).then(setDescricoesRecentes).catch(() => {});
   }
@@ -663,14 +665,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
     }
     setSalvandoEdit(true);
     try {
-      await api.put(`/api/financeiro/lancamentos/${editandoLancamento.id}?modo=${modo}`, {
-        descricao: formEdit.descricao.trim(),
-        categoriaId: formEdit.categoriaId || null,
-        contaBancariaId: formEdit.contaBancariaId,
-        valor: parseFloat(formEdit.valor),
-        vencimento: formEdit.vencimento,
-        observacao: formEdit.observacao || null,
-      });
+      await api.put(`/api/financeiro/lancamentos/${editandoLancamento.id}?modo=${modo}`, corpoDaEdicao(formEdit, editandoLancamento));
       await Promise.all([carregarLancamentos(), carregarResumo()]);
       setEditandoLancamento(null);
       sucesso('Lançamento atualizado!');
@@ -2438,6 +2433,9 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
                   <AutocompleteInput value={formEdit.descricao} options={descricoesRecentes}
                     onChange={v => setFormEdit(f => ({ ...f, descricao: v }))} />
                 </div>
+                {contaPaga(editandoLancamento) && (
+                  <SeletorFormaPagamento valor={formEdit.formaPagamento} onChange={v => setFormEdit(f => ({ ...f, formaPagamento: v }))} />
+                )}
                 <div className="form-group">
                   <label className="form-label">Observação</label>
                   <input value={formEdit.observacao} onChange={e => setFormEdit(f => ({ ...f, observacao: e.target.value }))} />
