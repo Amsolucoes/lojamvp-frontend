@@ -9,7 +9,13 @@ describe('SeletorFormaPagamento', () => {
   it('mostra "Não informar" e as formas de pagamento', () => {
     render(<SeletorFormaPagamento valor="" onChange={() => {}} />);
     const opcoes = screen.getAllByRole('option').map(o => o.textContent);
-    expect(opcoes).toEqual(['Não informar', 'Pix', 'Boleto', 'Débito', 'Dinheiro', 'Transferência', 'Outro']);
+    expect(opcoes).toEqual(['Não informar', 'Pix', 'Boleto', 'Débito', 'Crédito', 'Dinheiro', 'Transferência', 'Outro']);
+  });
+
+  it('é uma lista fechada (select): não dá para digitar uma forma que não existe', () => {
+    render(<SeletorFormaPagamento valor="" onChange={() => {}} />);
+    expect(screen.getByRole('combobox').tagName).toBe('SELECT');
+    expect(screen.queryByRole('textbox')).toBeNull();
   });
 
   it('avisa a forma escolhida', () => {
