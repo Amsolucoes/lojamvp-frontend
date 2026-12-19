@@ -11,6 +11,7 @@ import { LayoutDashboard, ArrowDownCircle, ArrowUpCircle, CreditCard, Wallet, Me
 import { PagarLoteModal, rotuloForma } from './PagarLoteModal';
 import { BotaoAdicionarFlutuante } from '../../components/BotaoAdicionarFlutuante';
 import { SeletorFormaPagamento } from './SeletorFormaPagamento';
+import { contaPaga, corpoDaEdicao, formaNaEdicao } from '../../utils/edicaoConta';
 import { ParcelasModal } from './ParcelasModal';
 import { ParcelarSaldoAcao } from './ParcelarSaldoModal';
 import { PrimeirosPassosFinanceiro } from './PrimeirosPassosFinanceiro';
@@ -168,7 +169,7 @@ export function FinanceiroMobile() {
   const [confirmExcluir, setConfirmExcluir] = useState<LinhaPagar | null>(null);
   const [excluindoLinha, setExcluindoLinha] = useState(false);
   const [editandoLancamento, setEditandoLancamento] = useState<LinhaPagar | null>(null);
-  const [formEdit, setFormEdit] = useState({ contaBancariaId: '', categoriaId: '', categoriaTexto: '', descricao: '', valor: '', vencimento: '', observacao: '' });
+  const [formEdit, setFormEdit] = useState({ contaBancariaId: '', categoriaId: '', categoriaTexto: '', descricao: '', valor: '', vencimento: '', observacao: '', formaPagamento: '' });
   const [salvandoEdit, setSalvandoEdit] = useState(false);
   const [escopoSalvando, setEscopoSalvando] = useState<'unica' | 'futuras' | 'todas' | null>(null);
 
@@ -961,6 +962,7 @@ export function FinanceiroMobile() {
       valor: String(l.valor),
       vencimento: l.vencimento ? l.vencimento.slice(0, 10) : '',
       observacao: l.observacao ?? '',
+      formaPagamento: formaNaEdicao(l),
     });
   }
 
@@ -971,14 +973,7 @@ export function FinanceiroMobile() {
     if (erroCat) { erro(erroCat); return; }
     setSalvandoEdit(true);
     try {
-      await api.put(`/api/financeiro/lancamentos/${editandoLancamento.id}?modo=${modo}`, {
-        descricao: formEdit.descricao.trim(),
-        categoriaId: formEdit.categoriaId || null,
-        contaBancariaId: formEdit.contaBancariaId,
-        valor: parseFloat(formEdit.valor),
-        vencimento: formEdit.vencimento,
-        observacao: formEdit.observacao || null,
-      });
+      await api.put(`/api/financeiro/lancamentos/${editandoLancamento.id}?modo=${modo}`, corpoDaEdicao(formEdit, editandoLancamento));
       await recarregarPagar();
       setEditandoLancamento(null);
     } catch (e) {
@@ -2142,6 +2137,9 @@ export function FinanceiroMobile() {
                     <input type="date" value={formEdit.vencimento} onChange={e => setFormEdit(f => ({ ...f, vencimento: e.target.value }))} />
                   </div>
                 </div>
+                {contaPaga(editandoLancamento) && (
+                  <SeletorFormaPagamento valor={formEdit.formaPagamento} onChange={v => setFormEdit(f => ({ ...f, formaPagamento: v }))} />
+                )}
                 <div className="form-group">
                   <label className="form-label">Observação</label>
                   <input value={formEdit.observacao} onChange={e => setFormEdit(f => ({ ...f, observacao: e.target.value }))} />
