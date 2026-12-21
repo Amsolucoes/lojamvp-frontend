@@ -256,7 +256,7 @@ export function Relatorios() {
           <div className="stat-value">{fmt(totalVendido)}</div>
           <div className="stat-sub">{vendasFiltradas.length} venda(s)</div>
           {ajusteLiquido !== 0 && (
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8, paddingTop: 8, borderTop: '1px solid var(--border)', fontSize: 12 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '2px 8px', marginTop: 8, paddingTop: 8, borderTop: '1px solid var(--border)', fontSize: 12 }}>
               <span style={{ color: 'var(--text-3)' }}>Total do período</span>
               <strong>{fmt(totalVendido + ajusteLiquido)}</strong>
             </div>
