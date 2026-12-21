@@ -12,6 +12,7 @@ import { PagarLoteModal, rotuloForma } from './PagarLoteModal';
 import { BotaoAdicionarFlutuante } from '../../components/BotaoAdicionarFlutuante';
 import { SeletorFormaPagamento } from './SeletorFormaPagamento';
 import { contaPaga, corpoDaEdicao, formaNaEdicao } from '../../utils/edicaoConta';
+import { FORM_CATEGORIA_VAZIO, FormCategoria, ICONES_CATEGORIA, formDaCategoria, payloadDaCategoria } from '../../utils/categoria';
 import { ParcelasModal } from './ParcelasModal';
 import { ParcelarSaldoAcao } from './ParcelarSaldoModal';
 import { PrimeirosPassosFinanceiro } from './PrimeirosPassosFinanceiro';
@@ -75,11 +76,6 @@ interface ItemCategoriaBalanco { nome: string; icone: string; valor: number; val
 interface Balanco { receitas: ItemCategoriaBalanco[]; despesas: ItemCategoriaBalanco[]; despesasDesmembradas?: ItemCategoriaBalanco[]; totalReceitas: number; totalDespesas: number; saldo: number; }
 
 const CORES_BALANCO = ['#8b5cf6', '#f59e0b', '#ef4444', '#10b981', '#3b82f6', '#ec4899', '#f97316', '#06b6d4'];
-const ICONES_CATEGORIA = ['🏷️','💵','💰','🤑','$','🏠','💧','💡','📶','📦','👤','🧾','💳','🛒','📁','🍽️','🚗','🎓','🏥','🎮'
-    ,'✈️','🐾','🎁','📱','💊','⛽','🧹','🎬','📈','📉','🔧','🛠️','🎉','👶','💇','🐶'
-    ,'🏢','🏭','🏦','📚','🖥️','🖨️','☎️','🚚','🧴','🪑','🛋️','🧯','🩺','💼','🎨','🧵','✂️','🔌','🔋','🚿'
-    ,'🧼','🍔','☕','🍺','🍷','🎵','🎤','⚽','🏋️','🧘','🩹','🧠','⚖️','🌐','🔒','🧊','🧻','🪒','🚪','🌳'];
-
 function corParaCategoria(nome: string) {
   let hash = 0;
   for (let i = 0; i < nome.length; i++) hash = nome.charCodeAt(i) + ((hash << 5) - hash);
@@ -1018,7 +1014,7 @@ export function FinanceiroMobile() {
   const [filtroCatModal, setFiltroCatModal] = useState<'todas' | 'pagar' | 'receber' | 'ambos'>('todas');
   const [mostrarFormCategoria, setMostrarFormCategoria] = useState(false);
   const [editandoCategoria, setEditandoCategoria] = useState<Categoria | null>(null);
-  const [formCat, setFormCat] = useState({ nome: '', tipo: 'ambos', icone: '🏷️' });
+  const [formCat, setFormCat] = useState<FormCategoria>(FORM_CATEGORIA_VAZIO);
 
   useEffect(() => {
     setCarregandoContas(true);
@@ -1070,8 +1066,8 @@ export function FinanceiroMobile() {
   async function salvarCategoria() {
     if (!formCat.nome.trim()) return;
     try {
-      await api.post('/api/financeiro/categorias', { nome: formCat.nome.trim(), tipo: formCat.tipo, icone: formCat.icone });
-      setFormCat({ nome: '', tipo: 'ambos', icone: '🏷️' });
+      await api.post('/api/financeiro/categorias', payloadDaCategoria(formCat));
+      setFormCat(FORM_CATEGORIA_VAZIO);
       setMostrarFormCategoria(false);
       recarregarTodasListasCategoria();
     } catch (e) {
@@ -1081,16 +1077,16 @@ export function FinanceiroMobile() {
 
   function abrirEditarCategoria(c: Categoria) {
     setEditandoCategoria(c);
-    setFormCat({ nome: c.nome, tipo: c.tipo, icone: c.icone ?? '🏷️' });
+    setFormCat(formDaCategoria(c));
     setMostrarFormCategoria(true);
   }
 
   async function salvarEdicaoCategoria() {
     if (!editandoCategoria || !formCat.nome.trim()) return;
     try {
-      await api.put(`/api/financeiro/categorias/${editandoCategoria.id}`, { nome: formCat.nome.trim(), tipo: formCat.tipo, icone: formCat.icone });
+      await api.put(`/api/financeiro/categorias/${editandoCategoria.id}`, payloadDaCategoria(formCat));
       setEditandoCategoria(null);
-      setFormCat({ nome: '', tipo: 'ambos', icone: '🏷️' });
+      setFormCat(FORM_CATEGORIA_VAZIO);
       setMostrarFormCategoria(false);
       recarregarTodasListasCategoria();
     } catch (e) {
@@ -3201,7 +3197,7 @@ export function FinanceiroMobile() {
               <div className="fm-modal-barra">
                 {!mostrarFormCategoria && (
                   <button className="btn-primary" style={{ width: '100%', marginBottom: 10 }}
-                    onClick={() => { setEditandoCategoria(null); setFormCat({ nome: '', tipo: 'ambos', icone: '🏷️' }); setMostrarFormCategoria(true); }}>
+                    onClick={() => { setEditandoCategoria(null); setFormCat(FORM_CATEGORIA_VAZIO); setMostrarFormCategoria(true); }}>
                     + Nova categoria
                   </button>
                 )}

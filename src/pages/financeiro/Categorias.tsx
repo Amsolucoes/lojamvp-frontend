@@ -5,6 +5,7 @@ import { BarraFixa } from '../../components/BarraFixa';
 import { useToast } from '../../context/ToastContext';
 import { Paginacao } from '../../components/Paginacao';
 import { SkeletonLista } from '../../components/Skeleton';
+import { FORM_CATEGORIA_VAZIO, ICONES_CATEGORIA, formDaCategoria, iconeDaCategoria, payloadDaCategoria } from '../../utils/categoria';
 import './Contas.css';
 
 interface Categoria {
@@ -14,13 +15,7 @@ interface Categoria {
   icone: string | null;
 }
 
-const ICONES_CATEGORIA = ['🏷️','💵','💰','🤑','$','🏠','💧','💡','📶','📦','👤','🧾','💳','🛒','📁','🍽️','🚗','🎓','🏥','🎮'
-    ,'✈️','🐾','🎁','📱','💊','⛽','🧹','🎬','📈','📉','🔧','🛠️','🎉','👶','💇','🐶'
-    ,'🏢','🏭','🏦','📚','🖥️','🖨️','☎️','🚚','🧴','🪑','🛋️','🧯','🩺','💼','🎨','🧵','✂️','🔌','🔋','🚿'
-    ,'🧼','🍔','☕','🍺','🍷','🎵','🎤','⚽','🏋️','🧘','🩹','🧠','⚖️','🌐','🔒','🧊','🧻','🪒','🚪','🌳'];
-
 type Filtro = 'todas' | 'pagar' | 'receber' | 'ambos';
-const FORM_VAZIO = { nome: '', tipo: 'ambos', icone: '' };
 const ROTULO_TIPO: Record<string, string> = { pagar: 'A pagar', receber: 'A receber', ambos: 'Pagar e receber' };
 
 export function Categorias() {
@@ -34,7 +29,7 @@ export function Categorias() {
 
   const [mostrarForm, setMostrarForm] = useState(false);
   const [editando, setEditando] = useState<Categoria | null>(null);
-  const [form, setForm] = useState(FORM_VAZIO);
+  const [form, setForm] = useState(FORM_CATEGORIA_VAZIO);
 
   async function carregar() {
     await api.get<Categoria[]>('/api/financeiro/categorias').then(setCategorias).catch(() => {}).finally(() => setCarregando(false));
@@ -44,23 +39,23 @@ export function Categorias() {
 
   function abrirNova() {
     setEditando(null);
-    setForm(FORM_VAZIO);
+    setForm(FORM_CATEGORIA_VAZIO);
     setMostrarForm(true);
   }
   function abrirEditar(c: Categoria) {
     setEditando(c);
-    setForm({ nome: c.nome, tipo: c.tipo, icone: c.icone ?? '' });
+    setForm(formDaCategoria(c));
     setMostrarForm(true);
   }
   function fecharForm() {
     setEditando(null);
-    setForm(FORM_VAZIO);
+    setForm(FORM_CATEGORIA_VAZIO);
     setMostrarForm(false);
   }
   async function salvar() {
     if (!form.nome.trim()) { erro('Digite o nome da categoria.'); return; }
     try {
-      const payload = { nome: form.nome.trim(), tipo: form.tipo, icone: form.icone || null };
+      const payload = payloadDaCategoria(form);
       if (editando) await api.put(`/api/financeiro/categorias/${editando.id}`, payload);
       else await api.post('/api/financeiro/categorias', payload);
       sucesso(editando ? 'Categoria atualizada!' : 'Categoria criada!');
@@ -157,7 +152,7 @@ export function Categorias() {
             {visiveis.map(c => (
               <div key={c.id} className="card conta-card" style={{ padding: '12px 20px' }}>
                 <div className="conta-card-info">
-                  <span style={{ fontSize: 20 }}>{c.icone}</span>
+                  <span style={{ fontSize: 20 }}>{iconeDaCategoria(c.icone)}</span>
                   <div>
                     <div style={{ fontWeight: 600, fontSize: 15 }}>{c.nome}</div>
                     <div style={{ fontSize: 12, color: 'var(--text-3)' }}>{ROTULO_TIPO[c.tipo] ?? c.tipo}</div>
