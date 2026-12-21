@@ -17,6 +17,7 @@ import { useIsMobile } from '../../hooks/useIsMobile';
 import { FotoDoProduto } from '../../components/FotoDoProduto';
 import { MiniaturaProduto } from '../../components/MiniaturaProduto';
 import { AlteracaoFoto, enviarAlteracaoDaFoto, lojaTemFotos } from '../../utils/fotoProduto';
+import { TEXTO_GERAR_CODIGO, dicaDoBotaoGerar } from '../../utils/codigoBarras';
 import './Produtos.css';
 import { Paginacao } from '@/components/Paginacao';
 
@@ -936,15 +937,18 @@ export function Produtos() {
                   <div style={{ display: 'flex', gap: 6 }}>
                     <input value={form.codigoBarras} style={{ flex: 1, minWidth: 0 }}
                       onChange={e => setForm(f => ({ ...f, codigoBarras: e.target.value }))} placeholder="Opcional" />
-                    <button type="button" className="btn-secondary" style={{ padding: '0 12px', display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}
-                      disabled={gerandoCodigo || !!form.codigoBarras}
-                      title={form.codigoBarras ? 'Apague o código atual para gerar outro' : 'Gerar um código de barras interno da loja'}
-                      onClick={gerarCodigoProduto}>
-                      <Barcode size={15} /> Gerar
-                    </button>
+                    {/* A explicação aparece ao passar o mouse; fica no <span> porque botão desabilitado não mostra dica */}
+                    <span title={dicaDoBotaoGerar(!!form.codigoBarras)} style={{ display: 'flex' }}>
+                      <button type="button" className="btn-secondary" style={{ padding: '0 12px', display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}
+                        disabled={gerandoCodigo || !!form.codigoBarras}
+                        onClick={gerarCodigoProduto}>
+                        <Barcode size={15} /> Gerar
+                      </button>
+                    </span>
                   </div>
-                  <p style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 4 }}>
-                    "Gerar" cria um código interno da loja (vale para leitor e etiqueta, não para NF-e/marketplace).
+                  {/* No celular não existe "passar o mouse": a explicação continua escrita; no computador ela vira dica do botão */}
+                  <p className="dica-gerar-codigo" style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 4 }}>
+                    {TEXTO_GERAR_CODIGO}
                   </p>
                 </div>
                 {temOrdemServico && (
