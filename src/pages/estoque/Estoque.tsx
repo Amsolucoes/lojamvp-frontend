@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { totalVariacoes } from '../../utils/estoque';
+import { sufixoUnidade } from '../../utils/unidade';
 import { Search, Plus, Minus, AlertTriangle, ArrowUp, ArrowDown, RefreshCw, X, Boxes } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { Produto } from '../../types';
@@ -30,11 +31,12 @@ function fmtQtd(p: any, valor?: number): string {
   if (p.tipoVenda === 'fracionado') {
     return `${v.toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} ${p.unidadeMedida}`;
   }
-  return `${v} un.`;
+  return `${v} ${sufixoUnidade(p.tipoVenda, v)}`;
 }
 
 export function Estoque() {
-  const { produtos, movimentos, ajustarEstoque, recarregar } = useApp();
+  const { produtos: todosProdutos, movimentos, ajustarEstoque, recarregar } = useApp();
+  const produtos = todosProdutos.filter(p => p.tipoVenda !== 'kit'); // o kit não tem estoque próprio: o estoque dele é o dos itens
   const { erro: toastErro, sucesso } = useToast();
   const [aba, setAba]             = useState<AbaEstoque>('visao-geral');
   const [busca, setBusca]         = useState('');
@@ -55,7 +57,11 @@ export function Estoque() {
   const [porPagMov, setPorPagMov] = useState(10);
 
   const prodsFiltrados = produtos.filter(p => {
-    const buscaOk = p.nome.toLowerCase().includes(busca.toLowerCase());
+    // Busca pelo nome ou pelo código de barras (do produto ou de alguma variação), com ou sem estoque
+    const termo = busca.trim();
+    const buscaOk = p.nome.toLowerCase().includes(termo.toLowerCase())
+      || (p.codigoBarras?.includes(termo) ?? false)
+      || ((p.variacoes ?? []).some(v => v.codigoBarras?.includes(termo)));
     const status = statusEstoque(p);
 
     if (filtro === 'baixo')  return buscaOk && status === 'baixo';
@@ -255,7 +261,7 @@ export function Estoque() {
           <div className="est-filters">
             <div className="search-wrap" style={{ maxWidth: 300 }}>
               <Search size={14} className="search-icon" />
-              <input className="search-input" placeholder="Buscar produto..."
+              <input className="search-input" placeholder="Nome ou código de barras..."
                 value={busca} onChange={e => setBusca(e.target.value)} />
             </div>
             <div className="cat-tabs">

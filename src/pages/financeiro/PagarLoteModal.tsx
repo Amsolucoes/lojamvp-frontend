@@ -2,6 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { X, Loader2, Landmark, CreditCard } from 'lucide-react';
 import { api } from '../../services/api';
 import { BandeiraBadge } from '../../utils/bandeiras';
+import { AJUSTES_ZERADOS, montarEdicaoDeValor, montarPedidoPagarLote, textoDosAjustes, totalAPagar, validarAjustes, type Ajustes } from '../../utils/pagarLote';
+import { ItemDoLote } from './ItemDoLote';
+import { SeletorFormaPagamento } from './SeletorFormaPagamento';
+import { AjustesDoPagamento, ResumoDoPagamento } from './AjustesDoPagamento';
 
 export interface ItemLote {
   id: string;
@@ -10,16 +14,14 @@ export interface ItemLote {
   categoriaNome: string | null;
   vencimento: string;
   contaBancariaId?: string | null;   // conta do lançamento: vira a sugestão quando se paga uma conta só
+  categoriaId?: string | null;       // necessários para editar o valor da conta (o PUT leva a conta inteira)
+  observacao?: string | null;
 }
 
 interface Conta { id: string; nome: string; ativa: boolean; }
 interface Cartao { id: string; nome: string; ativo: boolean; bandeira?: string | null; }
 
-export const FORMAS_PAGAMENTO: { v: string; t: string }[] = [
-  { v: 'pix', t: 'Pix' }, { v: 'boleto', t: 'Boleto' }, { v: 'debito', t: 'Débito' },
-  { v: 'dinheiro', t: 'Dinheiro' }, { v: 'transferencia', t: 'Transferência' }, { v: 'outro', t: 'Outro' },
-];
-export const rotuloForma = (v?: string | null) => FORMAS_PAGAMENTO.find(f => f.v === v)?.t ?? '';
+export { FORMAS_PAGAMENTO, rotuloForma } from './SeletorFormaPagamento';
 
 const fmt = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -31,11 +33,12 @@ function hojeLocal() {
 
 // Pagar uma ou várias contas: no débito (saindo de uma conta) ou no cartão de crédito (à vista ou parcelado).
 // `permitirCartao=false` esconde a opção de cartão (ex.: parcela ou conta fixa, que não devem sair da série).
-export function PagarLoteModal({ itens, contas, onClose, onConcluido, permitirCartao = true }: {
+export function PagarLoteModal({ itens, contas, onClose, onConcluido, onEditado, permitirCartao = true }: {
   itens: ItemLote[];
   contas: Conta[];
   onClose: () => void;
   onConcluido: (mensagem: string) => void;
+  onEditado?: () => void;   // depois de editar o valor de uma conta (para a lista atrás do modal se atualizar)
   permitirCartao?: boolean;
 }) {
   const contasAtivas = contas.filter(c => c.ativa);
@@ -50,9 +53,10 @@ export function PagarLoteModal({ itens, contas, onClose, onConcluido, permitirCa
   const [dividir, setDividir] = useState(false);   // pagar uma conta saindo de mais de uma conta bancária
   const [partes, setPartes] = useState<{ contaId: string; valor: string }[]>([]);
   const [formaPag, setFormaPag] = useState('');   // como pagou (opcional, só pagando pela conta)
-  const [juros, setJuros] = useState('');   // juros/multa/taxa pagos além do valor da conta (texto digitado)
+  const [ajustes, setAjustes] = useState<Ajustes>(AJUSTES_ZERADOS);   // desconto, juros, multa e taxa (opcionais, em R$)
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
+  const [valores, setValores] = useState<Record<string, number>>({});   // valores editados aqui (o que valer vira o total)
 
   useEffect(() => {
     api.get<Cartao[]>('/api/financeiro/cartoes').then(l => {
@@ -62,8 +66,8 @@ export function PagarLoteModal({ itens, contas, onClose, onConcluido, permitirCa
     }).catch(() => {});
   }, []);
 
-  const total = useMemo(() => itens.reduce((s, i) => s + i.valor, 0), [itens]);
-  const acrescimo = Math.max(0, Number(juros.replace(',', '.')) || 0);
+  const total = useMemo(() => itens.reduce((s, i) => s + (valores[i.id] ?? i.valor), 0), [itens, valores]);
+  const aPagar = totalAPagar(total, ajustes, forma);
   const podeDividir = forma === 'conta' && itens.length === 1 && permitirCartao && contasAtivas.length > 1;
   const dividindo = podeDividir && dividir;
   const somaPartes = partes.reduce((s, p) => s + (Number(p.valor.replace(',', '.')) || 0), 0);
@@ -80,6 +84,22 @@ export function PagarLoteModal({ itens, contas, onClose, onConcluido, permitirCa
   const mudarParte = (i: number, campo: 'contaId' | 'valor', v: string) =>
     setPartes(ps => ps.map((p, k) => k === i ? { ...p, [campo]: v } : p));
 
+  // Edita só o valor desta conta (só esta ocorrência, mesmo sendo parcela ou fixa) e passa a valer no total do pagamento
+  async function salvarValorDaConta(id: string, novoValor: number): Promise<string | null> {
+    const item = itens.find(i => i.id === id);
+    if (!item) return 'Conta não encontrada.';
+    const pedido = montarEdicaoDeValor(item, novoValor, contaId);
+    if ('erro' in pedido) return pedido.erro;
+    try {
+      await api.put(`/api/financeiro/lancamentos/${id}?modo=unica`, pedido.corpo);
+      setValores(v => ({ ...v, [id]: Number(pedido.corpo.valor) }));
+      onEditado?.();
+      return null;
+    } catch (e) {
+      return (e as Error).message;
+    }
+  }
+
   async function confirmar() {
     setErro('');
     if (dividindo) {
@@ -90,24 +110,18 @@ export function PagarLoteModal({ itens, contas, onClose, onConcluido, permitirCa
     if (forma === 'conta' && !contaId) { setErro('Escolha a conta de onde sai o pagamento.'); return; }
     if (forma === 'cartao' && !cartaoId) { setErro('Escolha o cartão de crédito.'); return; }
     if (!data) { setErro('Informe a data.'); return; }
-    if (juros.trim() && !(Number(juros.replace(',', '.')) >= 0)) { setErro('Informe um valor válido para juros/multa.'); return; }
+    const erroAjustes = validarAjustes(total, ajustes, forma);
+    if (erroAjustes) { setErro(erroAjustes); return; }
     setSalvando(true);
     try {
-      await api.post('/api/financeiro/lancamentos/pagar-lote', {
-        ids: itens.map(i => i.id),
-        forma,
-        contaBancariaId: forma === 'conta' && !dividindo ? contaId : null,
-        ...(dividindo ? { divisoes: partes.map(p => ({ contaBancariaId: p.contaId, valor: Number(p.valor.replace(',', '.')) })) } : {}),
-        cartaoId: forma === 'cartao' ? cartaoId : null,
-        parcelas: nParcelas,
-        data,
-        ...(acrescimo > 0 ? { acrescimo } : {}),
-        ...(forma === 'conta' && formaPag ? { formaPagamento: formaPag } : {}),
-      });
+      await api.post('/api/financeiro/lancamentos/pagar-lote', montarPedidoPagarLote({
+        ids: itens.map(i => i.id), forma, contaId, cartaoId, parcelas: nParcelas, data, formaPagamento: formaPag, ajustes,
+        partes: dividindo ? partes : undefined,
+      }));
       const qtd = itens.length;
-      const extra = acrescimo > 0 ? ` + ${fmt(acrescimo)} de juros` : '';
+      const extra = textoDosAjustes(ajustes, forma);
       onConcluido(forma === 'conta'
-        ? (qtd === 1 ? `Conta paga: ${fmt(total)}` : `${qtd} conta(s) paga(s): ${fmt(total)}`) + extra
+        ? (qtd === 1 ? `Conta paga: ${fmt(aPagar)}` : `${qtd} conta(s) paga(s): ${fmt(aPagar)}`) + extra
         : `${qtd} conta(s) lançada(s) no cartão${nParcelas > 1 ? ` em ${nParcelas}x` : ' à vista'}: ${fmt(total)}${extra}`);
     } catch (e) {
       setErro((e as Error).message);
@@ -123,7 +137,7 @@ export function PagarLoteModal({ itens, contas, onClose, onConcluido, permitirCa
 
   return (
     <div className="modal-overlay" onClick={e => e.target === e.currentTarget && !salvando && onClose()}>
-      <div className="modal" style={{ maxWidth: 520 }}>
+      <div className="modal" style={{ maxWidth: 600 }}>
         <div className="modal-header">
           <h2 style={{ fontSize: 16, fontWeight: 600 }}>{itens.length === 1 ? 'Pagar conta' : `Pagar ${itens.length} contas`}</h2>
           <button className="btn-ghost" onClick={onClose} disabled={salvando}><X size={16} /></button>
@@ -131,19 +145,11 @@ export function PagarLoteModal({ itens, contas, onClose, onConcluido, permitirCa
         <div className="modal-body">
           <div style={{ maxHeight: 190, overflowY: 'auto', border: '1px solid var(--border)', borderRadius: 8 }}>
             {itens.map((i, idx) => (
-              <div key={i.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '7px 12px', borderTop: idx ? '1px solid var(--border)' : 'none', fontSize: 13 }}>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{i.descricao}</div>
-                  <div style={{ fontSize: 11, color: 'var(--text-3)' }}>
-                    {i.categoriaNome ?? 'Sem categoria'}{i.vencimento ? ` · vence ${new Date(i.vencimento).toLocaleDateString('pt-BR')}` : ''}
-                  </div>
-                </div>
-                <strong style={{ flexShrink: 0 }}>{fmt(i.valor)}</strong>
-              </div>
+              <ItemDoLote key={i.id} item={i} valor={valores[i.id] ?? i.valor} primeiro={idx === 0} editavel onSalvarValor={salvarValorDaConta} />
             ))}
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', margin: '10px 2px 14px', fontSize: 15 }}>
-            <span>Total</span><strong>{fmt(total)}</strong>
+            <span>Total das contas</span><strong>{fmt(total)}</strong>
           </div>
 
           <div className="form-group" style={{ marginBottom: 12 }}>
@@ -190,7 +196,7 @@ export function PagarLoteModal({ itens, contas, onClose, onConcluido, permitirCa
                   </span>
                 </div>
                 <p style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 6 }}>
-                  A conta é registrada em partes, cada uma paga pela sua conta bancária. Se houver juros, ele sai da primeira conta.
+                  A conta é registrada em partes, cada uma paga pela sua conta bancária. Desconto, juros, multa e taxa ficam na primeira conta.
                 </p>
                 <button type="button" className="btn-ghost" style={{ marginTop: 4, fontSize: 12 }} onClick={() => ativarDivisao(false)}>Pagar com uma conta só</button>
               </div>
@@ -240,27 +246,16 @@ export function PagarLoteModal({ itens, contas, onClose, onConcluido, permitirCa
             </>
           )}
           {forma === 'conta' && (
-            <div className="form-group" style={{ marginTop: 14 }}>
-              <label className="form-label">Forma de pagamento (opcional)</label>
-              <select value={formaPag} onChange={e => setFormaPag(e.target.value)}>
-                <option value="">Não informar</option>
-                {FORMAS_PAGAMENTO.map(f => <option key={f.v} value={f.v}>{f.t}</option>)}
-              </select>
-            </div>
+            <SeletorFormaPagamento valor={formaPag} onChange={setFormaPag} style={{ marginTop: 14 }} />
           )}
-          <div className="form-group" style={{ marginTop: 14 }}>
-            <label className="form-label">Juros / multa / taxa (opcional)</label>
-            <input type="number" inputMode="decimal" min="0" step="0.01" placeholder="0,00" value={juros} onChange={e => setJuros(e.target.value)} />
-            <p style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 4 }}>
-              Se pagou a mais que o valor da conta, informe a diferença: ela é lançada à parte na categoria "Juros"{forma === 'cartao' ? ', como compra à vista no cartão' : ''}.
-            </p>
-          </div>
+          <AjustesDoPagamento valores={ajustes} forma={forma} onChange={setAjustes} />
+          <ResumoDoPagamento totalDasContas={total} ajustes={ajustes} forma={forma} />
           {erro && <p style={{ color: 'var(--red)', fontSize: 13, marginTop: 10 }}>{erro}</p>}
         </div>
         <div className="modal-footer">
           <button className="btn-secondary" onClick={onClose} disabled={salvando}>Cancelar</button>
           <button className="btn-primary" onClick={confirmar} disabled={salvando || (forma === 'cartao' && cartoes.length === 0)}>
-            {salvando ? <Loader2 size={14} style={{ animation: 'spin 0.7s linear infinite' }} /> : `Pagar ${fmt(total + acrescimo)}`}
+            {salvando ? <Loader2 size={14} style={{ animation: 'spin 0.7s linear infinite' }} /> : `Pagar ${fmt(aPagar)}`}
           </button>
         </div>
       </div>

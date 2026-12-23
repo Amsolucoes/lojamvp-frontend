@@ -5,6 +5,7 @@ import { api } from '../../services/api';
 import { InputMoeda } from '../../components/InputMoeda';
 import { SeletorBanco } from '../../utils/bancos';
 import { SeletorBandeira } from '../../utils/bandeiras';
+import { dataLocalISO } from '../../utils/data';
 
 interface Conta { id: string; nome: string; ativa: boolean; }
 interface Categoria { id: string; nome: string; tipo: string; icone: string | null; }
@@ -138,7 +139,7 @@ export function PrimeirosPassosFinanceiro({ onAtualizado }: { onAtualizado?: () 
       });
     } else {
       const hoje = new Date();
-      const venc = new Date(hoje.getFullYear(), hoje.getMonth(), dia, 12).toISOString().slice(0, 10);
+      const venc = dataLocalISO(new Date(hoje.getFullYear(), hoje.getMonth(), dia, 12));
       await api.post('/api/financeiro/lancamentos/avulso', {
         contaBancariaId: contaId, tipo: 'receber', descricao: fReceber.descricao.trim(), categoriaId: fReceber.categoriaId || null,
         observacao: null, valor: fReceber.valor, vencimento: venc, jaPago: false, avisar: true,

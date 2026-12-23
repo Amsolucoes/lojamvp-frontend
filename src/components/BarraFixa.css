@@ -1,0 +1,30 @@
+/* Barra fixa das telas do Financeiro (Contas, Cartões, Categorias, Balanço mensal). No computador e no iPad a página inteira rola pela
+   janela, então o miolo do layout não pode segurar o "sticky" nessas telas (como em Contas a pagar/receber). */
+.fin-barra-fixa {
+  position: sticky; top: 0; z-index: 40; background: var(--bg);
+  margin: 0 -32px 12px; padding: 12px 32px 8px; border-bottom: 1px solid var(--border);
+}
+.contas-acoes.fin-barra-fixa { margin-bottom: 12px; }
+@media (min-width: 769px) {
+  .layout-main:has(.fin-barra-fixa) { overflow: visible; }
+}
+@media (max-width: 768px) {
+  .fin-barra-fixa { margin: 0 -16px 12px; padding: 10px 16px 8px; }
+}
+
+/* Balanço mensal: título, mês, abas e o card de resumo ficam presos juntos, então tudo é compacto para sobrar espaço para a lista */
+.balanco-topo { display: flex; align-items: center; justify-content: space-between; gap: 4px 16px; flex-wrap: wrap; }
+.fin-barra-fixa .balanco-topo > div { margin: 0 !important; }
+.fin-barra-fixa .balanco-mes { margin: 0 !important; }
+.fin-barra-fixa .balanco-abas { margin: 8px auto !important; }
+.fin-barra-fixa .balanco-resumo-fixo { margin-bottom: 0 !important; padding: 8px 16px !important; }
+.fin-barra-fixa .balanco-resumo-fixo > div:nth-child(1) { font-size: 11px !important; }
+.fin-barra-fixa .balanco-resumo-fixo > div:nth-child(2) { font-size: 24px !important; margin: 0 0 4px !important; line-height: 1.2; }
+.fin-barra-fixa .balanco-resumo-fixo > div:nth-child(3) { gap: 28px !important; }
+.fin-barra-fixa .balanco-resumo-fixo > div:nth-child(3) > div > div:nth-child(2) { font-size: 15px !important; }
+@media (max-width: 640px) {
+  .balanco-topo { justify-content: center; }
+  .fin-barra-fixa .balanco-abas button { font-size: 11px; padding-left: 4px; padding-right: 4px; }
+  .fin-barra-fixa .balanco-resumo-fixo { padding: 6px 10px !important; }
+  .fin-barra-fixa .balanco-resumo-fixo > div:nth-child(3) { gap: 20px !important; }
+}

@@ -43,6 +43,9 @@ src/
 └── index.css           # Design tokens + estilos globais
 ```
 
+## Observabilidade
+Tela de erro amigável, código de suporte e Sentry opcional: veja [docs/observabilidade.md](docs/observabilidade.md).
+
 ## Módulos
 
 | Módulo | Status |

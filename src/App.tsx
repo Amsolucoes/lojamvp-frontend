@@ -28,6 +28,7 @@ import { Contas } from './pages/financeiro/Contas';
 import { Cartoes } from './pages/financeiro/Cartoes';
 import { Categorias } from './pages/financeiro/Categorias';
 import { Planejamento } from './pages/financeiro/Planejamento';
+import { ConciliacaoBancaria } from './pages/financeiro/ConciliacaoBancaria';
 import { Configuracoes } from './pages/configuracoes/Configuracoes';
 import { Turmas } from './pages/turmas/Turmas';
 import { Funil } from './pages/funil/Funil';
@@ -101,6 +102,7 @@ function Rotas() {
           <Route path="financeiro/cartoes" element={<Cartoes />} />
           <Route path="financeiro/categorias" element={<Categorias />} />
           <Route path="financeiro/planejamento" element={<Planejamento />} />
+          <Route path="financeiro/conciliacao" element={<ConciliacaoBancaria />} />
           <Route path="configuracoes" element={<Configuracoes />} />
           <Route path="turmas"     element={<Turmas />} />
           <Route path="funil"      element={<Funil />} />

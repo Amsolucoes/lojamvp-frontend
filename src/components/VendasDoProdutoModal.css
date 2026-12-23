@@ -1,0 +1,16 @@
+.vdp-lista { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.vdp-linha { display: grid; grid-template-columns: 24px 1fr auto; gap: 10px; align-items: center; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+.vdp-linha.marcada { border-color: var(--accent); }
+.vdp-info { min-width: 0; font-size: 13px; }
+.vdp-info .vdp-sub { font-size: 12px; color: var(--text-3); margin-top: 2px; }
+.vdp-acoes { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.vdp-barra { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-top: 12px; }
+.vdp-erros { margin-top: 12px; border: 1px solid var(--red); border-radius: 8px; padding: 10px 12px; font-size: 12px; color: var(--red); }
+.vdp-erros li { margin-left: 16px; }
+.vdp-rolagem { max-height: 52vh; overflow-y: auto; padding-right: 2px; }
+.vdp-modal-grande { max-width: 760px !important; width: 100%; }
+@media (max-width: 640px) {
+  .vdp-linha { grid-template-columns: 24px 1fr; }
+  .vdp-acoes { grid-column: 1 / -1; justify-content: stretch; }
+  .vdp-acoes button { flex: 1; }
+}

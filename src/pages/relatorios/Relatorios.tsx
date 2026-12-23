@@ -5,6 +5,8 @@ import { api } from '../../services/api';
 import './Relatorios.css';
 import { useAuth } from '../../context/AuthContext';
 import { BonificacoesRelatorio } from './BonificacoesRelatorio';
+import { sufixoUnidade } from '../../utils/unidade';
+import { dataLocalISO } from '../../utils/data';
 
 function fmt(n: number) {
   return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -67,7 +69,7 @@ export function Relatorios() {
     if (prod?.tipoVenda === 'fracionado') {
       return `${qtd.toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} ${prod.unidadeMedida}`;
     }
-    return `${qtd} un.`;
+    return `${qtd} ${sufixoUnidade(prod?.tipoVenda, qtd)}`;
   }
 
   const [periodo, setPeriodo] = useState<Periodo>('30d');
@@ -75,7 +77,7 @@ export function Relatorios() {
   const [dataFim, setDataFim] = useState('');
 
   // Mesmo período dos relatórios, para o card de brindes
-  const deBrindes = periodo === 'custom' ? dataInicio : periodo === 'tudo' ? '' : diasAtras(periodo === '7d' ? 7 : periodo === '30d' ? 30 : 90).toISOString().slice(0, 10);
+  const deBrindes = periodo === 'custom' ? dataInicio : periodo === 'tudo' ? '' : dataLocalISO(diasAtras(periodo === '7d' ? 7 : periodo === '30d' ? 30 : 90));
   const ateBrindes = periodo === 'custom' ? dataFim : '';
 
   const vendasFiltradas = vendas.filter(v => {
@@ -96,7 +98,7 @@ export function Relatorios() {
   const totalDesconto  = vendasFiltradas.reduce((s, v) => s + v.desconto, 0);
   const ticketMedio    = vendasFiltradas.length > 0 ? totalVendido / vendasFiltradas.length : 0;
   // Brinde (bonificação) não é venda: fica fora dos itens vendidos e do ranking; o custo dele aparece no card "Brindes dados"
-  const itensVendidos = vendasFiltradas.flatMap(v => v.itens.filter(i => !i.bonificacao));
+  const itensVendidos = vendasFiltradas.flatMap(v => v.itens.filter(i => !i.bonificacao && !i.cancelado));   // item cancelado também não é venda
   const totalUnidadesVend = itensVendidos.reduce((s, i) => {
     const prod = produtos.find(p => p.id === i.produtoId);
     return prod?.tipoVenda === 'fracionado' ? s : s + i.quantidade;
@@ -254,7 +256,7 @@ export function Relatorios() {
           <div className="stat-value">{fmt(totalVendido)}</div>
           <div className="stat-sub">{vendasFiltradas.length} venda(s)</div>
           {ajusteLiquido !== 0 && (
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 8, paddingTop: 8, borderTop: '1px solid var(--border)', fontSize: 12 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '2px 8px', marginTop: 8, paddingTop: 8, borderTop: '1px solid var(--border)', fontSize: 12 }}>
               <span style={{ color: 'var(--text-3)' }}>Total do período</span>
               <strong>{fmt(totalVendido + ajusteLiquido)}</strong>
             </div>
@@ -395,8 +397,9 @@ export function Relatorios() {
                             {v.itens.map(i => {
                               const { nome, variacao } = extrairVariacao(i.nomeProduto);
                               return (
-                                <div key={i.produtoId + (variacao ?? '')}>
-                                  {nome} {variacao && <span style={{ color: 'var(--accent)' }}>({variacao})</span>} ×{fmtQtdProd(i.produtoId, i.quantidade)}{i.bonificacao && ' 🎁 brinde'}
+                                <div key={i.produtoId + (variacao ?? '')} className={i.cancelado ? 'item-venda-cancelado' : undefined}>
+                                  <span className="item-venda-nome">{nome} {variacao && <span style={{ color: 'var(--accent)' }}>({variacao})</span>} ×{fmtQtdProd(i.produtoId, i.quantidade)}{i.bonificacao && ' 🎁 brinde'}</span>
+                                  {i.cancelado && <span className="badge badge-red" style={{ marginLeft: 6, fontSize: 10 }}>Cancelado</span>}
                                 </div>
                               );
                             })}
@@ -421,8 +424,9 @@ export function Relatorios() {
                         {v.itens.map(i => {
                           const { nome, variacao } = extrairVariacao(i.nomeProduto);
                           return (
-                            <div key={i.produtoId + (variacao ?? '')} style={{ fontSize: 12, color: 'var(--text-2)' }}>
-                              {nome} {variacao && <span style={{ color: 'var(--accent)' }}>({variacao})</span>} ×{fmtQtdProd(i.produtoId, i.quantidade)}{i.bonificacao && ' 🎁 brinde'}
+                            <div key={i.produtoId + (variacao ?? '')} className={i.cancelado ? 'item-venda-cancelado' : undefined} style={{ fontSize: 12, color: 'var(--text-2)' }}>
+                              <span className="item-venda-nome">{nome} {variacao && <span style={{ color: 'var(--accent)' }}>({variacao})</span>} ×{fmtQtdProd(i.produtoId, i.quantidade)}{i.bonificacao && ' 🎁 brinde'}</span>
+                              {i.cancelado && <span className="badge badge-red" style={{ marginLeft: 6, fontSize: 10 }}>Cancelado</span>}
                             </div>
                           );
                         })}

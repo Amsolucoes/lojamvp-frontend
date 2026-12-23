@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import { api } from '../../services/api';
 import { formatarTelefone, formatarCpf, formatarCep, emailValido, buscarEnderecoPorCep } from '../../utils/mascaras';
+import { dataLocalISO } from '../../utils/data';
 
 type HorarioChacara = { id: number; hora: string; ajuste: number };
 
@@ -527,7 +528,7 @@ export function SiteChacara() {
     }
   }
 
-  const hojeStr = ymd(new Date().toISOString().slice(0, 10));
+  const hojeStr = ymd(dataLocalISO());
 
   const diaOcupado = (diaStr: string) =>
     datasOcupadas.some(o => diaStr >= o.dataInicio.slice(0, 10) && diaStr <= o.dataFim.slice(0, 10));

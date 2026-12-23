@@ -1,12 +1,23 @@
 import { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { Plus, Search, Edit2, Trash2, Package, X, ChevronDown, Barcode } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { Produto } from '../../types';
+import { Produto, ComponenteKit } from '../../types';
 import { api } from '../../services/api';
 import { totalVariacoes } from '../../utils/estoque';
+import { sufixoUnidade } from '../../utils/unidade';
+import { KitItensEditor } from '../../components/KitItensEditor';
+import { somaPrecosDoKit, estoqueDoKit, validarItensDoKit, descontoDoKit } from '../../utils/kit';
 import { useToast } from '../../context/ToastContext';
 import { InputMoeda } from '../../components/InputMoeda';
+import { VendasDoProdutoModal } from '../../components/VendasDoProdutoModal';
+import { AcoesDaLinha } from '../../components/AcoesDaLinha';
+import { BarraFixaMobile } from '../../components/BarraFixaMobile';
+import { useIsMobile } from '../../hooks/useIsMobile';
+import { FotoDoProduto } from '../../components/FotoDoProduto';
+import { MiniaturaProduto } from '../../components/MiniaturaProduto';
+import { AlteracaoFoto, enviarAlteracaoDaFoto, lojaTemFotos } from '../../utils/fotoProduto';
+import { TEXTO_GERAR_CODIGO, dicaDoBotaoGerar } from '../../utils/codigoBarras';
 import './Produtos.css';
 import { Paginacao } from '@/components/Paginacao';
 
@@ -30,7 +41,7 @@ function fmtEstoque(p: any): string {
     const v = (p.estoque ?? 0).toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
     return `${v} ${p.unidadeMedida}`;
   }
-  return `${p.estoque} un.`;
+  return `${p.estoque} ${sufixoUnidade(p.tipoVenda, p.estoque)}`;
 }
 
 type FormData = Omit<Produto, 'id' | 'criadoEm'>;
@@ -42,7 +53,10 @@ const EMPTY: FormData = {
 
 export function Produtos() {
   const navigate = useNavigate();
-  const { produtos, fornecedores, deleteProduto, recarregar } = useApp();
+  const location = useLocation();
+  const { produtos, fornecedores, deleteProduto, recarregar, fotosProdutoDisponivel } = useApp();
+  const isMobile = useIsMobile();
+  const mostrarFotos = fotosProdutoDisponivel && lojaTemFotos(produtos);   // a coluna de foto só aparece depois que a loja cadastra a primeira foto
   const [temOrdemServico, setTemOrdemServico] = useState(false);
   const [marcas, setMarcas] = useState<{ id: string; nome: string }[]>([]);
   const [marcaFiltro, setMarcaFiltro] = useState<string>('todas');
@@ -60,11 +74,15 @@ export function Produtos() {
   const acoesMenuRef = useRef<HTMLDivElement>(null);
   const [statusFiltro, setStatus] = useState<'todos' | 'ativo' | 'inativo'>('todos');
   const [modal, setModal]         = useState<'novo' | 'editar' | null>(null);
+  const [vendasDoProduto, setVendasDoProduto] = useState<{ id: string; nome: string } | null>(null);
   const [editId, setEditId]       = useState<string | null>(null);
   const [form, setForm]           = useState<FormData>(EMPTY);
+  const [alteracaoFoto, setAlteracaoFoto] = useState<AlteracaoFoto>(null);   // foto nova/remoção pedida no cadastro (vai ao salvar)
   const [confirmDel, setDel]      = useState<string | null>(null);
   const [cats, setCats] = useState<{id: string; nome: string; tipoTamanho?: string; usaTamanho?: boolean; usaCor?: boolean; tamanhosPersonalizados?: string}[]>([]);
   const [variacoes, setVariacoes] = useState<Variacao[]>([]);
+  const [kitItens, setKitItens] = useState<ComponenteKit[]>([]); // itens do kit sendo editado (tipo de venda "kit")
+  const [estoqueInicial, setEstoqueInicial] = useState(0); // estoque do produto quando o modal de edição abriu
   const [usarCodigoPorVariacao, setUsarCodigoPorVariacao] = useState(false);
   const [camposExtras, setCamposExtras] = useState<any[]>([]);
   const [temVariacoes, setTemVariacoes] = useState(false);
@@ -93,7 +111,14 @@ export function Produtos() {
   // Estoque calculado por variações
   const estoqueVariacoes    = variacoes.reduce((s, v) => s + v.estoque, 0);
   const estoqueMinVariacoes = variacoes.reduce((s, v) => s + v.estoqueMinimo, 0);
-  const temVarsNoModal      = temVariacoes && variacoes.length > 0;
+  const ehKit               = form.tipoVenda === 'kit';
+  const temVarsNoModal      = !ehKit && temVariacoes && variacoes.length > 0;
+  // Produtos que podem entrar num kit: ativos, que não sejam kits, nem o próprio kit, nem tenham grade (tamanho/cor)
+  const candidatosKit = produtos.filter(p => p.ativo && p.tipoVenda !== 'kit' && p.id !== editId && !(p.variacoes ?? []).some(v => v.ativo));
+  const produtoPorId = (id: string) => produtos.find(p => p.id === id);
+  const somaItensKit = somaPrecosDoKit(kitItens, id => produtoPorId(id)?.precoVenda ?? 0);
+  const descontoKit = descontoDoKit(form.precoVenda, somaItensKit);
+  const estoqueVirtualKit = estoqueDoKit(kitItens, id => produtoPorId(id)?.estoque ?? 0);
 
   // Config da categoria selecionada
   const catAtual = cats.find(c => c.nome === form.categoria);
@@ -172,11 +197,16 @@ export function Produtos() {
     const qtd = selecionados.size;
     setAplicandoStatusLote(true);
     try {
-      await api.put('/api/produtos/status-em-lote', { ids: Array.from(selecionados), ativo });
+      const res = await api.put<{ atualizados?: number; ignorados?: number }>('/api/produtos/status-em-lote', { ids: Array.from(selecionados), ativo });
       await recarregar();
       setSelecionados(new Set());
       setConfirmStatusLote(null);
-      sucesso(`${qtd} produto(s) ${ativo ? 'ativado(s)' : 'inativado(s)'} com sucesso.`);
+      const ignorados = res?.ignorados ?? 0;
+      if (ignorados > 0) {
+        aviso(`${qtd - ignorados} produto(s) inativado(s). ${ignorados} não foi(ram) inativado(s) porque faz(em) parte de kit ativo: inative o kit antes.`);
+      } else {
+        sucesso(`${qtd} produto(s) ${ativo ? 'ativado(s)' : 'inativado(s)'} com sucesso.`);
+      }
     } catch (e) {
       erro('Erro ao atualizar produtos: ' + (e as Error).message);
     } finally {
@@ -263,18 +293,33 @@ export function Produtos() {
     return (p.variacoes ?? []).map(v => v.codigoBarras).filter((c): c is string => !!c);
   }
 
+  // Chegou de "Vendas excluídas → Recriar produto": abre o cadastro já preenchido com o que a venda guardou (nome, código e preço)
+  useEffect(() => {
+    const novo = (location.state as { novoProduto?: { nome: string; codigoBarras: string; precoVenda: number } } | null)?.novoProduto;
+    if (!novo || cats.length === 0) return;
+    abrirNovo();
+    setForm(f => ({ ...f, nome: novo.nome, codigoBarras: novo.codigoBarras, precoVenda: novo.precoVenda }));
+    navigate(location.pathname, { replace: true, state: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.state, cats.length]);
+
   function abrirNovo() {
     const catInicial = cats[0];
     setForm({ ...EMPTY, categoria: catInicial?.nome ?? '' });
     setTipoTamanho(catInicial?.tipoTamanho ?? 'letra');
     setVariacoes([]);
+    setKitItens([]);
     setUsarCodigoPorVariacao(false);
+    setAlteracaoFoto(null);
     setEditId(null);
     setModal('novo');
   }
 
   function abrirEditar(p: Produto) {
     setForm({ ...p });
+    setKitItens((p.componentes ?? []).map(c => ({ produtoId: c.produtoId, quantidade: c.quantidade })));
+    setEstoqueInicial(p.estoque ?? 0);
+    setAlteracaoFoto(null);
     setEditId(p.id);
     setModal('editar');
     const cat = cats.find(c => c.nome === p.categoria);
@@ -326,24 +371,41 @@ export function Produtos() {
 
   async function salvar() {
     if (!form.nome.trim()) return;
+    const erroKit = ehKit ? validarItensDoKit(kitItens) : null;
+    if (erroKit) { aviso(erroKit); return; }
     try {
       let produtoId: string;
+      // O kit não tem estoque próprio nem grade: só vai a lista de itens
+      const corpo = ehKit ? { ...form, estoque: 0, componentes: kitItens.map(i => ({ produtoId: i.produtoId, quantidade: Number(i.quantidade) })) } : form;
       if (modal === 'novo') {
-        const novo = await api.post<any>('/api/produtos', form);
+        const novo = await api.post<any>('/api/produtos', corpo);
         produtoId = novo.id;
       } else if (editId) {
-        await api.put(`/api/produtos/${editId}`, form);
+        await api.put(`/api/produtos/${editId}`, corpo);
         produtoId = editId;
+        // O cadastro não altera o estoque: se o campo foi mudado, registra como ajuste (com histórico), como na tela Estoque.
+        // Produto com grade tem o estoque calculado pelas variações, então não entra aqui.
+        const novoEstoque = Number(form.estoque) || 0;
+        if (!ehKit && !temVarsNoModal && novoEstoque !== estoqueInicial) {
+          await api.post('/api/estoque/ajuste', {
+            produtoId: editId, quantidade: novoEstoque, tipo: 'ajuste', observacao: 'Ajuste pelo cadastro do produto',
+          });
+        }
       } else return;
 
-      for (const v of variacoes) {
+      for (const v of ehKit ? [] : variacoes) {
         const payload = usarCodigoPorVariacao ? v : { ...v, codigoBarras: '' };
         if (v.id) await api.put(`/api/produtos/${produtoId}/variacoes/${v.id}`, payload);
         else      await api.post(`/api/produtos/${produtoId}/variacoes`, payload);
       }
 
+      // A foto vai depois de salvar o produto; se ela falhar, o produto já está salvo e a pessoa é avisada
+      let erroFoto: string | null = null;
+      try { await enviarAlteracaoDaFoto(produtoId, alteracaoFoto); } catch (ef) { erroFoto = (ef as Error).message; }
+
       await recarregar();
-      sucesso(modal === 'novo' ? 'Produto cadastrado.' : 'Produto atualizado.');
+      if (erroFoto) aviso(`Produto salvo, mas a foto não foi enviada: ${erroFoto}`);
+      else sucesso(modal === 'novo' ? 'Produto cadastrado.' : 'Produto atualizado.');
       setModal(null);
     } catch (e) {
       const err = e as Error & { status?: number };
@@ -361,6 +423,17 @@ export function Produtos() {
     if (!confirmDel) return;
     const nome = produtos.find(p => p.id === confirmDel)?.nome ?? 'Produto';
     try {
+      // Produto com vendas não pode ser excluído: avisa e abre a lista das vendas para a pessoa resolver (excluir a venda ou cancelar o item)
+      let totalVendas = 0;
+      try {
+        totalVendas = (await api.get<{ total: number }>(`/api/vendas/por-produto/${confirmDel}?pagina=1&tamanho=1`)).total;
+      } catch { /* sem permissão ou sem conexão: segue com a exclusão normal, que mostra o motivo */ }
+      if (totalVendas > 0) {
+        aviso(`"${nome}" tem ${totalVendas} venda(s). Resolva as vendas para poder excluir o produto.`);
+        setVendasDoProduto({ id: confirmDel, nome });
+        setDel(null);
+        return;
+      }
       await deleteProduto(confirmDel);
       sucesso(`"${nome}" excluído com sucesso.`);
       setDel(null);
@@ -443,13 +516,7 @@ export function Produtos() {
     return () => document.removeEventListener('mousedown', aoClicarFora);
   }, []);
 
-  return (
-    <div className="page">
-      <div className="page-header">
-        <div>
-          <h1 className="page-title">Produtos</h1>
-          <p className="page-subtitle">{produtos.length} produto(s) cadastrado(s)</p>
-        </div>
+  const acoesCabecalho = (
         <div className="prod-header-actions">
           {/* Desktop: botões separados */}
           <div className="prod-actions-desktop">
@@ -494,10 +561,9 @@ export function Produtos() {
             <Plus size={15} style={{ verticalAlign: -2 }} /> Novo produto
           </button>
         </div>
-      </div>
+  );
 
-      {/* Resumo do catálogo */}
-      {(() => {
+  const resumoCatalogo = (() => {
         const ativos = produtos.filter(p => p.ativo);
         const emFalta = ativos.filter(p => {
           const vars = (p as any).variacoes?.filter((v: any) => v.ativo);
@@ -520,9 +586,9 @@ export function Produtos() {
             <div className="stat-card"><div className="stat-label">Valor em estoque</div><div className="stat-value">{fmt(valorEstoque)}</div><div className="stat-sub">a preço de custo</div></div>
           </div>
         );
-      })()}
+      })();
 
-      {/* Filtros */}
+  const filtrosDesktop = (
       <div className="prod-filters">
         <div className="search-wrap">
           <Search size={14} className="search-icon" />
@@ -603,6 +669,55 @@ export function Produtos() {
           {fornecedoresOrdenados.map(f => <option key={f.id} value={f.id}>{f.nome}</option>)}
         </select>
       </div>
+  );
+
+  // Celular: botões, busca e filtros numa barra presa no topo. Categoria e fornecedor em select; status em pílulas, numa linha abaixo.
+  const barraCelular = (
+    <BarraFixaMobile classe="prod-barra-mobile">
+      {acoesCabecalho}
+      <div className="search-wrap prod-busca-mobile">
+        <Search size={14} className="search-icon" />
+        <input className="search-input" placeholder="Buscar por nome ou código..." value={busca} onChange={e => setBusca(e.target.value)} />
+      </div>
+      <div className="prod-selects-mobile">
+        <select className="prod-filtro-select" value={catFiltro} onChange={e => setCat(e.target.value)} aria-label="Categoria">
+          <option value="todas">Categorias</option>
+          {catsOrdenadas.map(c => <option key={c.id} value={c.nome}>{c.nome} ({contagemPorCategoria[c.nome] ?? 0})</option>)}
+        </select>
+        <select className="prod-filtro-select" value={fornecedorFiltro} onChange={e => setFornecedorFiltro(e.target.value)} aria-label="Fornecedor">
+          <option value="todos">Fornecedores</option>
+          <option value="sem">Sem fornecedor</option>
+          {fornecedoresOrdenados.map(f => <option key={f.id} value={f.id}>{f.nome}</option>)}
+        </select>
+        {temOrdemServico && marcas.length > 0 && (
+          <select className="prod-filtro-select" value={marcaFiltro} onChange={e => setMarcaFiltro(e.target.value)} aria-label="Marca">
+            <option value="todas">Todas as marcas</option>
+            {marcas.map(m => <option key={m.id} value={m.id}>{m.nome}</option>)}
+          </select>
+        )}
+      </div>
+      <div className="cat-tabs prod-status-mobile">
+        <button className={`cat-tab${statusFiltro === 'todos' ? ' active' : ''}`} onClick={() => setStatus('todos')}>Todos</button>
+        <button className={`cat-tab${statusFiltro === 'ativo' ? ' active' : ''}`} onClick={() => setStatus('ativo')}>Ativos</button>
+        <button className={`cat-tab${statusFiltro === 'inativo' ? ' active' : ''}`} onClick={() => setStatus('inativo')}>Inativos</button>
+      </div>
+    </BarraFixaMobile>
+  );
+
+  return (
+    <div className="page">
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Produtos</h1>
+          <p className="page-subtitle">{produtos.length} produto(s) cadastrado(s)</p>
+        </div>
+        {!isMobile && acoesCabecalho}
+      </div>
+
+      {isMobile && barraCelular}
+      {resumoCatalogo}
+
+      {!isMobile && filtrosDesktop}
 
       {/* Ação em massa */}
       {selecionados.size > 0 && (
@@ -632,9 +747,9 @@ export function Produtos() {
                     <th style={{ width: 32 }}>
                       <input type="checkbox" className="prod-checkbox" checked={todosFiltradosSelecionados} onChange={toggleSelecionarTodosFiltrados} />
                     </th>
-                    <th>Produto</th>{temOrdemServico && <th>Marca</th>}<th>Categoria</th><th>Cód. barras</th><th>Fornecedor</th><th>Custo</th>
+                    {mostrarFotos && <th style={{ width: 56 }}></th>}<th>Produto</th>{temOrdemServico && <th>Marca</th>}<th>Categoria</th><th>Cód. barras</th><th>Fornecedor</th><th>Custo</th>
                     <th>Venda</th><th>Margem</th><th>Estoque</th><th>Mín.</th>
-                    <th>Status</th><th></th>
+                    <th>Status</th><th className="acoes-celula">Ações</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -643,6 +758,7 @@ export function Produtos() {
                       <td>
                         <input type="checkbox" className="prod-checkbox" checked={selecionados.has(p.id)} onChange={() => toggleSelecionado(p.id)} />
                       </td>
+                      {mostrarFotos && <td><MiniaturaProduto miniUrl={p.fotoMiniaturaUrl} fotoUrl={p.fotoUrl} nome={p.nome} tamanho={44} ampliavel /></td>}
                       <td>
                         <div className="prod-nome">{p.nome}</div>
                       </td>
@@ -680,11 +796,8 @@ export function Produtos() {
                       </td>
                       <td style={{ color: 'var(--text-2)' }}>{fmtEstoque({ ...p, estoque: p.estoqueMinimo })}</td>
                       <td><span className={`badge ${p.ativo ? 'badge-green' : 'badge-red'}`}>{p.ativo ? 'Ativo' : 'Inativo'}</span></td>
-                      <td>
-                        <div className="row-actions">
-                          <button className="btn-ghost" onClick={() => abrirEditar(p)} title="Editar"><Edit2 size={14} /></button>
-                          <button className="btn-ghost" onClick={() => confirmarDelete(p.id)} title="Excluir" style={{ color: 'var(--red)' }}><Trash2 size={14} /></button>
-                        </div>
+                      <td className="acoes-celula">
+                        <AcoesDaLinha nome={p.nome} onEditar={() => abrirEditar(p)} onExcluir={() => confirmarDelete(p.id)} />
                       </td>
                     </tr>
                   ))}
@@ -699,15 +812,12 @@ export function Produtos() {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                     <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
                       <input type="checkbox" className="prod-checkbox" checked={selecionados.has(p.id)} onChange={() => toggleSelecionado(p.id)} style={{ marginTop: 3 }} />
+                      {mostrarFotos && <MiniaturaProduto miniUrl={p.fotoMiniaturaUrl} fotoUrl={p.fotoUrl} nome={p.nome} tamanho={52} ampliavel />}
                       <div>
                         <div className="prod-nome">{p.nome}{temOrdemServico && p.nomeMarca ? ` — ${p.nomeMarca}` : ''}</div>
                         {p.codigoBarras && <div className="prod-cod">{p.codigoBarras}</div>}
                         <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>{p.nomeFornecedor || 'Sem fornecedor'}</div>
                       </div>
-                    </div>
-                    <div style={{ display: 'flex', gap: 4 }}>
-                      <button className="btn-ghost" onClick={() => abrirEditar(p)}><Edit2 size={14} /></button>
-                      <button className="btn-ghost" onClick={() => confirmarDelete(p.id)} style={{ color: 'var(--red)' }}><Trash2 size={14} /></button>
                     </div>
                   </div>
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
@@ -737,6 +847,7 @@ export function Produtos() {
                       </span>
                     )}
                   </div>
+                  <AcoesDaLinha variante="cartao" nome={p.nome} onEditar={() => abrirEditar(p)} onExcluir={() => confirmarDelete(p.id)} />
                 </div>
               ))}
             </div>
@@ -793,6 +904,12 @@ export function Produtos() {
             </div>
             <div className="modal-body">
               <div className="form-grid">
+                {fotosProdutoDisponivel && (
+                  <div className="form-group" style={{ gridColumn: '1/-1' }}>
+                    <label className="form-label">Foto do produto</label>
+                    <FotoDoProduto nome={form.nome} fotoAtualUrl={modal === 'editar' ? (form as any).fotoUrl : null} alteracao={alteracaoFoto} aoAlterar={setAlteracaoFoto} />
+                  </div>
+                )}
                 <div className="form-group" style={{ gridColumn: '1/-1' }}>
                   <label className="form-label">Nome *</label>
                   <input value={form.nome} onChange={e => setForm(f => ({ ...f, nome: e.target.value }))} placeholder="Ex: Camiseta Básica" />
@@ -820,15 +937,18 @@ export function Produtos() {
                   <div style={{ display: 'flex', gap: 6 }}>
                     <input value={form.codigoBarras} style={{ flex: 1, minWidth: 0 }}
                       onChange={e => setForm(f => ({ ...f, codigoBarras: e.target.value }))} placeholder="Opcional" />
-                    <button type="button" className="btn-secondary" style={{ padding: '0 12px', display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}
-                      disabled={gerandoCodigo || !!form.codigoBarras}
-                      title={form.codigoBarras ? 'Apague o código atual para gerar outro' : 'Gerar um código de barras interno da loja'}
-                      onClick={gerarCodigoProduto}>
-                      <Barcode size={15} /> Gerar
-                    </button>
+                    {/* A explicação aparece ao passar o mouse; fica no <span> porque botão desabilitado não mostra dica */}
+                    <span title={dicaDoBotaoGerar(!!form.codigoBarras)} style={{ display: 'flex' }}>
+                      <button type="button" className="btn-secondary" style={{ padding: '0 12px', display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}
+                        disabled={gerandoCodigo || !!form.codigoBarras}
+                        onClick={gerarCodigoProduto}>
+                        <Barcode size={15} /> Gerar
+                      </button>
+                    </span>
                   </div>
-                  <p style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 4 }}>
-                    "Gerar" cria um código interno da loja (vale para leitor e etiqueta, não para NF-e/marketplace).
+                  {/* No celular não existe "passar o mouse": a explicação continua escrita; no computador ela vira dica do botão */}
+                  <p className="dica-gerar-codigo" style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 4 }}>
+                    {TEXTO_GERAR_CODIGO}
                   </p>
                 </div>
                 {temOrdemServico && (
@@ -854,10 +974,12 @@ export function Produtos() {
                   <label className="form-label">Tipo de venda</label>
                   <select value={form.tipoVenda ?? 'unidade'} onChange={e => {
                       const tv = e.target.value;
-                      setForm(f => ({ ...f, tipoVenda: tv, unidadeMedida: tv === 'unidade' ? 'un' : (f.unidadeMedida === 'un' ? 'kg' : f.unidadeMedida) }));
+                      setForm(f => ({ ...f, tipoVenda: tv, unidadeMedida: tv === 'unidade' || tv === 'kit' ? 'un' : tv === 'par' ? 'par' : (f.unidadeMedida === 'un' || f.unidadeMedida === 'par' ? 'kg' : f.unidadeMedida) }));
                     }}>
                     <option value="unidade">Por unidade</option>
+                    <option value="par">Por par (brincos, meias...)</option>
                     <option value="fracionado">Fracionado (peso/volume)</option>
+                    <option value="kit">Kit promocional (vários produtos)</option>
                   </select>
                 </div>
                 {form.tipoVenda === 'fracionado' && (
@@ -872,6 +994,7 @@ export function Produtos() {
                     </select>
                   </div>
                 )}
+                {!ehKit && (
                 <div className="form-group">
                   <label className="form-label">
                     Preço de custo (R$){form.tipoVenda === 'fracionado' ? ` por ${form.unidadeMedida}` : ''}
@@ -879,15 +1002,33 @@ export function Produtos() {
                   <InputMoeda value={form.precoCusto} placeholder="0,00"
                     onChange={v => setForm(f => ({ ...f, precoCusto: v }))} />
                 </div>
+                )}
                 <div className="form-group">
                   <label className="form-label">
                     Preço de venda (R$){form.tipoVenda === 'fracionado' ? ` por ${form.unidadeMedida}` : ''}
                   </label>
                   <InputMoeda value={form.precoVenda} placeholder="0,00"
                     onChange={v => setForm(f => ({ ...f, precoVenda: v }))} />
+                  {ehKit && kitItens.length > 0 && (
+                    <p style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 4 }}>
+                      Soma dos itens separados: <strong>{fmt(somaItensKit)}</strong>
+                      {descontoKit && (
+                        descontoKit.valor > 0
+                          ? ` — desconto de ${fmt(descontoKit.valor)} (${descontoKit.percentual}%)`
+                          : descontoKit.valor < 0 ? ' — o kit está mais caro que os itens separados' : ' — sem desconto'
+                      )}
+                    </p>
+                  )}
                 </div>
 
-                {/* Estoque — desabilitado se tem variações */}
+                {/* Itens do kit */}
+                {ehKit && (
+                  <KitItensEditor itens={kitItens} onChange={setKitItens} candidatos={candidatosKit}
+                    nomeDe={id => produtoPorId(id)?.nome} estoqueVirtual={estoqueVirtualKit} />
+                )}
+
+                {/* Estoque — desabilitado se tem variações; o kit não tem estoque próprio */}
+                {!ehKit && (<>
                 <div className="form-group">
                   <label className="form-label">
                     Estoque atual{form.tipoVenda === 'fracionado' ? ` (${form.unidadeMedida})` : ''}
@@ -910,6 +1051,7 @@ export function Produtos() {
                     style={temVarsNoModal ? { opacity: 0.5, cursor: 'not-allowed' } : {}} />
                   {temVarsNoModal && <p style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 4 }}>Calculado pela grade</p>}
                 </div>
+                </>)}
 
                 <div className="form-group" style={{ gridColumn: '1/-1' }}>
                   <label className="form-label">Descrição</label>
@@ -927,7 +1069,7 @@ export function Produtos() {
                 </div>
 
                 {/* Variações */}
-                {!catSemGrade && (
+                {!catSemGrade && !ehKit && (
                   <div className="variacoes-secao" style={{ gridColumn: '1/-1' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
                       <label className="form-label" style={{ margin: 0 }}>
@@ -1255,6 +1397,16 @@ export function Produtos() {
         </div>
       )}
 
+      {vendasDoProduto && (
+        <VendasDoProdutoModal
+          produtoId={vendasDoProduto.id}
+          produtoNome={vendasDoProduto.nome}
+          onFechar={() => setVendasDoProduto(null)}
+          onResolvido={() => recarregar(true)}
+          onExcluirProduto={() => deleteProduto(vendasDoProduto.id)}
+        />
+      )}
+
       {/* Confirm delete */}
       {confirmDel && (
         <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setDel(null)}>
@@ -1270,7 +1422,7 @@ export function Produtos() {
                 </strong>?
               </p>
               <p style={{ fontSize: 13, color: 'var(--text-3)', marginTop: 8 }}>
-                Isso vai remover também o <strong>estoque</strong> e as <strong>movimentações</strong> do produto. Produtos com vendas registradas não podem ser excluídos.
+                Isso vai remover também o <strong>estoque</strong> e as <strong>movimentações</strong> do produto. Se ele tiver vendas, você escolhe o que fazer com cada uma (excluir a venda ou cancelar só o item) antes de excluir.
               </p>
             </div>
             <div className="modal-footer">

@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Plus, X, Trash2, Truck, Edit2, Phone, Mail, MapPin, ArrowUp, ArrowDown } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { BarraFixaMobile } from '../../components/BarraFixaMobile';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { Fornecedor } from '../../types';
 import { useToast } from '../../context/ToastContext';
 import { formatarTelefone, formatarCep, buscarCepDetalhado } from '../../utils/mascaras';
@@ -37,6 +39,7 @@ function enderecoCompleto(f: Fornecedor) {
 
 export function Fornecedores() {
   const { fornecedores, addFornecedor, updateFornecedor, deleteFornecedor } = useApp();
+  const isMobile = useIsMobile();
   const { sucesso, erro } = useToast();
 
   const [busca, setBusca] = useState('');
@@ -135,6 +138,28 @@ export function Fornecedores() {
     }
   }
 
+  const botaoNovo = (
+    <button className="btn-primary" onClick={abrirNovo}>
+      <Plus size={15} style={{ verticalAlign: -2 }} /> Novo fornecedor
+    </button>
+  );
+  const campoBusca = (
+    <input placeholder="Nome, CNPJ/CPF ou telefone..." value={busca}
+      onChange={e => { setBusca(e.target.value); setPagina(1); }} style={isMobile ? undefined : { flex: 1, minWidth: 200 }} />
+  );
+  const campoStatus = (
+    <select value={statusFiltro} onChange={e => { setStatusFiltro(e.target.value as any); setPagina(1); }} style={isMobile ? undefined : { width: 'auto', minWidth: 130 }}>
+      <option value="todos">Todos os status</option>
+      <option value="ativo">Só ativos</option>
+      <option value="inativo">Só inativos</option>
+    </select>
+  );
+  const botaoLimpar = (busca || statusFiltro !== 'todos') ? (
+    <button className="btn-ghost" style={{ fontSize: 12 }} onClick={() => { setBusca(''); setStatusFiltro('todos'); }}>
+      Limpar filtros
+    </button>
+  ) : null;
+
   return (
     <div className="page">
       <div className="page-header">
@@ -142,25 +167,24 @@ export function Fornecedores() {
           <h1 className="page-title">Fornecedores</h1>
           <p className="page-subtitle">{fornecedores.length} fornecedor(es) cadastrado(s)</p>
         </div>
-        <button className="btn-primary" onClick={abrirNovo}>
-          <Plus size={15} style={{ verticalAlign: -2 }} /> Novo fornecedor
-        </button>
+        {!isMobile && botaoNovo}
       </div>
 
-      <div className="card" style={{ padding: 14, marginBottom: 16, display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-        <input placeholder="Nome, CNPJ/CPF ou telefone..." value={busca}
-          onChange={e => { setBusca(e.target.value); setPagina(1); }} style={{ flex: 1, minWidth: 200 }} />
-        <select value={statusFiltro} onChange={e => { setStatusFiltro(e.target.value as any); setPagina(1); }} style={{ width: 'auto', minWidth: 130 }}>
-          <option value="todos">Todos os status</option>
-          <option value="ativo">Só ativos</option>
-          <option value="inativo">Só inativos</option>
-        </select>
-        {(busca || statusFiltro !== 'todos') && (
-          <button className="btn-ghost" style={{ fontSize: 12 }} onClick={() => { setBusca(''); setStatusFiltro('todos'); }}>
-            Limpar filtros
-          </button>
-        )}
-      </div>
+      {isMobile ? (
+        // Celular: botão de novo, busca e status presos no topo enquanto a lista rola (status do mesmo tamanho da busca)
+        <BarraFixaMobile classe="forn-barra-mobile">
+          {botaoNovo}
+          {campoBusca}
+          {campoStatus}
+          {botaoLimpar}
+        </BarraFixaMobile>
+      ) : (
+        <div className="card" style={{ padding: 14, marginBottom: 16, display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+          {campoBusca}
+          {campoStatus}
+          {botaoLimpar}
+        </div>
+      )}
 
       {fornecedores.length === 0 ? (
         <div className="card">

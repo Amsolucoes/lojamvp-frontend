@@ -12,6 +12,15 @@ export interface ProdutoVariacao {
   ativo: boolean;
 }
 
+// Item de um kit promocional: o produto e quantas unidades dele entram em cada kit
+export interface ComponenteKit {
+  produtoId: string;
+  quantidade: number;
+  nome?: string;        // só na resposta da API
+  precoVenda?: number;  // só na resposta da API
+  estoque?: number;     // só na resposta da API
+}
+
 export interface Produto {
   id: string;
   nome: string;
@@ -31,6 +40,10 @@ export interface Produto {
   fornecedorId?: string | null;
   nomeFornecedor?: string | null;
   variacoes?: ProdutoVariacao[];
+  componentes?: ComponenteKit[] | null;       // só nos kits (tipoVenda === 'kit')
+  somaPrecosComponentes?: number | null;      // quanto custariam os itens do kit comprados separados
+  fotoUrl?: string | null;                    // foto do produto (versão média); null se não tem
+  fotoMiniaturaUrl?: string | null;           // miniatura para listas e caixa
 }
 
 // ── Cliente ───────────────────────────────────────────────────────
@@ -73,12 +86,18 @@ export interface Fornecedor {
 export type FormaPagamento = 'dinheiro' | 'pix' | 'credito' | 'debito' | 'carteira';
 
 export interface ItemVenda {
+  id?: string;
   produtoId: string;
   nomeProduto: string;
   quantidade: number;
   precoUnitario: number;
   subtotal: number;
   bonificacao?: boolean;   // brinde dado dentro da venda (preço zero)
+  // Item cancelado: continua na venda (riscado, com selo "Cancelado"), mas não conta no total, no caixa nem nos relatórios
+  cancelado?: boolean;
+  canceladoEm?: string | null;
+  canceladoPorNome?: string | null;
+  codigoBarras?: string | null;
 }
 
 // ── Bonificação (brinde que a loja dá ao cliente) ─────────────────

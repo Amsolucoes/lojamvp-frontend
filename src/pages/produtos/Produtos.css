@@ -350,3 +350,56 @@ tr:hover .row-actions { opacity: 1; }
   .prod-filtros-desk { display: none; }
   .prod-filtro-select { width: 100%; max-width: none; }
 }
+
+/* ── Ações da linha (Editar / Excluir): sempre visíveis ───────────────────────── */
+.acoes-linha { display: flex; gap: 6px; justify-content: flex-end; align-items: center; }
+.acao-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-width: 34px; height: 34px; padding: 0 9px; border-radius: var(--radius-sm);
+  border: 1px solid; font-size: 12.5px; font-weight: 500; cursor: pointer; white-space: nowrap;
+  transition: background 0.12s, border-color 0.12s;
+}
+.acao-editar { color: var(--accent); background: var(--accent-bg); border-color: var(--accent-border); }
+.acao-editar:hover { background: color-mix(in srgb, var(--accent) 22%, var(--bg-2)); }
+.acao-excluir { color: var(--red); background: var(--red-bg); border-color: color-mix(in srgb, var(--red) 40%, transparent); }
+.acao-excluir:hover { background: color-mix(in srgb, var(--red) 22%, var(--bg-2)); }
+/* Só ícone em notebook e tablet (a tabela já é larga); com texto em telas bem largas */
+.acao-txt { display: none; }
+@media (min-width: 1500px) { .acoes-linha:not(.acoes-cartao) .acao-txt { display: inline; } }
+
+/* Na tabela larga a coluna de ações fica grudada na direita: mesmo com rolagem lateral, os botões continuam à vista */
+.prod-table-desktop td.acoes-celula, .prod-table-desktop th.acoes-celula {
+  position: sticky; right: 0; z-index: 2; background: var(--bg-2);
+  box-shadow: -10px 0 10px -10px rgba(0, 0, 0, 0.45);
+}
+.prod-table-desktop th.acoes-celula { background: color-mix(in srgb, var(--bg-3) 55%, var(--bg-2)); text-align: right; }
+.prod-table-desktop tbody tr:hover td.acoes-celula { background: var(--bg-hover); }
+
+/* Cartão do celular: botões grandes (alvo de toque) com texto, numa linha própria */
+.acoes-cartao { margin-top: 12px; gap: 8px; }
+.acoes-cartao .acao-btn { flex: 1; height: 40px; font-size: 13.5px; }
+.acoes-cartao .acao-txt { display: inline; }
+
+/* ── Celular: barra presa com botões, busca e filtros ─────────────────────────── */
+@media (max-width: 768px) {
+  .prod-barra-mobile { display: flex; flex-direction: column; gap: 8px; }
+  /* Gerenciar e Novo produto lado a lado */
+  .prod-barra-mobile .prod-header-actions { flex-direction: row; flex-wrap: nowrap; gap: 8px; width: 100%; }
+  .prod-barra-mobile .prod-header-actions > * { flex: 1 1 0; min-width: 0; width: auto; }
+  .prod-barra-mobile .prod-header-actions button { width: 100%; justify-content: center; }
+  .prod-barra-mobile .prod-busca-mobile { max-width: none; min-width: 0; width: 100%; flex: none; }
+  /* Categoria e fornecedor em select arredondado; se não couberem lado a lado, quebram para a linha de baixo */
+  .prod-selects-mobile { display: flex; flex-wrap: wrap; gap: 8px; }
+  .prod-selects-mobile .prod-filtro-select {
+    flex: 1 1 160px; width: auto; min-width: 0; max-width: none; border-radius: 20px; padding-left: 12px; padding-right: 28px; font-size: 13px; text-overflow: ellipsis;
+    background-color: var(--bg-2); border: 1px solid var(--border);
+  }
+  /* Status (Todos / Ativos / Inativos) numa linha só, abaixo */
+  .prod-status-mobile { flex-wrap: nowrap; }
+  .prod-status-mobile .cat-tab { flex: 1 1 0; padding-left: 6px; padding-right: 6px; text-align: center; }
+}
+
+/* Código de barras: no computador a explicação do "Gerar" vira dica (passar o mouse) e a linha escrita some do formulário */
+@media (min-width: 769px) {
+  .dica-gerar-codigo { display: none; }
+}

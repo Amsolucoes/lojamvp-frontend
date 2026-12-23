@@ -4,6 +4,7 @@ import { api } from '../../services/api';
 import { useApp } from '../../context/AppContext';
 import { useToast } from '../../context/ToastContext';
 import './Agenda.css';
+import { dataLocalISO } from '../../utils/data';
 
 interface Servico {
   id: string;
@@ -810,7 +811,7 @@ export function Agenda() {
               </p>
               <div className="form-group" style={{ marginBottom: 14 }}>
                 <label className="form-label">Volta a funcionar em</label>
-                <input type="date" value={pausaAte} onChange={e => setPausaAte(e.target.value)} min={new Date().toISOString().slice(0, 10)} />
+                <input type="date" value={pausaAte} onChange={e => setPausaAte(e.target.value)} min={dataLocalISO()} />
               </div>
               <div className="form-group">
                 <label className="form-label">Mensagem para o cliente</label>

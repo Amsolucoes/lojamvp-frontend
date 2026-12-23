@@ -13,6 +13,9 @@ interface AppCtx {
   trocas:     any[];
   fase:       string;
   nomeLoja:   string;
+  fotosProdutoDisponivel: boolean;                 // a API tem armazenamento de fotos configurado
+  exibirFotoNoCaixa: boolean;                      // opção da loja: mostrar a foto na busca e no carrinho do caixa
+  setExibirFotoNoCaixa: (v: boolean) => void;
   
 
   // Módulos ativos da loja (ex: ['produtos', 'servicos'])
@@ -58,7 +61,7 @@ interface AppCtx {
 
 const Ctx = createContext<AppCtx | null>(null);
 
-function mapProduto(p: any): Produto {
+export function mapProduto(p: any): Produto {
   return {
     id: p.id, nome: p.nome, descricao: p.descricao,
     categoria: p.categoria, precoCusto: p.precoCusto,
@@ -71,6 +74,8 @@ function mapProduto(p: any): Produto {
     nomeMarca: p.nomeMarca,
     fornecedorId: p.fornecedorId,
     nomeFornecedor: p.nomeFornecedor,
+    fotoUrl: p.fotoUrl ?? null,
+    fotoMiniaturaUrl: p.fotoMiniaturaUrl ?? null,
   } as any;
 }
 
@@ -108,12 +113,17 @@ function mapVenda(v: any): Venda {
     nomeFuncionario: v.nomeFuncionario,
     valorCarteira: v.valorCarteira ?? null,
     itens: (v.itens ?? []).map((i: any) => ({
+      id: i.id,
       produtoId: i.produtoId ?? null,
       servicoId: i.servicoId ?? null,
       nomeProduto: i.nomeProduto,
       quantidade: i.quantidade, precoUnitario: i.precoUnitario,
       subtotal: i.subtotal,
       bonificacao: i.bonificacao === true,
+      cancelado: i.cancelado === true,
+      canceladoEm: i.canceladoEm ?? null,
+      canceladoPorNome: i.canceladoPorNome ?? null,
+      codigoBarras: i.codigoBarras ?? null,
     })),
   };
 }
@@ -139,6 +149,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [tipoPlano, setTipoPlano] = useState<string>('loja');
   const [fase, setFase] = useState<string>('ativo');
   const [nomeLoja, setNomeLoja] = useState<string>('');
+  const [fotosProdutoDisponivel, setFotosProdutoDisponivel] = useState(false);
+  const [exibirFotoNoCaixa, setExibirFotoNoCaixa] = useState(true);
 
   // Mesma lógica usada na Sidebar
   const temServicos = modulosAtivos.includes('servicos');
@@ -193,11 +205,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setTipoPlano(situacao.tipoPlano ?? 'loja');
       setFase(situacao.fase ?? 'ativo');
       setNomeLoja(situacao.nomeLoja ?? '');
+      setFotosProdutoDisponivel(situacao.fotosProdutoDisponivel === true);
+      setExibirFotoNoCaixa(situacao.exibirFotoNoCaixa !== false);
     } catch {
       setModulosAtivos([]);
       setTipoPlano('loja');
       setFase('ativo');
       setNomeLoja('');
+      setFotosProdutoDisponivel(false);
     }
   }
 
@@ -335,7 +350,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       produtos, clientes, fornecedores, vendas, movimentos, loading, erro, trocas,
       modulosAtivos, tipoPlano, temProdutos, temServicos, soServicos,
       soFinanceiro, temFinanceiro, temTurmas,
-      fase, nomeLoja, temCorretora, temNf, temChacaraReservas, temCupomNaoFiscal, temEtiquetas, temFuncionarios, temOrdemServico,
+      fase, nomeLoja, fotosProdutoDisponivel, exibirFotoNoCaixa, setExibirFotoNoCaixa, temCorretora, temNf, temChacaraReservas, temCupomNaoFiscal, temEtiquetas, temFuncionarios, temOrdemServico,
       addProduto, updateProduto, deleteProduto,
       addCliente, updateCliente, deleteCliente,
       addFornecedor, updateFornecedor, deleteFornecedor,

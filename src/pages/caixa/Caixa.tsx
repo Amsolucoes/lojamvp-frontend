@@ -1,6 +1,8 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, Plus, Minus, Trash2, ShoppingCart, X, Check, User, Scissors, Printer, Gift } from 'lucide-react';
+import { MiniaturaProduto } from '../../components/MiniaturaProduto';
+import { lojaTemFotos } from '../../utils/fotoProduto';
 import { useApp } from '../../context/AppContext';
 import { useAuth } from '../../context/AuthContext';
 import { ItemVenda, FormaPagamento, Venda } from '../../types';
@@ -8,8 +10,10 @@ import { api } from '@/services/api';
 import { useToast } from '../../context/ToastContext';
 import { CupomNaoFiscal } from '../../components/CupomNaoFiscal';
 import { ConfigCupom, lerConfigCupom, imprimirCupomNaoFiscal } from '../../utils/cupomConfig';
+import { sufixoUnidade } from '../../utils/unidade';
 import { InputMoeda } from '../../components/InputMoeda';
 import './Caixa.css';
+import { dataLocalISO } from '../../utils/data';
 
 interface VariacaoItem {
   id: string;
@@ -137,11 +141,16 @@ function CxFracionadoInputs({ item, qtdTexto, valorTexto, onQtd, onValor }: {
 }
 
 function hojeStrMovimento() {
-  return new Date().toISOString().slice(0, 10);
+  return dataLocalISO();
 }
 
 export function Caixa() {
-  const { produtos, clientes, registrarVenda, vendas, recarregar, temProdutos, temServicos, soServicos, temFinanceiro, temCupomNaoFiscal, temFuncionarios, nomeLoja } = useApp();
+  const { produtos, clientes, registrarVenda, vendas, recarregar, temProdutos, temServicos, soServicos, temFinanceiro, temCupomNaoFiscal, temFuncionarios, nomeLoja, exibirFotoNoCaixa, fotosProdutoDisponivel } = useApp();
+  // Foto na busca e no carrinho: opção da loja, e só se ela já tem alguma foto cadastrada
+  const produtosComFoto = useMemo(
+    () => (exibirFotoNoCaixa && fotosProdutoDisponivel && lojaTemFotos(produtos) ? new Map(produtos.map(p => [p.id, p])) : null),
+    [produtos, exibirFotoNoCaixa, fotosProdutoDisponivel],
+  );
   const navigate = useNavigate();
   const [cupomVenda, setCupomVenda] = useState<Venda | null>(null);
   const [modalCupom, setModalCupom] = useState(false);
@@ -184,7 +193,7 @@ export function Caixa() {
   const [showCli, setShowCli]         = useState(false);
 
   function hojeStr() {
-    return new Date().toISOString().slice(0, 10);
+    return dataLocalISO();
   }
   const [dataVenda, setDataVenda]     = useState(hojeStr());
   const [origens, setOrigens]         = useState<OrigemVenda[]>([]);
@@ -302,7 +311,7 @@ export function Caixa() {
 
   const termoProd = buscaProd.trim();
   const prodsFiltrados = produtos.filter(p =>
-    p.ativo && p.estoque > 0 &&
+    p.ativo &&
     (p.nome.toLowerCase().includes(termoProd.toLowerCase()) ||
      (p.codigoBarras?.includes(termoProd) ?? false) ||
      ((p as any).variacoes?.some((v: any) => v.ativo && v.codigoBarras?.includes(termoProd)) ?? false))
@@ -356,7 +365,7 @@ export function Caixa() {
     if (!codigo) return;
 
     // 1. Tenta bater com código do produto principal (sem variação)
-    const prod = produtos.find(p => p.ativo && p.estoque > 0 && p.codigoBarras?.trim() === codigo);
+    const prod = produtos.find(p => p.ativo && p.codigoBarras?.trim() === codigo);
     if (prod) {
       e.preventDefault();
       await addProduto(prod.id);
@@ -419,6 +428,12 @@ export function Caixa() {
     // Limpa a busca assim que o produto é escolhido (clique ou código de barras)
     setBuscaProd('');
     setShowProd(false);
+
+    // Produto sem estoque aparece na busca, mas não entra no carrinho
+    if (prod.estoque <= 0) {
+      toastErro(`Sem estoque para "${prod.nome}".`);
+      return;
+    }
 
     // Busca variações
     try {
@@ -655,9 +670,9 @@ export function Caixa() {
     }));
   }
 
-  // Brinde só faz sentido em produto vendido por unidade (o fracionado é cobrado por peso/valor)
+  // Brinde só faz sentido em produto vendido por unidade (o fracionado é cobrado por peso/valor; o kit não entra como brinde)
   function podeSerBrinde(item: CarrinhoItem) {
-    return ehAdmin && item.tipo === 'produto' && item.tipoVenda !== 'fracionado';
+    return ehAdmin && item.tipo === 'produto' && item.tipoVenda !== 'fracionado' && item.tipoVenda !== 'kit';
   }
 
   function editarPreco(item: CarrinhoItem, novoPreco: number) {
@@ -823,10 +838,6 @@ export function Caixa() {
   async function finalizarVenda() {
     if (carrinho.length === 0) { toastErro('Adicione produtos ou serviços ao carrinho.'); return; }
     if (salvandoVenda) return; // evita duplo clique gerando 2 vendas
-    if (carrinho.some(i => i.bonificacao) && !clienteId) {
-      toastErro('Escolha o cliente para dar o brinde: ele fica registrado no cadastro do cliente.');
-      return;
-    }
     setSalvandoVenda(true);
     try {
       const venda = {
@@ -1012,18 +1023,24 @@ export function Caixa() {
                 {prodsFiltrados.length === 0 ? (
                   <div className="cx-dropdown-empty">Nenhum produto encontrado</div>
                 ) : prodsFiltrados.slice(0, 8).map(p => (
-                  <button key={p.id} className="cx-dropdown-item" onMouseDown={() => addProduto(p.id)}>
-                    <div className="cx-drop-nome">{p.nome}</div>
-                    <div className="cx-drop-info">
-                      <span className="badge badge-accent" style={{ fontSize: 10 }}>{p.categoria}</span>
-                      <span style={{ color: 'var(--text-3)', fontSize: 12 }}>
-                        {p.tipoVenda === 'fracionado'
-                          ? `${p.estoque.toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} ${p.unidadeMedida}`
-                          : `${p.estoque} un.`}
-                      </span>
-                      <span style={{ fontWeight: 600, color: 'var(--accent)' }}>
-                        {fmt(p.precoVenda)}{p.tipoVenda === 'fracionado' ? `/${p.unidadeMedida}` : ''}
-                      </span>
+                  <button key={p.id} className="cx-dropdown-item" style={p.estoque <= 0 ? { opacity: 0.6 } : undefined} onMouseDown={() => addProduto(p.id)}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      {produtosComFoto && <MiniaturaProduto miniUrl={p.fotoMiniaturaUrl} nome={p.nome} tamanho={44} />}
+                      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                      <div className="cx-drop-nome">{p.nome}</div>
+                      <div className="cx-drop-info">
+                        <span className="badge badge-accent" style={{ fontSize: 10 }}>{p.categoria}</span>
+                        {p.estoque <= 0 && <span className="badge badge-red" style={{ fontSize: 10 }}>Sem estoque</span>}
+                        <span style={{ color: 'var(--text-3)', fontSize: 12 }}>
+                          {p.tipoVenda === 'fracionado'
+                            ? `${p.estoque.toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} ${p.unidadeMedida}`
+                            : `${p.estoque} ${sufixoUnidade(p.tipoVenda, p.estoque)}`}
+                        </span>
+                        <span style={{ fontWeight: 600, color: 'var(--accent)' }}>
+                          {fmt(p.precoVenda)}{p.tipoVenda === 'fracionado' ? `/${p.unidadeMedida}` : p.tipoVenda === 'par' ? '/par' : ''}
+                        </span>
+                      </div>
+                      </div>
                     </div>
                   </button>
                 ))}
@@ -1113,7 +1130,7 @@ export function Caixa() {
             <>
               {carrinho.some(i => i.bonificacao) && !clienteId && (
                 <div className="badge badge-yellow" style={{ display: 'block', marginBottom: 8, padding: '6px 10px', fontSize: 12, whiteSpace: 'normal' }}>
-                  🎁 Escolha o cliente ao lado: o brinde fica registrado no cadastro dele.
+                  🎁 Sem cliente escolhido, o brinde fica como Sem cadastro. Escolha o cliente ao lado para registrar no cadastro dele.
                 </div>
               )}
 
@@ -1130,6 +1147,7 @@ export function Caixa() {
                       <tr key={itemKey(item)} className={itemKey(item) === itemDestacado ? 'cx-item-destacado' : undefined}>
                         <td>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                            {item.tipo === 'produto' && produtosComFoto && <MiniaturaProduto miniUrl={produtosComFoto.get(item.produtoId)?.fotoMiniaturaUrl} nome={item.nomeProduto} tamanho={36} />}
                             {item.tipo === 'servico' && <Scissors size={12} style={{ color: 'var(--accent)', flexShrink: 0 }} />}
                             <div style={{ fontWeight: 500 }}>{item.nomeProduto}</div>
                             {item.incluidoPlano && <span className="badge badge-green" style={{ fontSize: 10 }}>Incluso no plano</span>}
@@ -1138,7 +1156,7 @@ export function Caixa() {
                             <div style={{ fontSize: 11, color: 'var(--text-3)' }}>
                               estoque: {item.tipoVenda === 'fracionado'
                                 ? `${(item.estoqueDisp ?? 0).toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} ${item.unidadeMedida}`
-                                : `${item.estoqueDisp ?? 0} un.`}
+                                : `${item.estoqueDisp ?? 0} ${sufixoUnidade(item.tipoVenda, item.estoqueDisp ?? 0)}`}
                             </div>
                           )}
                           {item.tipo === 'produto' && item.tipoVenda === 'fracionado' && item.quantidade > 0 && (
@@ -1198,6 +1216,7 @@ export function Caixa() {
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          {item.tipo === 'produto' && produtosComFoto && <MiniaturaProduto miniUrl={produtosComFoto.get(item.produtoId)?.fotoMiniaturaUrl} nome={item.nomeProduto} tamanho={40} />}
                           {item.tipo === 'servico' && <Scissors size={12} style={{ color: 'var(--accent)', flexShrink: 0 }} />}
                           <div style={{ fontWeight: 500, fontSize: 14 }}>{item.nomeProduto}</div>
                         </div>
@@ -1205,7 +1224,7 @@ export function Caixa() {
                           <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 2 }}>
                             estoque: {item.tipoVenda === 'fracionado'
                               ? `${(item.estoqueDisp ?? 0).toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} ${item.unidadeMedida}`
-                              : `${item.estoqueDisp ?? 0} un.`}
+                              : `${item.estoqueDisp ?? 0} ${sufixoUnidade(item.tipoVenda, item.estoqueDisp ?? 0)}`}
                           </div>
                         )}
                         {item.tipo === 'produto' && item.tipoVenda === 'fracionado' && item.quantidade > 0 && (

@@ -88,3 +88,49 @@ input[type="date"] {
 
 .badge-neutro { background: rgba(148,163,184,.18); color: var(--text-2); }
 :root { --row-cartao-pago-bg: rgba(100, 116, 139, 0.30); --row-cartao-pago-borda: #64748b; }
+
+/* A Pagar / A Receber: busca, filtros e paginação ficam presos no topo da lista (rola só a lista por baixo) */
+/* .fm-content tem 16px de margem interna em cima: o "sticky" desconta isso, então sobe -16px para colar na borda da área de rolagem */
+.fm-barra-lista { position: sticky; top: -16px; z-index: 30; background: var(--bg); margin: 0 -20px; padding: 22px 20px 2px; }
+.fm-barra-filtros { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: none; }
+.fm-barra-filtros::-webkit-scrollbar { display: none; }
+.fm-barra-filtros > * { flex: 0 0 auto; }
+.fm-barra-filtros .fm-pills { display: contents; }
+.fm-barra-filtros .fm-pill { flex: 0 0 auto; }
+.fm-barra-filtros select { width: auto; min-width: 150px; margin-bottom: 0 !important; height: 34px; padding-top: 0; padding-bottom: 0; font-size: 13px; }
+.fm-barra-lista .fm-barra-busca { margin-bottom: 8px !important; }
+/* Linha "N lançamentos / paginação": presa logo abaixo da barra (altura medida em --fm-barra-h) */
+.fm-pager-presa {
+  position: sticky; top: calc(var(--fm-barra-h, 0px) - 16px); z-index: 29; background: var(--bg);
+  margin: 0 -20px 8px; padding: 4px 20px 6px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.fm-pager-total { font-size: 12px; color: var(--text-3); }
+.fm-pager-botoes { display: flex; align-items: center; gap: 8px; }
+.fm-pager-botoes .btn-secondary { padding: 4px 10px; font-size: 12px; }
+.fm-pager-pagina { font-size: 12px; color: var(--text-3); white-space: nowrap; }
+.fm-lista-ancora { height: 0; scroll-margin-top: calc(var(--fm-barra-h, 0px) + 51px); }
+/* Mesmo na última página (poucas contas) a lista ocupa a altura da tela: assim dá para rolar até o início dela, logo abaixo da barra,
+   em vez de a tela subir tudo. 83px = título; 47px = paginação; o resto é a barra de baixo (--bottom-nav-h). */
+.fm-lista-corpo { min-height: calc(100vh - 83px - var(--bottom-nav-h, 64px) - var(--fm-barra-h, 0px) - 47px + 16px); }
+
+/* Modal de categorias (celular): o botão "Nova categoria" e as abas ficam presos no topo do modal; só a lista rola */
+/* .modal-body tem 20px de margem interna em cima: o "sticky" desconta isso, então sobe -20px para colar na borda de cima */
+.fm-modal-barra { position: sticky; top: -20px; z-index: 5; background: var(--bg-2); margin: -20px -24px 12px; padding: 24px 24px 10px; border-bottom: 1px solid var(--border); }
+
+/* Botão de adicionar conta (A Pagar / A Receber): fica centralizado no topo; ao rolar, acompanha a rolagem no canto, semitransparente.
+   O .fm-fab-lugar guarda o espaço original para a lista não pular quando o botão sai do lugar. */
+.fm-fab-lugar { display: flex; justify-content: center; height: 44px; margin-bottom: 14px; }
+.fm-fab-flutuante {
+  position: fixed;
+  right: 20px;
+  bottom: calc(var(--bottom-nav-h) + 16px + env(safe-area-inset-bottom, 0px));
+  z-index: 40;
+  width: 52px;
+  height: 52px;
+  opacity: 0.55;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(2px);
+  transition: opacity 0.15s;
+}
+.fm-fab-flutuante:hover, .fm-fab-flutuante:active, .fm-fab-flutuante:focus-visible { opacity: 1; }

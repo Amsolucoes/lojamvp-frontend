@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { X, DollarSign, Users, ChevronDown, RotateCcw, Calendar } from 'lucide-react';
 import { api } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
+import { dataLocalISO } from '../../utils/data';
 
 interface ResumoProfissional {
   profissionalId: string;
@@ -58,19 +59,19 @@ function fmtData(iso: string) {
 }
 
 function hojeInput() {
-  return new Date().toISOString().slice(0, 10);
+  return dataLocalISO();
 }
 
 function primeiroDiaMesInput() {
   const d = new Date();
-  return new Date(d.getFullYear(), d.getMonth(), 1).toISOString().slice(0, 10);
+  return dataLocalISO(new Date(d.getFullYear(), d.getMonth(), 1));
 }
 
 function vencimentoSugerido(diaPagamentoPadrao: number | null) {
   const d = new Date();
   const dia = diaPagamentoPadrao && diaPagamentoPadrao >= 1 && diaPagamentoPadrao <= 28 ? diaPagamentoPadrao : d.getDate();
   const proximoMes = new Date(d.getFullYear(), d.getMonth() + 1, dia);
-  return proximoMes.toISOString().slice(0, 10);
+  return dataLocalISO(proximoMes);
 }
 
 export function Comissoes() {

@@ -205,7 +205,7 @@ export function ImportarNf() {
     : 0;
 
   const manualProdsFiltrados = produtos.filter(p =>
-    p.ativo && (p.nome.toLowerCase().includes(manualBusca.toLowerCase()) || (p.codigoBarras?.includes(manualBusca) ?? false))
+    p.ativo && p.tipoVenda !== 'kit' && (p.nome.toLowerCase().includes(manualBusca.toLowerCase()) || (p.codigoBarras?.includes(manualBusca) ?? false))
   );
 
   // Só libera o botão "Lançar nota fiscal" com fornecedor, número da nota e

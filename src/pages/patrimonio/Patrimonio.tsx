@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Plus, X, Trash2, Edit2, Package, FileDown, ClipboardCheck, ClipboardList } from 'lucide-react';
 import { api } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
+import { dataLocalISO } from '../../utils/data';
 
 // ── Tipos ─────────────────────────────────────────────────────────
 interface ItemPatrimonio {
@@ -241,7 +242,7 @@ export function Patrimonio() {
 
   async function baixarRelatorioAtual() {
     try {
-      await baixarPdf('/api/ordemservico/patrimonio/relatorio-pdf', `patrimonio-${new Date().toISOString().slice(0, 10)}.pdf`);
+      await baixarPdf('/api/ordemservico/patrimonio/relatorio-pdf', `patrimonio-${dataLocalISO()}.pdf`);
     } catch (e) {
       erro((e as Error).message);
     }

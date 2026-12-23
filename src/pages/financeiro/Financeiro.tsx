@@ -1,9 +1,17 @@
 import { useState, useEffect, useRef } from 'react';
 import { useFiltrando } from '../../hooks/useFiltrando';
+import { barraEstaPresa } from '../../utils/barraPresa';
+import { useAlturaCss } from '../../hooks/useAlturaCss';
+import { mesDeHoje, resolverFaturaInicial } from '../../utils/faturaInicial';
+import { formaDoLancamento, paraItemDoLote } from '../../utils/pagarLote';
+import { useRolarAoTrocarPagina } from '../../hooks/useRolarAoTrocarPagina';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Plus, X, Wallet, Tag, Trash2, Check, ChevronLeft, ChevronRight, Settings, TrendingUp, TrendingDown, CreditCard, BarChart3, RotateCcw, Loader2, Printer, ListChecks } from 'lucide-react';
 import { PagarLoteModal, rotuloForma } from './PagarLoteModal';
+import { SeletorFormaPagamento } from './SeletorFormaPagamento';
+import { contaPaga, corpoDaEdicao, formaNaEdicao } from '../../utils/edicaoConta';
 import { ParcelasModal } from './ParcelasModal';
+import { ParcelarSaldoAcao } from './ParcelarSaldoModal';
 import { PrimeirosPassosFinanceiro } from './PrimeirosPassosFinanceiro';
 import { api } from '../../services/api';
 import { AutocompleteInput } from '../../components/AutocompleteInput';
@@ -17,6 +25,7 @@ import './Financeiro.css';
 import { useApp } from '@/context/AppContext';
 import { imprimirLista } from '../../utils/imprimirLista';
 import { FaturasDoMes, DetalheFatura, FaturaAninhada, faturaComPagamento, faturasSemLinha, agruparComFaturas, FaturaMes } from './FaturasDoMes';
+import { dataLocalISO } from '../../utils/data';
 
 interface Conta {
   id: string;
@@ -96,6 +105,7 @@ interface ItemFaturaDetalhe {
   categoriaId: string | null;
   modo: string;
   observacao: string | null;
+  ehJurosRotativo?: boolean;
 }
 
 const fmt = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -144,6 +154,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
   const [catFiltro, setCatFiltro] = useState(() => searchParams.get('categoria') || 'todas');
   const [statusFiltro, setStatusFiltro] = useState<'todos' | 'pago' | 'pendente'>('todos');
   const [modoFiltro, setModoFiltro] = useState<'todos' | 'avulsa' | 'parcelada' | 'fixa'>('todos');
+  const [contaFiltro, setContaFiltro] = useState('todas'); // id da conta bancária (banco)
   const [buscaDescricao, setBuscaDescricao] = useState('');
   const [paginaLista, setPaginaLista] = useState(1);
   const [itensPorPagina, setItensPorPagina] = useState(15);
@@ -154,11 +165,11 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
   // embaixo (onde o botão "Próxima" foi clicado) mostrando o fim da página nova.
   function irParaPaginaLista(pagina: number) {
     setPaginaLista(pagina);
-    listaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
+  useRolarAoTrocarPagina(paginaLista, listaRef);   // rola ao início da lista depois de a nova página estar na tela
   const [periodoTipo, setPeriodoTipo] = useState<'mes' | 'personalizado'>('mes');
-  const [periodoDe, setPeriodoDe] = useState(new Date().toISOString().slice(0, 10));
-  const [periodoAte, setPeriodoAte] = useState(new Date().toISOString().slice(0, 10));
+  const [periodoDe, setPeriodoDe] = useState(dataLocalISO());
+  const [periodoAte, setPeriodoAte] = useState(dataLocalISO());
   const [modoPagar, setModoPagar] = useState<'agrupado' | 'detalhado'>('agrupado');
   const [linhasPagar, setLinhasPagar] = useState<LinhaPagar[]>([]);
 
@@ -180,7 +191,19 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
     obs.observe(el);
     return () => obs.disconnect();
   }, []);
-  const filtrandoLista = useFiltrando([aba, catFiltro, statusFiltro, modoFiltro, buscaDescricao, itensPorPagina]);
+  // Barra da lista (busca, filtros e paginação): presa no topo quando a página rola além dela
+  const barraSentinelaRef = useRef<HTMLDivElement>(null);
+  const barraListaRef = useRef<HTMLDivElement>(null);
+  useAlturaCss(barraListaRef, '--fin-barra-h', aba);
+  const [barraPresa, setBarraPresa] = useState(false);
+  useEffect(() => {
+    const el = barraSentinelaRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const obs = new IntersectionObserver(([e]) => setBarraPresa(barraEstaPresa(e)), { threshold: 0 });
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+  const filtrandoLista = useFiltrando([aba, catFiltro, statusFiltro, modoFiltro, contaFiltro, buscaDescricao, itensPorPagina]);
   const [faturaDados, setFaturaDados] = useState<{
     vencimento: string; total: number; totalAntecipado?: number; restante?: number; status: string; valorEntrada?: number | null; itens: ItemFaturaDetalhe[];
     parcelasFinanciamento?: {
@@ -197,7 +220,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
   const [referenciasFatura, setReferenciasFatura] = useState<{ aberta: { ano: number; mes: number }; fechada: { ano: number; mes: number; total: number; status: string } } | null>(null);
   const [formCompra, setFormCompra] = useState({
     modo: 'avulsa' as 'avulsa' | 'parcelada' | 'fixa',
-    descricao: '', valor: '', dataCompra: new Date().toISOString().slice(0, 10),
+    descricao: '', valor: '', dataCompra: dataLocalISO(),
     categoriaId: '', categoriaTexto: '', totalParcelas: '2', observacao: '',
   });
 
@@ -223,7 +246,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
   const [confirmExcluir, setConfirmExcluir] = useState<LinhaPagar | null>(null);
   const [excluindoLancamento, setExcluindoLancamento] = useState(false);
   const [editandoLancamento, setEditandoLancamento] = useState<LinhaPagar | null>(null);
-  const [formEdit, setFormEdit] = useState({ contaBancariaId: '', categoriaId: '', categoriaTexto: '', descricao: '', valor: '', vencimento: '', observacao: '' });
+  const [formEdit, setFormEdit] = useState({ contaBancariaId: '', categoriaId: '', categoriaTexto: '', descricao: '', valor: '', vencimento: '', observacao: '', formaPagamento: '' });
   const [salvandoEdit, setSalvandoEdit] = useState(false);
   const [escopoSalvando, setEscopoSalvando] = useState<'unica' | 'futuras' | 'todas' | null>(null);
   const [escopoEdit, setEscopoEdit] = useState<'unica' | 'futuras' | 'todas' | null>(null);
@@ -231,12 +254,12 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
   const [formLanc, setFormLanc] = useState({
     modo: 'avulsa' as 'avulsa' | 'parcelada' | 'fixa',
     contaBancariaId: '', categoriaId: '', categoriaTexto: '', descricao: '', valor: '', observacao: '',
-    vencimento: new Date().toISOString().slice(0, 10),
+    vencimento: dataLocalISO(),
     totalParcelas: '2', diaVencimento: '10',
     tipoParcelamento: 'quantidade' as 'quantidade' | 'dataFim',
-    dataFim: new Date().toISOString().slice(0, 10),
-    jaPago: false,
-    dataInicio: new Date().toISOString().slice(0, 10),
+    dataFim: dataLocalISO(),
+    jaPago: false, formaPagamento: '',
+    dataInicio: dataLocalISO(),
     avisar: true,
   });
 
@@ -341,7 +364,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
     setCatFiltro('todas');
     setBuscaDescricao('');
   }, [aba]);
-  useEffect(() => { setPaginaLista(1); }, [aba, mesRef, anoRef, catFiltro, statusFiltro, modoFiltro, buscaDescricao, periodoTipo, periodoDe, periodoAte, itensPorPagina]);
+  useEffect(() => { setPaginaLista(1); }, [aba, mesRef, anoRef, catFiltro, statusFiltro, modoFiltro, contaFiltro, buscaDescricao, periodoTipo, periodoDe, periodoAte, itensPorPagina]);
   useEffect(() => {
     const novo = searchParams.get('novo');
     if (novo === 'pagar' || novo === 'receber') {
@@ -430,12 +453,19 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
     return modo === modoFiltro;
   }
 
+  // Conta (banco) da linha: a própria conta do lançamento; nas linhas de cartão, a conta do cartão
+  function passaConta(l: any) {
+    if (contaFiltro === 'todas') return true;
+    const contaId = l.contaBancariaId ?? cartoes.find(c => c.id === l.cartaoId)?.contaBancariaId ?? null;
+    return contaId === contaFiltro;
+  }
+
   function passaBusca(descricao: string) {
     return contemTexto(descricao, buscaDescricao);
   }
 
   const listaPagarCompleta = linhasPagar.filter(l =>
-    (catFiltro === 'todas' || l.categoriaNome === catFiltro) && passaStatus(l.status) && passaModo(l.modo) && passaBusca(l.descricao)
+    (catFiltro === 'todas' || l.categoriaNome === catFiltro) && passaStatus(l.status) && passaModo(l.modo) && passaConta(l) && passaBusca(l.descricao)
   );
   const listaReceberCompleta = receberUnificado.filter((l: any) => {
     const catOk = catFiltro === 'todas'
@@ -443,7 +473,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
       : catFiltro === '__plano__'
       ? l.origem === 'plano'
       : l.origem === 'avulso' && l.categoriaNome === catFiltro;
-    return catOk && passaStatus(l.status) && passaModo(l.modo) && passaBusca(l.descricao);
+    return catOk && passaStatus(l.status) && passaModo(l.modo) && passaConta(l) && passaBusca(l.descricao);
   });
 
   const listaCompletaAtual = aba === 'pagar' ? listaPagarCompleta : listaReceberCompleta;
@@ -456,7 +486,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
 
   // Quando algum filtro (categoria ou status) está ativo, recalcula os totais
   // com base na lista já filtrada, em vez do resumo geral do backend.
-  const filtroAtivo = catFiltro !== 'todas' || statusFiltro !== 'todos' || modoFiltro !== 'todos' || buscaDescricao !== '' || periodoTipo === 'personalizado';
+  const filtroAtivo = catFiltro !== 'todas' || statusFiltro !== 'todos' || modoFiltro !== 'todos' || contaFiltro !== 'todas' || buscaDescricao !== '' || periodoTipo === 'personalizado';
   const hoje0h = new Date(new Date().toDateString());
 
   function resumoDaLista(lista: any[]) {
@@ -487,6 +517,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
     if (catFiltro !== 'todas') filtros.push(`Categoria: ${catFiltro === '__plano__' ? 'Mensalidades (Planos)' : catFiltro}`);
     if (statusFiltro !== 'todos') filtros.push(statusFiltro === 'pago' ? (aba === 'pagar' ? 'Só pagos' : 'Só recebidos') : 'Só pendentes');
     if (modoFiltro !== 'todos') filtros.push(`Tipo: ${modoFiltro}`);
+    if (contaFiltro !== 'todas') filtros.push(`Conta: ${contas.find(c => c.id === contaFiltro)?.nome ?? ''}`);
     if (buscaDescricao.trim()) filtros.push(`Busca: "${buscaDescricao.trim()}"`);
     if (aba === 'pagar') filtros.push(modoPagar === 'detalhado' ? 'Cartões detalhados' : 'Cartões agrupados');
 
@@ -511,11 +542,11 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
     setFormLanc({
       modo: 'avulsa', contaBancariaId: contas[0]?.id ?? '', categoriaId: '', categoriaTexto: '',
       descricao: '', valor: '', observacao: '',
-      vencimento: new Date().toISOString().slice(0, 10),
+      vencimento: dataLocalISO(),
       totalParcelas: '2', diaVencimento: '10',
-      tipoParcelamento: 'quantidade', dataFim: new Date().toISOString().slice(0, 10),
-      jaPago: false,
-      dataInicio: new Date().toISOString().slice(0, 10),
+      tipoParcelamento: 'quantidade', dataFim: dataLocalISO(),
+      jaPago: false, formaPagamento: '',
+      dataInicio: dataLocalISO(),
       avisar: true,
     });
     setModalLancamento(true);
@@ -538,7 +569,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
           categoriaId: formLanc.categoriaId || null,
           observacao: formLanc.observacao || null,
           valor: parseFloat(formLanc.valor), vencimento: formLanc.vencimento,
-          jaPago: formLanc.jaPago,
+          jaPago: formLanc.jaPago, formaPagamento: formaDoLancamento(formLanc.jaPago, formLanc.formaPagamento),
           avisar: formLanc.avisar,
         });
       } else if (formLanc.modo === 'parcelada') {
@@ -551,7 +582,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
           totalParcelas: formLanc.tipoParcelamento === 'quantidade' ? (parseInt(formLanc.totalParcelas) || 2) : null,
           dataFim: formLanc.tipoParcelamento === 'dataFim' ? formLanc.dataFim : null,
           primeiroVencimento: formLanc.vencimento,
-          jaPago: formLanc.jaPago,
+          jaPago: formLanc.jaPago, formaPagamento: formaDoLancamento(formLanc.jaPago, formLanc.formaPagamento),
           avisar: formLanc.avisar,
         });
       } else {
@@ -562,7 +593,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
           observacao: formLanc.observacao || null,
           valor: parseFloat(formLanc.valor),
           diaVencimento: parseInt(formLanc.diaVencimento) || 10,
-          jaPago: formLanc.jaPago,
+          jaPago: formLanc.jaPago, formaPagamento: formaDoLancamento(formLanc.jaPago, formLanc.formaPagamento),
           dataInicio: formLanc.dataInicio || null,
           avisar: formLanc.avisar,
         });
@@ -616,6 +647,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
       valor: String(l.valor),
       vencimento: l.vencimento ? l.vencimento.slice(0, 10) : '',
       observacao: l.observacao ?? '',
+      formaPagamento: formaNaEdicao(l),
     });
     api.get<string[]>(`/api/financeiro/lancamentos/descricoes?tipo=${aba}`).then(setDescricoesRecentes).catch(() => {});
   }
@@ -633,14 +665,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
     }
     setSalvandoEdit(true);
     try {
-      await api.put(`/api/financeiro/lancamentos/${editandoLancamento.id}?modo=${modo}`, {
-        descricao: formEdit.descricao.trim(),
-        categoriaId: formEdit.categoriaId || null,
-        contaBancariaId: formEdit.contaBancariaId,
-        valor: parseFloat(formEdit.valor),
-        vencimento: formEdit.vencimento,
-        observacao: formEdit.observacao || null,
-      });
+      await api.put(`/api/financeiro/lancamentos/${editandoLancamento.id}?modo=${modo}`, corpoDaEdicao(formEdit, editandoLancamento));
       await Promise.all([carregarLancamentos(), carregarResumo()]);
       setEditandoLancamento(null);
       sucesso('Lançamento atualizado!');
@@ -717,16 +742,21 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
   }
 
   function abrirFatura(c: Cartao) {
-    const agora = new Date();
-    const ano = agora.getFullYear();
-    const mes = agora.getMonth() + 1;
+    const hoje = mesDeHoje();
     setFaturaAberta(c);
-    setFaturaAno(ano);
-    setFaturaMes(mes);
+    setFaturaAno(hoje.ano);
+    setFaturaMes(hoje.mes);
     setBuscaFatura('');
     setPaginaFatura(1);
-    carregarFatura(c.id, ano, mes);
-    api.get<any>(`/api/financeiro/cartoes/${c.id}/faturas-referencia`).then(setReferenciasFatura).catch(() => {});
+    setReferenciasFatura(null);
+    setCarregandoFatura(true);
+    // Se a fatura que já fechou foi paga, abre direto na fatura EM ABERTO (o que já vai vir para o próximo mês)
+    resolverFaturaInicial(() => api.get<any>(`/api/financeiro/cartoes/${c.id}/faturas-referencia`), hoje).then(({ referencias, alvo }) => {
+      if (referencias) setReferenciasFatura(referencias);
+      setFaturaAno(alvo.ano);
+      setFaturaMes(alvo.mes);
+      carregarFatura(c.id, alvo.ano, alvo.mes);
+    });
   }
 
   function navFaturaMes(delta: number) {
@@ -779,7 +809,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
           diaCompra: diaEscolhido,
         });
       }
-      setFormCompra({ modo: 'avulsa', descricao: '', valor: '', dataCompra: new Date().toISOString().slice(0, 10), categoriaId: '', categoriaTexto: '', totalParcelas: '2', observacao: '' });
+      setFormCompra({ modo: 'avulsa', descricao: '', valor: '', dataCompra: dataLocalISO(), categoriaId: '', categoriaTexto: '', totalParcelas: '2', observacao: '' });
       carregarFatura(faturaAberta.id, faturaAno, faturaMes);
       carregarLancamentos();
       sucesso('Compra lançada!');
@@ -832,10 +862,10 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
   const [modalPagarFatura, setModalPagarFatura] = useState(false);
   const [formPagFatura, setFormPagFatura] = useState({
     modo: 'total' as 'total' | 'parcial' | 'parcelado', valorPago: '', totalParcelas: '3',
-    valorEntrada: '', primeiraParcela: '', contaBancariaId: '', dataPagamento: new Date().toISOString().slice(0, 10),
+    valorEntrada: '', primeiraParcela: '', contaBancariaId: '', dataPagamento: dataLocalISO(),
   });
   const [modalAntecipado, setModalAntecipado] = useState(false);
-  const [formAntecipado, setFormAntecipado] = useState({ valor: '', data: new Date().toISOString().slice(0, 10), contaBancariaId: '', observacao: '' });
+  const [formAntecipado, setFormAntecipado] = useState({ valor: '', data: dataLocalISO(), contaBancariaId: '', observacao: '' });
   const [confirmExcluirAntecipado, setConfirmExcluirAntecipado] = useState<{ id: string; valor: number } | null>(null);
   const [editandoItemCartao, setEditandoItemCartao] = useState<ItemFaturaDetalhe | null>(null);
   const [formEditItemCartao, setFormEditItemCartao] = useState({ descricao: '', valor: '', dataCompra: '', categoriaId: '', observacao: '' });
@@ -857,7 +887,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
   }
 
   function abrirNovoAntecipado() {
-    setFormAntecipado({ valor: '', data: new Date().toISOString().slice(0, 10), contaBancariaId: faturaAberta?.contaBancariaId ?? '', observacao: '' });
+    setFormAntecipado({ valor: '', data: dataLocalISO(), contaBancariaId: faturaAberta?.contaBancariaId ?? '', observacao: '' });
     setModalAntecipado(true);
   }
 
@@ -948,8 +978,8 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
           <button className={periodoTipo === 'mes' ? 'active' : ''} onClick={() => setPeriodoTipo('mes')}>Mês</button>
           <button className={periodoTipo === 'personalizado' ? 'active' : ''} onClick={() => {
             setPeriodoTipo('personalizado');
-            const primeiroDia = new Date(anoRef, mesRef, 1).toISOString().slice(0, 10);
-            const ultimoDia = new Date(anoRef, mesRef + 1, 0).toISOString().slice(0, 10);
+            const primeiroDia = dataLocalISO(new Date(anoRef, mesRef, 1));
+            const ultimoDia = dataLocalISO(new Date(anoRef, mesRef + 1, 0));
             setPeriodoDe(primeiroDia);
             setPeriodoAte(ultimoDia);
           }}>Personalizado</button>
@@ -1086,6 +1116,9 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
         )}
       </div>
 
+      {/* Busca, filtros e paginação: ao rolar a página ficam fixos no topo e só as contas rolam por baixo */}
+      <div ref={barraSentinelaRef} className="fin-barra-sentinela" />
+      <div ref={barraListaRef} className={`fin-barra-lista${barraPresa ? ' presa' : ''}`}>
       {/* Busca, cartões e filtros (abaixo dos cards) */}
       <div className="card fin-filtros-wrap" style={{ padding: 14, marginBottom: 16, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: 12 }}>
         <div className="fin-topbar">
@@ -1125,11 +1158,20 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
             <option value="parcelada">Parcelada</option>
             <option value="fixa">Fixa</option>
           </select>
-          {(catFiltro !== 'todas' || statusFiltro !== 'todos' || modoFiltro !== 'todos' || buscaDescricao !== '' || periodoTipo === 'personalizado') && (
+          {contas.length > 1 && (
+            <select value={contaFiltro} onChange={e => setContaFiltro(e.target.value)} style={{ width: 'auto', minWidth: 150 }}>
+              <option value="todas">Todas as contas</option>
+              {contas.filter(c => c.ativa || c.id === contaFiltro).map(c => (
+                <option key={c.id} value={c.id}>🏦 {c.nome}</option>
+              ))}
+            </select>
+          )}
+          {(catFiltro !== 'todas' || statusFiltro !== 'todos' || modoFiltro !== 'todos' || contaFiltro !== 'todas' || buscaDescricao !== '' || periodoTipo === 'personalizado') && (
             <button className="btn-ghost" style={{ fontSize: 12 }} onClick={() => {
               setCatFiltro('todas');
               setStatusFiltro('todos');
               setModoFiltro('todos');
+              setContaFiltro('todas');
               setBuscaDescricao('');
               setPeriodoTipo('mes');
             }}>
@@ -1172,6 +1214,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
           </div>
         </div>
       )}
+      </div>
 
       {/* Pagar várias: barra com a soma das contas selecionadas */}
       {aba === 'pagar' && selecionando && (
@@ -1190,7 +1233,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
       )}
 
       {/* Lista */}
-      <div ref={listaRef} className="card" style={{ borderLeft: `3px solid ${aba === 'pagar' ? 'var(--red)' : 'var(--green)'}` }}>
+      <div ref={listaRef} className="card fin-lista-corpo" style={{ borderLeft: `3px solid ${aba === 'pagar' ? 'var(--red)' : 'var(--green)'}` }}>
         {carregandoLancamentos || filtrandoLista ? (
           <SkeletonLista />
         ) : aba === 'pagar' ? (
@@ -1201,13 +1244,13 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
               <div className="table-wrap fin-table-desktop">
                 <table>
                   <thead>
-                    <tr>{selecionando && <th style={{ width: 34 }}></th>}<th>Descrição</th><th>Categoria</th><th>Conta</th><th>Vencimento</th><th>Valor</th><th>Status</th><th></th></tr>
+                    <tr>{selecionando && <th style={{ width: 34 }}></th>}<th>Descrição</th><th>Categoria</th><th>Conta</th><th>Vencimento</th><th>Valor</th><th>Forma de pagamento</th><th>Status</th><th></th></tr>
                   </thead>
                   <tbody>
                     {agruparPorData(listaPagar).map(([data, itens]) => (
                       <>
                         <tr key={`grupo-${data}`}>
-                          <td colSpan={selecionando ? 8 : 7} style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)', padding: '8px 12px', background: 'var(--accent-bg)', borderTop: '1px solid var(--accent-border)', borderBottom: '1px solid var(--accent-border)' }}>
+                          <td colSpan={selecionando ? 9 : 8} style={{ fontSize: 12, fontWeight: 700, color: 'var(--accent)', padding: '8px 12px', background: 'var(--accent-bg)', borderTop: '1px solid var(--accent-border)', borderBottom: '1px solid var(--accent-border)' }}>
                             {data !== 'sem-data' ? new Date(data + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' }) : 'Sem data'}
                             <span style={{ fontWeight: 400, color: 'var(--text-3)', marginLeft: 8 }}>
                               {fmt(itens.reduce((s, i) => s + i.valor, 0))}
@@ -1251,11 +1294,14 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
                             {l.vencimento ? new Date(l.vencimento).toLocaleDateString('pt-BR') : '—'}
                             {l.pagoEm && (
                               <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 2 }}>
-                                Pago em {new Date(l.pagoEm).toLocaleDateString('pt-BR')}{l.formaPagamento ? ` · ${rotuloForma(l.formaPagamento)}` : ''}
+                                Pago em {new Date(l.pagoEm).toLocaleDateString('pt-BR')}
                               </div>
                             )}
                           </td>
                           <td style={{ fontWeight: 600 }}>{fmt(l.valor)}</td>
+                          <td>
+                            {l.formaPagamento ? <span className="badge badge-blue">{rotuloForma(l.formaPagamento)}</span> : <span style={{ color: 'var(--text-3)' }}>—</span>}
+                          </td>
                           <td>
                             {ehFinanciada ? <span className="badge badge-blue">Financiada</span>
                               : l.status === 'parcial' ? <span className="badge badge-yellow">Pago parcialmente</span>
@@ -1327,7 +1373,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
                           <div style={{ fontSize: 12, color: 'var(--text-3)' }}>
                             {l.categoriaNome ? <>{iconeCategoria(l.categoriaNome)} {l.categoriaNome}</> : '—'} · {nomeConta(l.contaBancariaId)} · {l.vencimento ? new Date(l.vencimento).toLocaleDateString('pt-BR') : '—'}
                           </div>
-                          {l.pagoEm && <div style={{ fontSize: 11, color: 'var(--text-3)' }}>Pago em {new Date(l.pagoEm).toLocaleDateString('pt-BR')}{l.formaPagamento ? ` · ${rotuloForma(l.formaPagamento)}` : ''}</div>}
+                          {l.pagoEm && <div style={{ fontSize: 11, color: 'var(--text-3)' }}>Pago em {new Date(l.pagoEm).toLocaleDateString('pt-BR')}{l.formaPagamento && <span className="badge badge-blue" style={{ marginLeft: 6 }}>{rotuloForma(l.formaPagamento)}</span>}</div>}
                           {l.numeroParcela && <div style={{ fontSize: 11, color: 'var(--text-3)' }}>Parcela {l.numeroParcela}/{l.totalParcelas}</div>}
                         </div>
                         <span style={{ fontWeight: 600 }}>{fmt(l.valor)}</span>
@@ -1529,9 +1575,10 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
       {/* Modal pagar uma conta */}
       {itemPagar && (
         <PagarLoteModal
-          itens={[{ id: itemPagar.id, descricao: itemPagar.descricao, valor: itemPagar.valor, categoriaNome: itemPagar.categoriaNome, vencimento: itemPagar.vencimento, contaBancariaId: itemPagar.contaBancariaId }]}
+          itens={[paraItemDoLote(itemPagar)]}
           contas={contas as any}
           permitirCartao={itemPagar.modo === 'avulsa'}
+          onEditado={() => { carregarLancamentos(); carregarResumo(); }}
           onClose={() => setItemPagar(null)}
           onConcluido={async msg => {
             setItemPagar(null);
@@ -1544,8 +1591,9 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
       {/* Modal pagar várias contas */}
       {modalLote && (
         <PagarLoteModal
-          itens={itensLote.map(l => ({ id: l.id, descricao: l.descricao, valor: l.valor, categoriaNome: l.categoriaNome, vencimento: l.vencimento }))}
+          itens={itensLote.map(paraItemDoLote)}
           contas={contas as any}
+          onEditado={() => { carregarLancamentos(); carregarResumo(); }}
           onClose={() => setModalLote(false)}
           onConcluido={async msg => {
             setModalLote(false);
@@ -1585,6 +1633,10 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
                   onChange={e => setFormLanc(f => ({ ...f, avisar: e.target.checked }))} />
                 🔔 Me avisar por e-mail no dia do vencimento
               </label>
+              {formLanc.jaPago && (
+                <SeletorFormaPagamento valor={formLanc.formaPagamento} style={{ marginBottom: 14 }}
+                  onChange={v => setFormLanc(f => ({ ...f, formaPagamento: v }))} />
+              )}
               {formLanc.jaPago && (formLanc.modo === 'parcelada' || formLanc.modo === 'fixa') && (
                 <p style={{ fontSize: 11, color: 'var(--text-3)', marginTop: -8, marginBottom: 14 }}>
                   {formLanc.modo === 'parcelada' ? 'Marca só a 1ª parcela como paga.' : 'Marca só este mês como pago.'}
@@ -1816,7 +1868,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
                       {faturaDados.total > 0 && (
                         faturaDados.status === 'pendente'
                           ? <button className="btn-secondary" style={{ fontSize: 12 }} onClick={() => {
-                              setFormPagFatura(f => ({ ...f, contaBancariaId: faturaAberta.contaBancariaId, dataPagamento: new Date().toISOString().slice(0, 10) }));
+                              setFormPagFatura(f => ({ ...f, contaBancariaId: faturaAberta.contaBancariaId, dataPagamento: dataLocalISO() }));
                               setModalPagarFatura(true);
                             }}>Pagar</button>
                           : <button className="btn-ghost" style={{ fontSize: 12 }} onClick={() => pagarFaturaModal('desfazer')}>Desfazer</button>
@@ -1954,6 +2006,8 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
                               )
                             ) : (
                               <div style={{ display: 'flex', gap: 2, flexShrink: 0 }}>
+                                {i.ehJurosRotativo && faturaAberta && <ParcelarSaldoAcao item={i} cartaoNome={faturaAberta.nome} faturaAno={faturaAno} faturaMes={faturaMes}
+                                  onConcluido={() => { void carregarFatura(faturaAberta.id, faturaAno, faturaMes); void carregarLancamentos(); void carregarResumo(); }} />}
                                 <button className="btn-ghost" style={{ padding: 4 }} onClick={() => abrirEditarItemCartao(i)}>✎</button>
                                 <button className="btn-ghost" style={{ padding: 4, color: 'var(--red)' }} onClick={() => setConfirmExcluirItemCartao(i)}><Trash2 size={13} /></button>
                               </div>
@@ -2082,7 +2136,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
                 </div>
                 <div className="form-group">
                   <label className="form-label">Data do pagamento</label>
-                  <input type="date" max={new Date().toISOString().slice(0, 10)} value={formAntecipado.data}
+                  <input type="date" max={dataLocalISO()} value={formAntecipado.data}
                     onChange={e => setFormAntecipado(f => ({ ...f, data: e.target.value }))} />
                 </div>
                 <div className="form-group">
@@ -2150,7 +2204,7 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
               </div>
               <div className="form-group" style={{ marginBottom: 16 }}>
                 <label className="form-label">Data do pagamento</label>
-                <input type="date" max={new Date().toISOString().slice(0, 10)} value={formPagFatura.dataPagamento}
+                <input type="date" max={dataLocalISO()} value={formPagFatura.dataPagamento}
                   onChange={e => setFormPagFatura(f => ({ ...f, dataPagamento: e.target.value }))} />
               </div>
               <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
@@ -2379,6 +2433,9 @@ export function Financeiro({ apenasFatura = false, cartaoParaFatura = null, aoFe
                   <AutocompleteInput value={formEdit.descricao} options={descricoesRecentes}
                     onChange={v => setFormEdit(f => ({ ...f, descricao: v }))} />
                 </div>
+                {contaPaga(editandoLancamento) && (
+                  <SeletorFormaPagamento valor={formEdit.formaPagamento} onChange={v => setFormEdit(f => ({ ...f, formaPagamento: v }))} />
+                )}
                 <div className="form-group">
                   <label className="form-label">Observação</label>
                   <input value={formEdit.observacao} onChange={e => setFormEdit(f => ({ ...f, observacao: e.target.value }))} />

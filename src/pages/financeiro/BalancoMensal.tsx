@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { BarraFixa } from '../../components/BarraFixa';
 import { ChevronLeft, ChevronRight, ArrowLeft, TrendingUp, TrendingDown } from 'lucide-react';
 import { api } from '../../services/api';
 import { destinoVoltarFinanceiro } from '../../utils/navegacao';
@@ -78,40 +79,9 @@ export function BalancoMensal() {
     navigate(`/financeiro?aba=${tipo}&mes=${mesRef + 1}&ano=${anoRef}&categoria=${encodeURIComponent(categoria)}`);
   }
 
-  return (
-    <div className="page" style={{ paddingBottom: 40 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
-        <button className="btn-ghost" onClick={() => navigate(destinoVoltarFinanceiro())} style={{ padding: 8 }}>
-          <ArrowLeft size={18} />
-        </button>
-        <h1 className="page-title" style={{ margin: 0 }}>Balanço mensal</h1>
-      </div>
-
-      {/* Navegação de mês */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, margin: '16px 0' }}>
-        <button className="btn-secondary" onClick={() => navMes(-1)} style={{ padding: '6px 10px' }}><ChevronLeft size={16} /></button>
-        <span style={{ fontWeight: 600, fontSize: 16, textTransform: 'capitalize', minWidth: 140, textAlign: 'center' }}>
-          {MESES[mesRef]} {anoRef}
-        </span>
-        <button className="btn-secondary" onClick={() => navMes(1)} style={{ padding: '6px 10px' }}><ChevronRight size={16} /></button>
-      </div>
-
-      {/* Toggle categoria / desmembrado por cartão / conta */}
-      <div className="cx-tipo-toggle" style={{ marginBottom: 20, maxWidth: 560, marginLeft: 'auto', marginRight: 'auto' }}>
-        <button className={aba === 'categoria' ? 'active' : ''} onClick={() => setAba('categoria')}>Balanço por categoria</button>
-        <button className={aba === 'desmembrado' ? 'active' : ''} onClick={() => setAba('desmembrado')} title="Mostra as compras do cartão dentro de cada categoria">Desmembrado por cartão</button>
-        <button className={aba === 'conta' ? 'active' : ''} onClick={() => setAba('conta')}>Saldo por conta</button>
-      </div>
-
-      {aba !== 'conta' ? (
-        carregando ? (
-          <div className="empty" style={{ display: 'flex', justifyContent: 'center', padding: '40px 0' }}><div className="layout-spinner" /></div>
-        ) : !balanco ? (
-          <div className="empty"><p>Não foi possível carregar o balanço.</p></div>
-        ) : (
-          <>
-            {/* Resumo */}
-            <div className="card" style={{ textAlign: 'center', marginBottom: 20, padding: 20 }}>
+  // O card de resumo fica dentro da barra fixa do topo (junto do título, do mês e das abas)
+  const resumoCard = aba !== 'conta' && !carregando && balanco ? (
+            <div className="card balanco-resumo-fixo" style={{ textAlign: 'center', marginBottom: 20, padding: 20 }}>
               <div style={{ fontSize: 13, color: 'var(--text-3)' }}>Balanço</div>
               <div style={{ fontSize: 32, fontWeight: 700, color: balanco.saldo >= 0 ? 'var(--green)' : 'var(--red)', margin: '6px 0 16px' }}>
                 {balanco.saldo >= 0 ? '+' : '-'}{fmt(Math.abs(balanco.saldo))}
@@ -131,7 +101,46 @@ export function BalancoMensal() {
                 </div>
               </div>
             </div>
+  ) : null;
 
+  return (
+    <div className="page" style={{ paddingBottom: 40 }}>
+      <BarraFixa>
+      <div className="balanco-topo">
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
+        <button className="btn-ghost" onClick={() => navigate(destinoVoltarFinanceiro())} style={{ padding: 8 }}>
+          <ArrowLeft size={18} />
+        </button>
+        <h1 className="page-title" style={{ margin: 0 }}>Balanço mensal</h1>
+      </div>
+
+      {/* Navegação de mês */}
+      <div className="balanco-mes" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, margin: '16px 0' }}>
+        <button className="btn-secondary" onClick={() => navMes(-1)} style={{ padding: '6px 10px' }}><ChevronLeft size={16} /></button>
+        <span style={{ fontWeight: 600, fontSize: 16, textTransform: 'capitalize', minWidth: 140, textAlign: 'center' }}>
+          {MESES[mesRef]} {anoRef}
+        </span>
+        <button className="btn-secondary" onClick={() => navMes(1)} style={{ padding: '6px 10px' }}><ChevronRight size={16} /></button>
+      </div>
+
+      </div>
+
+      {/* Toggle categoria / desmembrado por cartão / conta */}
+      <div className="cx-tipo-toggle balanco-abas" style={{ marginBottom: 20, maxWidth: 560, marginLeft: 'auto', marginRight: 'auto' }}>
+        <button className={aba === 'categoria' ? 'active' : ''} onClick={() => setAba('categoria')}>Balanço por categoria</button>
+        <button className={aba === 'desmembrado' ? 'active' : ''} onClick={() => setAba('desmembrado')} title="Mostra as compras do cartão dentro de cada categoria">Desmembrado por cartão</button>
+        <button className={aba === 'conta' ? 'active' : ''} onClick={() => setAba('conta')}>Saldo por conta</button>
+      </div>
+      {resumoCard}
+      </BarraFixa>
+
+      {aba !== 'conta' ? (
+        carregando ? (
+          <div className="empty" style={{ display: 'flex', justifyContent: 'center', padding: '40px 0' }}><div className="layout-spinner" /></div>
+        ) : !balanco ? (
+          <div className="empty"><p>Não foi possível carregar o balanço.</p></div>
+        ) : (
+          <>
             <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 16 }}>
               <ComparativoCategorias ano={anoRef} mes={mesRef + 1} desmembrar={aba === 'desmembrado'} onSelecionar={(nome, mes, ano) => setDetalhe({ nome, mes, ano })} />
             </div>
