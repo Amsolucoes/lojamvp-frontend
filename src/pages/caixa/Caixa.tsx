@@ -162,6 +162,17 @@ export function Caixa() {
 
   // Carrinho
   const [carrinho, setCarrinho]       = useState<CarrinhoItem[]>([]);
+  // Destaca por um instante a linha do produto recém-adicionado ao carrinho (tema claro)
+  const [itemDestacado, setItemDestacado] = useState<string | null>(null);
+  const destaqueTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  function destacarItem(chave: string) {
+    if (destaqueTimeoutRef.current) clearTimeout(destaqueTimeoutRef.current);
+    setItemDestacado(chave);
+    destaqueTimeoutRef.current = setTimeout(() => setItemDestacado(null), 1500);
+  }
+  useEffect(() => () => {
+    if (destaqueTimeoutRef.current) clearTimeout(destaqueTimeoutRef.current);
+  }, []);
   const [buscaProd, setBuscaProd]     = useState('');
   const [showProd, setShowProd]       = useState(false);
   const [desconto, setDesconto]       = useState(0);
@@ -398,6 +409,7 @@ export function Caixa() {
         unidadeMedida: prod.unidadeMedida,
       } as CarrinhoItem];
     });
+    destacarItem(`prod-${prod.id}-${variacao.id}`);
   }
 
   async function addProduto(prodId: string) {
@@ -572,6 +584,7 @@ export function Caixa() {
       } as CarrinhoItem];
     });
     setModalVariacao(null);
+    destacarItem(`prod-${prodId}-${variacaoId ?? 'sem'}`);
   }
 
   function setQtdFracionada(prodId: string, variacaoId: string | undefined, valor: string) {
@@ -1114,7 +1127,7 @@ export function Caixa() {
                   </thead>
                   <tbody>
                     {carrinho.map(item => (
-                      <tr key={itemKey(item)}>
+                      <tr key={itemKey(item)} className={itemKey(item) === itemDestacado ? 'cx-item-destacado' : undefined}>
                         <td>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                             {item.tipo === 'servico' && <Scissors size={12} style={{ color: 'var(--accent)', flexShrink: 0 }} />}
@@ -1181,7 +1194,7 @@ export function Caixa() {
               {/* Cards — mobile */}
               <div className="cx-cards-mobile">
                 {carrinho.map(item => (
-                  <div key={itemKey(item)} className="cx-item-card">
+                  <div key={itemKey(item)} className={`cx-item-card${itemKey(item) === itemDestacado ? ' cx-item-destacado' : ''}`}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>

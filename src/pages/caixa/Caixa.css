@@ -264,6 +264,14 @@
 }
 .cx-item-card:last-child { border-bottom: none; }
 
+/* Destaca por um instante a linha do produto recém-adicionado ao carrinho — só existe
+   cor de fundo (--row-lancado-bg) no tema claro, então no tema escuro isso não tem efeito. */
+tr.cx-item-destacado,
+.cx-item-card.cx-item-destacado {
+  background: var(--row-lancado-bg);
+  transition: background 1.2s ease-out;
+}
+
 .cx-busca-wrap {
   width: 100%;
 }
