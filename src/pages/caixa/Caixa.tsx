@@ -14,7 +14,6 @@ import { sufixoUnidade } from '../../utils/unidade';
 import { InputMoeda } from '../../components/InputMoeda';
 import './Caixa.css';
 import { dataLocalISO } from '../../utils/data';
-import { useDestaqueTemporario } from '../../hooks/useDestaqueTemporario';
 
 interface VariacaoItem {
   id: string;
@@ -172,8 +171,8 @@ export function Caixa() {
 
   // Carrinho
   const [carrinho, setCarrinho]       = useState<CarrinhoItem[]>([]);
-  // Destaca por um instante a linha do produto recém-adicionado ao carrinho (tema claro)
-  const { chaveDestacada: itemDestacado, destacar: destacarItem } = useDestaqueTemporario();
+  // Destaca a linha do último produto adicionado ao carrinho, até outro ser adicionado (tema claro)
+  const [itemDestacado, setItemDestacado] = useState<string | null>(null);
   const [buscaProd, setBuscaProd]     = useState('');
   const [showProd, setShowProd]       = useState(false);
   const [desconto, setDesconto]       = useState(0);
@@ -410,7 +409,7 @@ export function Caixa() {
         unidadeMedida: prod.unidadeMedida,
       } as CarrinhoItem];
     });
-    destacarItem(`prod-${prod.id}-${variacao.id}`);
+    setItemDestacado(`prod-${prod.id}-${variacao.id}`);
   }
 
   async function addProduto(prodId: string) {
@@ -591,7 +590,7 @@ export function Caixa() {
       } as CarrinhoItem];
     });
     setModalVariacao(null);
-    destacarItem(`prod-${prodId}-${variacaoId ?? 'sem'}`);
+    setItemDestacado(`prod-${prodId}-${variacaoId ?? 'sem'}`);
   }
 
   function setQtdFracionada(prodId: string, variacaoId: string | undefined, valor: string) {
