@@ -475,6 +475,9 @@ input, select, textarea {
   /* Linhas/cards já pagos ou recebidos (verde suave) */
   --row-pago-bg:       rgba(22, 163, 74, 0.13);
   --row-pago-bg-hover: rgba(22, 163, 74, 0.20);
+
+  /* Linha do produto recém-lançado no carrinho do Caixa (destaque temporário) */
+  --row-lancado-bg:    rgba(37, 99, 235, 0.12);
 }
 
 /* Template 1 — Azul */
