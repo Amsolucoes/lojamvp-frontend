@@ -14,6 +14,7 @@ import { sufixoUnidade } from '../../utils/unidade';
 import { InputMoeda } from '../../components/InputMoeda';
 import './Caixa.css';
 import { dataLocalISO } from '../../utils/data';
+import { useDestaqueTemporario } from '../../hooks/useDestaqueTemporario';
 
 interface VariacaoItem {
   id: string;
@@ -172,16 +173,7 @@ export function Caixa() {
   // Carrinho
   const [carrinho, setCarrinho]       = useState<CarrinhoItem[]>([]);
   // Destaca por um instante a linha do produto recém-adicionado ao carrinho (tema claro)
-  const [itemDestacado, setItemDestacado] = useState<string | null>(null);
-  const destaqueTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  function destacarItem(chave: string) {
-    if (destaqueTimeoutRef.current) clearTimeout(destaqueTimeoutRef.current);
-    setItemDestacado(chave);
-    destaqueTimeoutRef.current = setTimeout(() => setItemDestacado(null), 1500);
-  }
-  useEffect(() => () => {
-    if (destaqueTimeoutRef.current) clearTimeout(destaqueTimeoutRef.current);
-  }, []);
+  const { chaveDestacada: itemDestacado, destacar: destacarItem } = useDestaqueTemporario();
   const [buscaProd, setBuscaProd]     = useState('');
   const [showProd, setShowProd]       = useState(false);
   const [desconto, setDesconto]       = useState(0);
