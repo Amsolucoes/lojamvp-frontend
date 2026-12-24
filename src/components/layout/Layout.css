@@ -23,6 +23,8 @@
 @media (max-width: 768px) {
   .layout { flex-direction: column; }
   .layout-main { overflow-y: auto; }
+  /* Sem "puxar para baixo" no celular: a tela não estica nem abre espaço em branco no topo */
+  html, body, #root, .layout-main { overscroll-behavior-y: none; }
 }
 
 @media print {

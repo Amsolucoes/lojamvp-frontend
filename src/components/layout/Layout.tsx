@@ -2,104 +2,10 @@ import { Outlet } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { useApp } from '../../context/AppContext';
 import { useToast } from '../../context/ToastContext';
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useRef } from 'react';
 import { api } from '../../services/api';
 import './Layout.css';
 
-// Puxar a tela pra baixo no topo do scroll recarrega o app — padrão comum em apps mobile
-export function usePullToRefresh(onRefresh: () => void) {
-  const [pull, setPull] = useState(0);
-  const [recarregando, setRecarregando] = useState(false);
-  const [elNode, setElNode] = useState<HTMLElement | null>(null);
-  const startY = useRef(0);
-  const puxando = useRef(false);
-  const pullAtual = useRef(0);
-
-  const setRef = useCallback((node: HTMLElement | null) => {
-    setElNode(node);
-  }, []);
-
-  useEffect(() => {
-    if (!elNode) return;
-    const el = elNode;
-
-    function onTouchStart(e: TouchEvent) {
-      // Impede que esse toque também seja interpretado por um usePullToRefresh
-      // de um contêiner ANCESTRAL (ex: .layout-main por trás do scroll interno
-      // de uma tela como o Financeiro mobile). Sem isso, os dois "ouvintes"
-      // recebem o mesmo toque físico e podem discordar sobre se o usuário
-      // está ou não no topo.
-      e.stopPropagation();
-
-      // Só arma o gesto se o elemento realmente tiver conteúdo próprio pra
-      // rolar — evita que um contêiner "vazio" (sem overflow de verdade)
-      // arme o pull-to-refresh à toa.
-      if (el.scrollTop <= 0 && el.scrollHeight > el.clientHeight) {
-        startY.current = e.touches[0].clientY;
-        puxando.current = true;
-      } else {
-        // Garante que nenhum estado de um gesto anterior (que talvez não tenha
-        // disparado touchend corretamente) sobreviva pra esse novo toque.
-        puxando.current = false;
-        pullAtual.current = 0;
-        setPull(0);
-      }
-    }
-    function onTouchMove(e: TouchEvent) {
-      if (!puxando.current) return;
-      e.stopPropagation();
-      const delta = e.touches[0].clientY - startY.current;
-      if (delta > 0 && el.scrollTop <= 0) {
-        const novoPull = Math.min(delta * 0.5, 90);
-        pullAtual.current = novoPull;
-        setPull(novoPull);
-      } else {
-        puxando.current = false;
-        pullAtual.current = 0;
-        setPull(0);
-      }
-    }
-    function onTouchEnd(e: TouchEvent) {
-      if (!puxando.current) return;
-      e.stopPropagation();
-      puxando.current = false;
-      const disparou = pullAtual.current > 60;
-      pullAtual.current = 0;
-      if (disparou) {
-        setRecarregando(true);
-        setPull(60);
-        onRefresh();
-        setTimeout(() => {
-          setRecarregando(false);
-          setPull(0);
-        }, 600);
-      } else {
-        setPull(0);
-      }
-    }
-
-    function onTouchCancel(e: TouchEvent) {
-      if (!puxando.current) return;
-      e.stopPropagation();
-      puxando.current = false;
-      pullAtual.current = 0;
-      setPull(0);
-    }
-
-    el.addEventListener('touchstart', onTouchStart, { passive: true });
-    el.addEventListener('touchmove', onTouchMove, { passive: true });
-    el.addEventListener('touchend', onTouchEnd);
-    el.addEventListener('touchcancel', onTouchCancel);
-    return () => {
-      el.removeEventListener('touchstart', onTouchStart);
-      el.removeEventListener('touchmove', onTouchMove);
-      el.removeEventListener('touchend', onTouchEnd);
-      el.removeEventListener('touchcancel', onTouchCancel);
-    };
-  }, [elNode, onRefresh]);
-
-  return { pull, recarregando, setRef };
-}
 // Trava o scroll do body sempre que existir algum modal (.modal-overlay) aberto
 // em qualquer tela do sistema — sem precisar mexer em cada modal individualmente.
 function useTravaScrollModal() {
@@ -147,11 +53,6 @@ function useTravaScrollModal() {
 export function Layout() {
   const { loading, erro, recarregar, fase, nomeLoja, temFinanceiro } = useApp();
   const { aviso } = useToast();
-  const { pull, recarregando, setRef } = usePullToRefresh(() => {
-    recarregar(true);
-    window.dispatchEvent(new Event('pullToRefresh'));
-  });
-
   useTravaScrollModal();
 
   useEffect(() => {
@@ -224,24 +125,7 @@ export function Layout() {
   return (
     <div className="layout">
       <Sidebar />
-      <main className="layout-main" ref={setRef} style={{ position: 'relative' }}>
-        {pull > 0 && (
-          <div style={{
-            position: 'absolute', top: 0, left: '50%', transform: `translate(-50%, ${pull - 40}px)`,
-            width: 32, height: 32, borderRadius: '50%',
-            background: 'var(--bg-2)', border: '1px solid var(--border)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            zIndex: 60, boxShadow: 'var(--shadow)',
-            transition: recarregando ? 'none' : 'transform 0.1s',
-          }}>
-            <div style={{
-              width: 16, height: 16, borderRadius: '50%',
-              border: '2px solid var(--border-2)', borderTopColor: 'var(--accent)',
-              animation: recarregando ? 'spin 0.6s linear infinite' : 'none',
-              transform: recarregando ? 'none' : `rotate(${pull * 3}deg)`,
-            }} />
-          </div>
-        )}
+      <main className="layout-main" style={{ position: 'relative' }}>
         <Outlet />
       </main>
     </div>
