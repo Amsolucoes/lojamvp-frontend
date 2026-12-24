@@ -281,10 +281,11 @@ export function FinanceiroMobile() {
     function aoReceberPullToRefresh() {
       if (tela === 'visao') {
         setCarregandoContas(true);
-        Promise.all([
-          api.get<Conta[]>('/api/financeiro/contas').then(setContas).catch(() => {}),
-          api.get<any>(`/api/financeiro/resumo-mensal?ano=${anoBalanco}&mes=${mesBalanco + 1}`).then(setResumo).catch(() => {}),
-        ]).finally(() => setCarregandoContas(false));
+        api.get<Conta[]>('/api/financeiro/contas').then(setContas).catch(() => {}).finally(() => setCarregandoContas(false));
+
+        setCarregandoResumoMes(true);
+        api.get<any>(`/api/financeiro/resumo-mensal?ano=${anoBalanco}&mes=${mesBalanco + 1}`)
+          .then(setResumo).catch(() => {}).finally(() => setCarregandoResumoMes(false));
 
         setCarregandoResumoAnual(true);
         api.get<any[]>(`/api/financeiro/resumo-anual?ano=${anoRef}`).then(setResumoAnual).catch(() => {}).finally(() => setCarregandoResumoAnual(false));
@@ -1022,9 +1023,7 @@ export function FinanceiroMobile() {
 
   useEffect(() => {
     setCarregandoContas(true);
-    Promise.all([
-      api.get<Conta[]>('/api/financeiro/contas').then(setContas).catch(() => {}),
-    ]).finally(() => setCarregandoContas(false));
+    api.get<Conta[]>('/api/financeiro/contas').then(setContas).catch(() => {}).finally(() => setCarregandoContas(false));
   }, []);
 
   // O resumo do topo (saldo, a pagar, a receber) acompanha o mês escolhido
