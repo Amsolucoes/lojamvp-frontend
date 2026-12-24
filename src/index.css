@@ -280,6 +280,18 @@ tbody td {
   justify-content: space-between;
   margin-bottom: 24px;
 }
+/* Botões no topo da página, ao lado do título. Computador: em linha, à direita. Celular: ocupam a largura e ficam centralizados,
+   lado a lado quando cabem (texto sempre numa linha só) ou um embaixo do outro nas telas menores (ex.: iPhone) */
+.page-header-acoes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.page-header-acoes .btn-primary, .page-header-acoes .btn-secondary {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
+}
+.page-header-acoes svg { flex-shrink: 0; }
+@media (max-width: 768px) {
+  .page-header-acoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); width: 100%; justify-content: stretch; }
+  .page-header-acoes .btn-primary, .page-header-acoes .btn-secondary { width: 100%; }
+}
+
 .page-title {
   font-size: 20px;
   font-weight: 600;
