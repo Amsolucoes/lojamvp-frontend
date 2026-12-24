@@ -630,12 +630,12 @@ export function ListaReservasChacara() {
           <h1 className="page-title">Reservas</h1>
           <p className="page-subtitle">Acompanhe e confirme as reservas da chácara</p>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div className="page-header-acoes">
           <button className="btn-secondary" onClick={abrirPerdidas}>
-            <X size={15} style={{ verticalAlign: -2 }} /> Reservas Perdidas
+            <X size={15} /> Reservas Perdidas
           </button>
           <button className="btn-primary" onClick={abrirNova}>
-            <Plus size={15} style={{ verticalAlign: -2 }} /> Nova reserva manual
+            <Plus size={15} /> Nova reserva manual
           </button>
         </div>
       </div>
