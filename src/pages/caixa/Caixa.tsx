@@ -1352,7 +1352,7 @@ export function Caixa() {
         <div className="card cx-section">
           <div className="cx-section-title">Data e origem</div>
           <div className="cx-grid2">
-            <div className="form-group">
+            <div className="form-group cx-campo-data">
               <label className="form-label">Data da venda</label>
               <input type="date" value={dataVenda} max={hojeStr()}
                 onChange={e => setDataVenda(e.target.value)} />

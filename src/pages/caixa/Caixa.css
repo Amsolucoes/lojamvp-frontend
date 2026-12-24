@@ -335,6 +335,13 @@ tr.cx-item-destacado,
 .cx-grid2 .form-label { font-size: 10.5px; margin-bottom: 2px; }
 .cx-grid2 input, .cx-grid2 select { padding: 6px 8px; font-size: 14px; }
 .caixa-right input { padding: 7px 10px; }
+/* Data da venda: no celular ocupa a linha toda, texto em uma linha e alinhado à esquerda (o iOS força 16px e quebrava em 2 linhas) */
+.cx-campo-data input[type="date"] { min-width: 0; }
+@media (max-width: 768px) {
+  .cx-grid2 .cx-campo-data { grid-column: 1 / -1; }
+  .cx-campo-data input[type="date"] { width: 100%; min-height: 40px; text-align: left; white-space: nowrap; display: block; box-sizing: border-box; }
+  .cx-campo-data input[type="date"]::-webkit-date-and-time-value { text-align: left; min-height: 1.2em; }
+}
 
 /* Desconto dentro dos totais */
 .cx-desc-linha { display: flex; align-items: center; gap: 8px; padding: 4px 0 6px; border-bottom: 1px dashed var(--border); margin-bottom: 4px; }
