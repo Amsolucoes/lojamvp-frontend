@@ -18,7 +18,6 @@ import { PrimeirosPassosFinanceiro } from './PrimeirosPassosFinanceiro';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { setMobileShellOverride } from '../../utils/mobileShellOverride';
-import { usePullToRefresh } from '../../components/layout/Layout';
 import { BandeiraBadge, SeletorBandeira } from '../../utils/bandeiras';
 import { BankBadge, SeletorBanco } from '../../utils/bancos';
 import { InputMoeda } from '../../components/InputMoeda';
@@ -29,6 +28,9 @@ import { imprimirLista } from '../../utils/imprimirLista';
 import { ComparativoCategorias } from './ComparativoCategorias';
 import { DetalheCategoriaModal } from './DetalheCategoriaModal';
 import { PlanejamentoCard } from '../../components/PlanejamentoCard';
+import { ResumoDoMesMobile } from './ResumoDoMesMobile';
+import { SaldoPorContaMobile } from './SaldoPorContaMobile';
+import { ProximosVencimentosMobile } from './ProximosVencimentosMobile';
 import { DetalheFatura, FaturaAninhada, faturaComPagamento, faturasSemLinha, agruparComFaturas, BarraCartoes, filtrarOrdenarCartoes, faturaFoiPaga, FaturaMes, OrdemCartoes } from './FaturasDoMes';
 import { contemTexto, normalizarTexto, rotuloMesAno, erroCategoria } from '../../utils/texto';
 import { SkeletonLista, EstadoVazio } from '../../components/Skeleton';
@@ -118,9 +120,6 @@ export function FinanceiroMobile() {
   const { sucesso, erro } = useToast();
   const { nomeLoja } = useApp();
   const [menuAberto, setMenuAberto] = useState(false);
-  const { pull, recarregando, setRef } = usePullToRefresh(() => {
-    window.dispatchEvent(new Event('pullToRefresh'));
-  });
   const [tela, setTela] = useState<'visao' | 'pagar' | 'receber' | 'cartoes' | 'contas' | 'conciliacao'>('visao');
   const [linhasPagar, setLinhasPagar] = useState<LinhaPagar[]>([]);
   const [carregandoPagar, setCarregandoPagar] = useState(true);
@@ -212,6 +211,7 @@ export function FinanceiroMobile() {
   const [faturasErro, setFaturasErro] = useState(false);
   // Resumo oficial do mês (mesmo cálculo do Resumo do ano e do Balanço) para os totais de Contas a pagar
   const [resumoPagarMes, setResumoPagarMes] = useState<any>(null);
+  const [carregandoResumoMes, setCarregandoResumoMes] = useState(true);
   const [buscaCartao, setBuscaCartao] = useState('');
   const [ordemCartoes, setOrdemCartoes] = useState<OrdemCartoes>('asc');
   const [carregandoListaCartoes, setCarregandoListaCartoes] = useState(true);
@@ -281,10 +281,11 @@ export function FinanceiroMobile() {
     function aoReceberPullToRefresh() {
       if (tela === 'visao') {
         setCarregandoContas(true);
-        Promise.all([
-          api.get<Conta[]>('/api/financeiro/contas').then(setContas).catch(() => {}),
-          api.get<any>(`/api/financeiro/resumo-mensal?ano=${anoRef}&mes=${new Date().getMonth() + 1}`).then(setResumo).catch(() => {}),
-        ]).finally(() => setCarregandoContas(false));
+        api.get<Conta[]>('/api/financeiro/contas').then(setContas).catch(() => {}).finally(() => setCarregandoContas(false));
+
+        setCarregandoResumoMes(true);
+        api.get<any>(`/api/financeiro/resumo-mensal?ano=${anoBalanco}&mes=${mesBalanco + 1}`)
+          .then(setResumo).catch(() => {}).finally(() => setCarregandoResumoMes(false));
 
         setCarregandoResumoAnual(true);
         api.get<any[]>(`/api/financeiro/resumo-anual?ano=${anoRef}`).then(setResumoAnual).catch(() => {}).finally(() => setCarregandoResumoAnual(false));
@@ -1022,11 +1023,15 @@ export function FinanceiroMobile() {
 
   useEffect(() => {
     setCarregandoContas(true);
-    Promise.all([
-      api.get<Conta[]>('/api/financeiro/contas').then(setContas).catch(() => {}),
-      api.get<any>(`/api/financeiro/resumo-mensal?ano=${anoRef}&mes=${new Date().getMonth() + 1}`).then(setResumo).catch(() => {}),
-    ]).finally(() => setCarregandoContas(false));
+    api.get<Conta[]>('/api/financeiro/contas').then(setContas).catch(() => {}).finally(() => setCarregandoContas(false));
   }, []);
+
+  // O resumo do topo (saldo, a pagar, a receber) acompanha o mês escolhido
+  useEffect(() => {
+    setCarregandoResumoMes(true);
+    api.get<any>(`/api/financeiro/resumo-mensal?ano=${anoBalanco}&mes=${mesBalanco + 1}`)
+      .then(setResumo).catch(() => {}).finally(() => setCarregandoResumoMes(false));
+  }, [anoBalanco, mesBalanco]);
 
   useEffect(() => {
     setCarregandoResumoAnual(true);
@@ -1044,11 +1049,11 @@ export function FinanceiroMobile() {
       .then(setBalanco).catch(() => setBalanco(null)).finally(() => setCarregandoBalanco(false));
   }, [anoBalanco, mesBalanco]);
 
-  function navMesBalanco(delta: number) {
-    let nm = mesBalanco + delta, na = anoBalanco;
-    if (nm < 0) { nm = 11; na--; }
-    if (nm > 11) { nm = 0; na++; }
-    setMesBalanco(nm); setAnoBalanco(na);
+  // Toque nos blocos A pagar / A receber do topo: abre a tela já no mês escolhido
+  function abrirDoMes(tipo: 'pagar' | 'receber') {
+    if (tipo === 'pagar') { setMesPagar(mesBalanco); setAnoPagar(anoBalanco); }
+    else { setMesReceber(mesBalanco); setAnoReceber(anoBalanco); }
+    setTela(tipo);
   }
 
   function carregarCategoriasTodas() {
@@ -1117,22 +1122,12 @@ export function FinanceiroMobile() {
   }
 
   const saldoTotal = contas.filter(c => c.ativa).reduce((s, c) => s + c.saldoAtual, 0);
-  const pagarAberto = (resumo?.pagar.totalPendente ?? 0) + (resumo?.pagar.totalVencido ?? 0);
-  const receberAberto = (resumo?.receber.totalPendente ?? 0) + (resumo?.receber.totalVencido ?? 0);
-  const vencidoPagarValor = resumo?.pagar.totalVencido ?? 0;
-  const vencidoPagarQtd = resumo?.pagar.qtdVencido ?? 0;
-  const vencidoReceberValor = resumo?.receber.totalVencido ?? 0;
-  const vencidoReceberQtd = resumo?.receber.qtdVencido ?? 0;
-  const totalVencidoQtd = vencidoPagarQtd + vencidoReceberQtd;
-
   const anoPago = resumoAnual.reduce((s, m) => s + m.pagar, 0);
   const anoRecebido = resumoAnual.reduce((s, m) => s + m.receber, 0);
   const anoSaldo = anoRecebido - anoPago;
   const temPagoAnual = resumoAnual.some(m => m.pagarPago !== undefined);
   const anoDespesaPaga = resumoAnual.reduce((s, m) => s + (m.pagarPago ?? 0), 0);
   const anoDespesaAberta = resumoAnual.reduce((s, m) => s + (m.pagarAberto ?? 0), 0);
-
-  const proximos = alertas.slice(0, 4);
 
   function irPara(destino: typeof ABAS[number]['key']) {
     setTela(destino);
@@ -1154,111 +1149,33 @@ export function FinanceiroMobile() {
         </div>
       </div>
 
-      <div className="fm-content" ref={setRef} style={{ position: 'relative' }}>
+      <div className="fm-content" style={{ position: 'relative' }}>
         {tela === 'visao' && <PrimeirosPassosFinanceiro onAtualizado={() => { recarregarContas(); }} />}
-        {pull > 0 && (
-          <div style={{
-            position: 'absolute', top: 0, left: '50%', transform: `translate(-50%, ${pull - 40}px)`,
-            width: 32, height: 32, borderRadius: '50%',
-            background: 'var(--bg-2)', border: '1px solid var(--border)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            zIndex: 60, boxShadow: 'var(--shadow)',
-            transition: recarregando ? 'none' : 'transform 0.1s',
-          }}>
-            <div style={{
-              width: 16, height: 16, borderRadius: '50%',
-              border: '2px solid var(--border-2)', borderTopColor: 'var(--accent)',
-              animation: recarregando ? 'spin 0.6s linear infinite' : 'none',
-              transform: recarregando ? 'none' : `rotate(${pull * 3}deg)`,
-            }} />
-          </div>
-        )}
       {tela === 'visao' && (
       <>
-        <div className="card fm-card">
-          <div className="fm-card-kicker">Saldo por conta</div>
-          {carregandoContas ? (
-            <div style={{ display: 'flex', justifyContent: 'center', padding: '16px 0' }}><div className="layout-spinner" style={{ width: 22, height: 22 }} /></div>
-          ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
-            {contas.filter(c => c.ativa).map(c => (
-              <div key={c.id}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13 }}>
-                  <span style={{ color: 'var(--text-2)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <BankBadge bancoId={c.banco} tamanho={16} /> {c.nome}
-                  </span>
-                  <strong style={{ color: c.saldoAtual > 0 ? 'var(--green)' : c.saldoAtual < 0 ? 'var(--red)' : 'var(--text-1)' }}>{fmt(c.saldoAtual)}</strong>
-                </div>
-                {c.limite > 0 && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginTop: 2, paddingLeft: 22 }}>
-                    <span style={{ color: 'var(--text-3)' }}>Cheque especial</span>
-                    <span style={{ color: 'var(--text-2)' }}>
-                      {fmt(Math.max(0, c.limite - Math.abs(Math.min(0, c.saldoAtual))))} / {fmt(c.limite)}
-                    </span>
-                  </div>
-                )}
-              </div>
-            ))}
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginTop: 4, paddingTop: 8, borderTop: '1px solid var(--border)' }}>
-              <span style={{ color: 'var(--text-3)' }}>Total</span>
-              <strong style={{ color: saldoTotal > 0 ? 'var(--green)' : saldoTotal < 0 ? 'var(--red)' : 'var(--text-1)' }}>{fmt(saldoTotal)}</strong>
-            </div>
-          </div>
-          )}
+        <ResumoDoMesMobile
+          mes={mesBalanco} ano={anoBalanco} resumo={resumo} carregando={carregandoResumoMes}
+          onMudarMes={(m, a) => { setMesBalanco(m); setAnoBalanco(a); }}
+          onAbrir={abrirDoMes}
+        />
+
+        <div style={{ marginTop: 16 }}>
+          <ProximosVencimentosMobile alertas={alertas} carregando={carregandoAlertas} />
         </div>
 
-        {carregandoContas ? (
-          <div className="card fm-card" style={{ margin: '14px 0', display: 'flex', justifyContent: 'center', padding: 20 }}><div className="layout-spinner" /></div>
-        ) : (
-        <>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, margin: '14px 0' }}>
-          <div className="card fm-card">
-            <div className="fm-card-kicker">A pagar</div>
-            <div className="fm-valor-destaque" style={{ color: 'var(--red)' }}>{fmt(pagarAberto)}</div>
-            <div className="fm-card-meta">{resumo?.pagar.qtdPendente ?? 0} lançamento(s)</div>
-          </div>
-          <div className="card fm-card">
-            <div className="fm-card-kicker">A receber</div>
-            <div className="fm-valor-destaque" style={{ color: 'var(--green)' }}>{fmt(receberAberto)}</div>
-            <div className="fm-card-meta">{resumo?.receber.qtdPendente ?? 0} lançamento(s)</div>
-          </div>
+        <div style={{ marginBottom: 14 }}>
+          <SaldoPorContaMobile contas={contas} carregando={carregandoContas} />
         </div>
-
-        {totalVencidoQtd > 0 && (
-          <div className="card fm-card" style={{ borderColor: 'rgba(248,113,113,0.4)', marginBottom: 14 }}>
-            <div className="fm-card-kicker" style={{ marginBottom: 8 }}>Vencidos</div>
-            {vencidoPagarQtd > 0 && (
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: vencidoReceberQtd > 0 ? 6 : 0 }}>
-                <span style={{ fontSize: 13, color: 'var(--text-2)' }}>A pagar ({vencidoPagarQtd})</span>
-                <span className="badge badge-red">{fmt(vencidoPagarValor)}</span>
-              </div>
-            )}
-            {vencidoReceberQtd > 0 && (
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: 13, color: 'var(--text-2)' }}>A receber ({vencidoReceberQtd})</span>
-                <span className="badge badge-red">{fmt(vencidoReceberValor)}</span>
-              </div>
-            )}
-          </div>
-        )}
-        </>
-        )}
 
         <PlanejamentoCard compacto />
 
         <div className="card fm-card" style={{ marginBottom: 18 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div className="fm-card-kicker">Balanço mensal</div>
+            <div className="fm-card-kicker">Balanço · {MESES[mesBalanco]} {anoBalanco}</div>
             <button className="fm-link-btn" onClick={() => navigate('/financeiro/balanco')}>Ver completo ›</button>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, margin: '10px 0' }}>
-            <button className="btn-secondary" onClick={() => navMesBalanco(-1)} style={{ padding: '4px 8px' }}><ChevronLeft size={14} /></button>
-            <span style={{ fontWeight: 600, fontSize: 13, textTransform: 'capitalize' }}>{MESES[mesBalanco]} {anoBalanco}</span>
-            <button className="btn-secondary" onClick={() => navMesBalanco(1)} style={{ padding: '4px 8px' }}><ChevronRight size={14} /></button>
-          </div>
-
-          <div className="cx-tipo-toggle" style={{ marginBottom: 10 }}>
+          <div className="cx-tipo-toggle" style={{ margin: '10px 0' }}>
             <button className={abaBalanco === 'categoria' ? 'active' : ''} onClick={() => setAbaBalanco('categoria')}>Por categoria</button>
             <button className={abaBalanco === 'desmembrado' ? 'active' : ''} onClick={() => setAbaBalanco('desmembrado')}>Com cartão aberto</button>
             <button className={abaBalanco === 'conta' ? 'active' : ''} onClick={() => setAbaBalanco('conta')}>Saldo por conta</button>
@@ -1413,26 +1330,6 @@ export function FinanceiroMobile() {
           )}
         </div>
 
-        <h3 className="fm-secao-titulo">Próximos vencimentos</h3>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 20 }}>
-          {carregandoAlertas ? (
-            <div style={{ display: 'flex', justifyContent: 'center', padding: '10px 0' }}><div className="layout-spinner" style={{ width: 22, height: 22 }} /></div>
-          ) : proximos.length === 0 ? (
-            <p style={{ fontSize: 13, color: 'var(--text-3)' }}>Nada vencendo nos próximos dias.</p>
-          ) : proximos.map(p => (
-            <div key={p.id} className="card fm-card-linha">
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13.5, color: 'var(--text-1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.descricao}</div>
-                <div style={{ fontSize: 11.5, color: 'var(--text-3)', marginTop: 2 }}>
-                  {new Date(p.vencimento).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })}
-                </div>
-              </div>
-              <div style={{ fontSize: 14, color: p.tipo === 'pagar' ? 'var(--red)' : 'var(--green)', whiteSpace: 'nowrap' }}>
-                {fmt(p.valor)}
-              </div>
-            </div>
-          ))}
-        </div>
       </>
       )}
 

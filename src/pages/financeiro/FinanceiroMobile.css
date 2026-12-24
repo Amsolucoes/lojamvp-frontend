@@ -134,3 +134,20 @@ input[type="date"] {
   transition: opacity 0.15s;
 }
 .fm-fab-flutuante:hover, .fm-fab-flutuante:active, .fm-fab-flutuante:focus-visible { opacity: 1; }
+
+/* ── Topo da tela inicial: mês, saldo do mês, a pagar e a receber ── */
+.fm-hero { padding: 14px; text-align: center; }
+.fm-hero-mes { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fm-hero-mes span { font-size: 15px; font-weight: 650; }
+.fm-hero-mes button { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border); background: var(--bg-3); color: var(--text-2); cursor: pointer; padding: 0; }
+.fm-hero-rotulo { margin-top: 12px; font-size: 11px; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.06em; }
+.fm-hero-saldo { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; margin-top: 2px; }
+.fm-hero-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.fm-hero-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-3); cursor: pointer; font-family: inherit; color: var(--text-1); }
+.fm-hero-tile-rotulo { font-size: 11px; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.05em; }
+.fm-hero-tile strong { font-size: 17px; font-weight: 650; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fm-hero-tile small { font-size: 11px; color: var(--text-3); }
+.fm-hero-tile-pagar strong { color: var(--red); }
+.fm-hero-tile-receber strong { color: var(--green); }
+.fm-hero-vencidos { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.fm-hero-vencidos button { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(248,113,113,0.4); background: rgba(248,113,113,0.08); color: var(--red); font-size: 12.5px; font-weight: 600; font-family: inherit; cursor: pointer; }
