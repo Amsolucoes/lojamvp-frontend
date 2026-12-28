@@ -12,6 +12,27 @@ export interface MovimentacaoConta {
 export interface PaginaMovimentacoes {
   total: number;
   itens: MovimentacaoConta[];
+  totalEntradas?: number;   // do mês/filtro inteiro, não só da página
+  totalSaidas?: number;
+}
+
+/** Mês filtrado (mes 0-11). `null` = todas as movimentações. */
+export interface PeriodoMovimentacoes { mes: number; ano: number; }
+
+/** O mês de referência inicial: sempre o mês de hoje. */
+export function mesDeReferencia(hoje: Date = new Date()): PeriodoMovimentacoes {
+  return { mes: hoje.getMonth(), ano: hoje.getFullYear() };
+}
+
+export function mesmoPeriodo(a: PeriodoMovimentacoes | null, b: PeriodoMovimentacoes | null): boolean {
+  if (a === null || b === null) return a === b;
+  return a.mes === b.mes && a.ano === b.ano;
+}
+
+/** Endereço da consulta: com período manda ano e mês (1-12) juntos; sem período traz tudo. */
+export function urlDeMovimentacoes(contaId: string, periodo: PeriodoMovimentacoes | null, pagina: number, porPagina: number): string {
+  const filtro = periodo ? `&ano=${periodo.ano}&mes=${periodo.mes + 1}` : '';
+  return `/api/financeiro/contas/${contaId}/movimentacoes?pagina=${pagina}&porPagina=${porPagina}${filtro}`;
 }
 
 /** Nome curto do tipo de movimentação, para a lista. */

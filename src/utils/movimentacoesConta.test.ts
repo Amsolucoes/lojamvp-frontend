@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { corDaMovimentacao, erroDaTransferencia, juntarPaginas, rotuloDaMovimentacao, tituloDaMovimentacao, type MovimentacaoConta } from './movimentacoesConta';
+import { corDaMovimentacao, erroDaTransferencia, juntarPaginas, mesDeReferencia, mesmoPeriodo, rotuloDaMovimentacao, tituloDaMovimentacao, urlDeMovimentacoes, type MovimentacaoConta } from './movimentacoesConta';
 
 const mov = (id: string, over: Partial<MovimentacaoConta> = {}): MovimentacaoConta => ({ id, data: '2026-12-20T12:00:00Z', tipo: 'entrada', valor: 10, descricao: null, transferencia: false, ...over });
 
@@ -68,5 +68,39 @@ describe('erroDaTransferencia', () => {
   });
   it('hoje é aceito', () => {
     expect(erroDaTransferencia({ ...ok, data: hoje }, hoje, true)).toBeNull();
+  });
+});
+
+describe('mesDeReferencia', () => {
+  it('é o mês de hoje (mês 0-11)', () => {
+    expect(mesDeReferencia(new Date(2026, 11, 28))).toEqual({ mes: 11, ano: 2026 });
+    expect(mesDeReferencia(new Date(2027, 0, 1))).toEqual({ mes: 0, ano: 2027 });
+  });
+  it('sem argumento usa a data atual', () => {
+    const agora = new Date();
+    expect(mesDeReferencia()).toEqual({ mes: agora.getMonth(), ano: agora.getFullYear() });
+  });
+});
+
+describe('mesmoPeriodo', () => {
+  it('compara mês e ano', () => {
+    expect(mesmoPeriodo({ mes: 5, ano: 2026 }, { mes: 5, ano: 2026 })).toBe(true);
+    expect(mesmoPeriodo({ mes: 5, ano: 2026 }, { mes: 6, ano: 2026 })).toBe(false);
+    expect(mesmoPeriodo({ mes: 5, ano: 2026 }, { mes: 5, ano: 2025 })).toBe(false);
+  });
+  it('"todos" (null) só é igual a "todos"', () => {
+    expect(mesmoPeriodo(null, null)).toBe(true);
+    expect(mesmoPeriodo(null, { mes: 0, ano: 2026 })).toBe(false);
+    expect(mesmoPeriodo({ mes: 0, ano: 2026 }, null)).toBe(false);
+  });
+});
+
+describe('urlDeMovimentacoes', () => {
+  it('com período manda ano e mês de 1 a 12', () => {
+    expect(urlDeMovimentacoes('c1', { mes: 11, ano: 2026 }, 2, 30)).toBe('/api/financeiro/contas/c1/movimentacoes?pagina=2&porPagina=30&ano=2026&mes=12');
+    expect(urlDeMovimentacoes('c1', { mes: 0, ano: 2027 }, 1, 30)).toContain('&ano=2027&mes=1');
+  });
+  it('sem período não manda filtro', () => {
+    expect(urlDeMovimentacoes('c1', null, 1, 30)).toBe('/api/financeiro/contas/c1/movimentacoes?pagina=1&porPagina=30');
   });
 });
