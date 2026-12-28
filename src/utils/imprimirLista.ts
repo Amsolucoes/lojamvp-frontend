@@ -25,6 +25,39 @@ function esc(t: string | null | undefined): string {
   return (t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+const CSS_BARRA_APP = `
+  .barra-app { position: sticky; top: 0; z-index: 10; display: flex; gap: 8px; padding: 10px 12px; background: #fff; border-bottom: 1px solid #d0d3de; }
+  .barra-app button { flex: 1; font: 600 14px Arial, Helvetica, sans-serif; padding: 11px 10px; border-radius: 8px; border: 1px solid #d0d3de; background: #f4f5f9; color: #1a1d29; }
+  .barra-app button.principal { background: #1a1d29; color: #fff; border-color: #1a1d29; }
+  .rolagem-tabela { overflow-x: auto; }
+  @media screen { body > :not(.barra-app):not(script) { margin-left: 12px; margin-right: 12px; } body > h1 { margin-top: 12px; } }
+  @media print { .barra-app { display: none; } }
+`;
+
+/** Escapa um texto para ir dentro de aspas simples de um script inline. */
+function paraScript(t: string): string {
+  return t.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/</g, '\\x3c').replace(/>/g, '\\x3e').replace(/\n|\r/g, '');
+}
+
+/**
+ * Versão do relatório para a aba que abre no celular: barra no topo com "Voltar" e "Imprimir / Salvar PDF"
+ * (a barra não sai na impressão) e impressão automática ao abrir. Sem a barra, nessa aba não há como voltar ao app.
+ */
+export function htmlParaCelular(html: string, origem: string): string {
+  const barra = `<div class="barra-app"><button type="button" onclick="voltar()">← Voltar</button><button type="button" class="principal" onclick="window.print()">Imprimir / Salvar PDF</button></div>`;
+  const script = `<script>
+function voltar(){ if (window.opener) { window.close(); } setTimeout(function(){ if (!window.closed) { location.href='${paraScript(origem)}/'; } }, 250); }
+window.addEventListener("load",function(){setTimeout(function(){window.print()},400)});
+</script>`;
+  return html
+    .replace('<meta charset="utf-8" />', '<meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />')
+    .replace('</style>', `${CSS_BARRA_APP}</style>`)
+    .replace('<table>', '<div class="rolagem-tabela"><table>')
+    .replace('</table>', '</table></div>')
+    .replace('<body>', `<body>${barra}`)
+    .replace('</body>', `${script}</body>`);
+}
+
 export function imprimirLista({ tipo, loja, periodo, filtros, linhas }: Opcoes) {
   const hoje0h = new Date(new Date().toDateString());
   const rotuloPago = tipo === 'pagar' ? 'Pago' : 'Recebido';
@@ -107,7 +140,7 @@ export function imprimirLista({ tipo, loja, periodo, filtros, linhas }: Opcoes) 
   const ehCelular = window.matchMedia('(max-width: 768px)').matches || /android|iphone|ipad|ipod/i.test(navigator.userAgent);
 
   if (ehCelular) {
-    const comImpressao = html.replace('</body>', '<script>window.addEventListener("load",function(){setTimeout(function(){window.print()},400)})</script></body>');
+    const comImpressao = htmlParaCelular(html, window.location.origin);
     const aba = window.open('', '_blank');
     if (aba) {
       aba.document.open();
