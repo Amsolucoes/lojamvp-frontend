@@ -264,13 +264,17 @@ export function ListaReservasChacara() {
   const [formAvaliarCliente, setFormAvaliarCliente] = useState({ nota: 0, comentario: '' });
   const [salvandoAvaliacaoCliente, setSalvandoAvaliacaoCliente] = useState(false);
 
-  function copiarLinkAvaliacao(r: Reserva) {
+  async function copiarLinkAvaliacao(r: Reserva) {
     if (!slugLoja) {
       toastErro('Configure o link (slug) da chácara em Configurações antes de usar isso.');
       return;
     }
-    navigator.clipboard.writeText(linkDeAvaliacao(slugLoja, r.id));
-    sucesso('Link de avaliação copiado!');
+    try {
+      await navigator.clipboard.writeText(linkDeAvaliacao(slugLoja, r.id));
+      sucesso('Link de avaliação copiado!');
+    } catch {
+      toastErro('Não consegui copiar o link. Copie manualmente: ' + linkDeAvaliacao(slugLoja, r.id));
+    }
   }
 
   function abrirAvaliarCliente(r: Reserva) {
@@ -736,7 +740,7 @@ export function ListaReservasChacara() {
                   </div>
                 </div>
 
-                <AvaliacaoDaEstadia avaliacao={r.avaliacaoChacara} status={r.status} dataFim={r.dataFim} hoje={dataLocalISO()} onCopiarLink={() => copiarLinkAvaliacao(r)} />
+                <AvaliacaoDaEstadia avaliacao={r.avaliacaoChacara} status={r.status} dataFim={r.dataFim} hoje={dataLocalISO()} onCopiarLink={() => { void copiarLinkAvaliacao(r); }} />
 
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border)', flexWrap: 'wrap', gap: 10 }}>
                   <div style={{ fontSize: 12, color: 'var(--text-3)', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
@@ -784,7 +788,7 @@ export function ListaReservasChacara() {
                     </button>
                     {r.status === 'confirmada' && (
                       <button className="btn-ghost" title="Copiar link de avaliação da chácara"
-                        onClick={() => copiarLinkAvaliacao(r)}>
+                        onClick={() => { void copiarLinkAvaliacao(r); }}>
                         <Send size={14} />
                       </button>
                     )}
