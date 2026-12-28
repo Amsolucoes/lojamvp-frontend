@@ -5,6 +5,9 @@ import { useToast } from '../../context/ToastContext';
 import { formatarTelefone, formatarCpf, formatarCep, buscarEnderecoEstruturado } from '../../utils/mascaras';
 import { InputMoeda } from '../../components/InputMoeda';
 import { contemTexto } from '../../utils/texto';
+import { AvaliacaoDaEstadia } from './AvaliacaoDaEstadia';
+import { linkDeAvaliacao, type AvaliacaoDaEstadia as AvaliacaoDaEstadiaDados } from '../../utils/avaliacaoChacara';
+import { dataLocalISO } from '../../utils/data';
 
 type Reserva = {
   id: number;
@@ -32,6 +35,7 @@ type Reserva = {
   notaCliente: number | null;
   comentarioCliente: string | null;
   motivoCancelamento: string | null;
+  avaliacaoChacara?: AvaliacaoDaEstadiaDados | null;
 };
 
 function fmt(n: number) {
@@ -259,6 +263,15 @@ export function ListaReservasChacara() {
   const [modalAvaliarCliente, setModalAvaliarCliente] = useState<Reserva | null>(null);
   const [formAvaliarCliente, setFormAvaliarCliente] = useState({ nota: 0, comentario: '' });
   const [salvandoAvaliacaoCliente, setSalvandoAvaliacaoCliente] = useState(false);
+
+  function copiarLinkAvaliacao(r: Reserva) {
+    if (!slugLoja) {
+      toastErro('Configure o link (slug) da chácara em Configurações antes de usar isso.');
+      return;
+    }
+    navigator.clipboard.writeText(linkDeAvaliacao(slugLoja, r.id));
+    sucesso('Link de avaliação copiado!');
+  }
 
   function abrirAvaliarCliente(r: Reserva) {
     setFormAvaliarCliente({ nota: r.notaCliente ?? 0, comentario: r.comentarioCliente ?? '' });
@@ -723,6 +736,8 @@ export function ListaReservasChacara() {
                   </div>
                 </div>
 
+                <AvaliacaoDaEstadia avaliacao={r.avaliacaoChacara} status={r.status} dataFim={r.dataFim} hoje={dataLocalISO()} onCopiarLink={() => copiarLinkAvaliacao(r)} />
+
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border)', flexWrap: 'wrap', gap: 10 }}>
                   <div style={{ fontSize: 12, color: 'var(--text-3)', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                     <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -769,14 +784,7 @@ export function ListaReservasChacara() {
                     </button>
                     {r.status === 'confirmada' && (
                       <button className="btn-ghost" title="Copiar link de avaliação da chácara"
-                        onClick={() => {
-                          if (!slugLoja) {
-                            toastErro('Configure o link (slug) da chácara em Configurações antes de usar isso.');
-                            return;
-                          }
-                          navigator.clipboard.writeText(`https://app.aldevsoftware.com.br/chacara-site/${slugLoja}/avaliar/${r.id}`);
-                          sucesso('Link de avaliação copiado!');
-                        }}>
+                        onClick={() => copiarLinkAvaliacao(r)}>
                         <Send size={14} />
                       </button>
                     )}
