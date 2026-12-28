@@ -722,3 +722,9 @@ tbody tr.fin-row-pago-neutro td:first-child { box-shadow: inset 3px 0 0 var(--ro
 @media (max-width: 768px) {
   .avaliacao-estadia-pendente .btn-secondary { width: 100%; justify-content: center; }
 }
+.avaliacao-estadia-site { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.avaliacao-estadia-oculta { font-size: 11.5px; font-weight: 600; color: var(--yellow, #d97706); background: rgba(217,119,6,0.12); padding: 2px 8px; border-radius: 10px; }
+.avaliacao-estadia-site .btn-secondary { font-size: 12px; padding: 5px 10px; }
+@media (max-width: 768px) {
+  .avaliacao-estadia-site { justify-content: space-between; }
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { estadiaJaTerminou, estrelas, linkDeAvaliacao } from './avaliacaoChacara';
+import { comOcultaNoSite, estadiaJaTerminou, estrelas, linkDeAvaliacao, type AvaliacaoDaEstadia } from './avaliacaoChacara';
 
 describe('estrelas', () => {
   it('sempre 5 posições', () => {
@@ -28,5 +28,25 @@ describe('estadiaJaTerminou', () => {
 describe('linkDeAvaliacao', () => {
   it('monta o link público da reserva', () => {
     expect(linkDeAvaliacao('minha-chacara', 42)).toBe('https://app.aldevsoftware.com.br/chacara-site/minha-chacara/avaliar/42');
+  });
+});
+
+describe('comOcultaNoSite', () => {
+  const av: AvaliacaoDaEstadia = { nota: 5, comentario: 'ótimo', criadoEm: '2026-12-26T10:00:00' };
+  const lista: { id: number; avaliacaoChacara: AvaliacaoDaEstadia | null }[] = [{ id: 1, avaliacaoChacara: av }, { id: 2, avaliacaoChacara: av }, { id: 3, avaliacaoChacara: null }];
+
+  it('marca só a reserva pedida e não mexe nas outras nem na lista original', () => {
+    const nova = comOcultaNoSite(lista, 2, true);
+    expect(nova[1].avaliacaoChacara?.ocultaNoSite).toBe(true);
+    expect(nova[0].avaliacaoChacara?.ocultaNoSite).toBeUndefined();
+    expect(lista[1].avaliacaoChacara?.ocultaNoSite).toBeUndefined();
+  });
+  it('volta a mostrar', () => {
+    const oculta = comOcultaNoSite(lista, 1, true);
+    expect(comOcultaNoSite(oculta, 1, false)[0].avaliacaoChacara?.ocultaNoSite).toBe(false);
+  });
+  it('reserva sem avaliação ou id inexistente fica igual', () => {
+    expect(comOcultaNoSite(lista, 3, true)[2]).toEqual({ id: 3, avaliacaoChacara: null });
+    expect(comOcultaNoSite(lista, 99, true)).toEqual(lista);
   });
 });

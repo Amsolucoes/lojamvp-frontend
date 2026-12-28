@@ -6,7 +6,7 @@ import { formatarTelefone, formatarCpf, formatarCep, buscarEnderecoEstruturado }
 import { InputMoeda } from '../../components/InputMoeda';
 import { contemTexto } from '../../utils/texto';
 import { AvaliacaoDaEstadia } from './AvaliacaoDaEstadia';
-import { linkDeAvaliacao, type AvaliacaoDaEstadia as AvaliacaoDaEstadiaDados } from '../../utils/avaliacaoChacara';
+import { comOcultaNoSite, linkDeAvaliacao, type AvaliacaoDaEstadia as AvaliacaoDaEstadiaDados } from '../../utils/avaliacaoChacara';
 import { dataLocalISO } from '../../utils/data';
 
 type Reserva = {
@@ -274,6 +274,20 @@ export function ListaReservasChacara() {
       sucesso('Link de avaliação copiado!');
     } catch {
       toastErro('Não consegui copiar o link. Copie manualmente: ' + linkDeAvaliacao(slugLoja, r.id));
+    }
+  }
+
+  const [salvandoSiteId, setSalvandoSiteId] = useState<number | null>(null);
+  async function alternarAvaliacaoSite(r: Reserva, oculta: boolean) {
+    setSalvandoSiteId(r.id);
+    try {
+      await api.patch(`/api/chacara/reservas/${r.id}/avaliacao-site`, { oculta });
+      setReservas(lista => comOcultaNoSite(lista, r.id, oculta));
+      sucesso(oculta ? 'Comentário oculto do site.' : 'Comentário visível no site.');
+    } catch (e) {
+      toastErro((e as Error).message);
+    } finally {
+      setSalvandoSiteId(null);
     }
   }
 
@@ -740,7 +754,8 @@ export function ListaReservasChacara() {
                   </div>
                 </div>
 
-                <AvaliacaoDaEstadia avaliacao={r.avaliacaoChacara} status={r.status} dataFim={r.dataFim} hoje={dataLocalISO()} onCopiarLink={() => { void copiarLinkAvaliacao(r); }} />
+                <AvaliacaoDaEstadia avaliacao={r.avaliacaoChacara} status={r.status} dataFim={r.dataFim} hoje={dataLocalISO()} onCopiarLink={() => { void copiarLinkAvaliacao(r); }}
+                  onAlternarSite={oculta => { void alternarAvaliacaoSite(r, oculta); }} salvandoSite={salvandoSiteId === r.id} />
 
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border)', flexWrap: 'wrap', gap: 10 }}>
                   <div style={{ fontSize: 12, color: 'var(--text-3)', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>

@@ -4,6 +4,7 @@ export interface AvaliacaoDaEstadia {
   nota: number;
   comentario: string | null;
   criadoEm: string;
+  ocultaNoSite?: boolean;     // o dono escondeu o comentário do site público
 }
 
 /** "★★★★☆" — sempre 5 posições, nota limitada a 0–5. */
@@ -20,4 +21,9 @@ export function estadiaJaTerminou(dataFim: string, hoje: string): boolean {
 /** Link que o dono manda para o cliente avaliar a estadia. */
 export function linkDeAvaliacao(slug: string, reservaId: number | string): string {
   return `https://app.aldevsoftware.com.br/chacara-site/${slug}/avaliar/${reservaId}`;
+}
+
+/** Devolve a lista com a avaliação da reserva `id` marcada como oculta/visível no site (as demais ficam iguais). */
+export function comOcultaNoSite<T extends { id: number; avaliacaoChacara?: AvaliacaoDaEstadia | null }>(lista: T[], id: number, oculta: boolean): T[] {
+  return lista.map(r => (r.id === id && r.avaliacaoChacara ? { ...r, avaliacaoChacara: { ...r.avaliacaoChacara, ocultaNoSite: oculta } } : r));
 }
