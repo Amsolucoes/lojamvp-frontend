@@ -28,6 +28,8 @@ import { imprimirLista } from '../../utils/imprimirLista';
 import { ComparativoCategorias } from './ComparativoCategorias';
 import { DetalheCategoriaModal } from './DetalheCategoriaModal';
 import { PlanejamentoCard } from '../../components/PlanejamentoCard';
+import { TransferirEntreContasModal } from './TransferirEntreContasModal';
+import { MovimentacoesDaContaModal } from './MovimentacoesDaContaModal';
 import { ResumoDoMesMobile } from './ResumoDoMesMobile';
 import { SaldoPorContaMobile } from './SaldoPorContaMobile';
 import { ProximosVencimentosMobile } from './ProximosVencimentosMobile';
@@ -259,7 +261,7 @@ export function FinanceiroMobile() {
   const [modalAjuste, setModalAjuste] = useState<Conta | null>(null);
   const [formAjuste, setFormAjuste] = useState({ tipo: 'entrada' as 'entrada' | 'saida' | 'ajuste', valor: '', novoSaldo: '', observacao: '' });
   const [modalTransferencia, setModalTransferencia] = useState(false);
-  const [formTransf, setFormTransf] = useState({ contaOrigemId: '', contaDestinoId: '', valor: '', registrar: true, observacao: '' });
+  const [contaMovimentacoes, setContaMovimentacoes] = useState<{ id: string; nome: string } | null>(null);
   const [modalNovoLanc, setModalNovoLanc] = useState<'pagar' | 'receber' | null>(null);
   const [descricoesRecentesLanc, setDescricoesRecentesLanc] = useState<string[]>([]);
   const [salvandoNovoLanc, setSalvandoNovoLanc] = useState(false);
@@ -848,26 +850,6 @@ export function FinanceiroMobile() {
       setModalAjuste(null);
       recarregarContas();
       sucesso('Saldo ajustado!');
-    } catch (e) {
-      erro((e as Error).message);
-    }
-  }
-
-  async function salvarTransferencia() {
-    if (!formTransf.contaOrigemId || !formTransf.contaDestinoId || formTransf.contaOrigemId === formTransf.contaDestinoId) return;
-    if (!formTransf.valor || parseFloat(formTransf.valor) <= 0) return;
-    try {
-      await api.post('/api/financeiro/contas/transferencia', {
-        contaOrigemId: formTransf.contaOrigemId,
-        contaDestinoId: formTransf.contaDestinoId,
-        valor: parseFloat(formTransf.valor),
-        registrar: formTransf.registrar,
-        observacao: formTransf.observacao || null,
-      });
-      setModalTransferencia(false);
-      setFormTransf({ contaOrigemId: '', contaDestinoId: '', valor: '', registrar: true, observacao: '' });
-      recarregarContas();
-      sucesso('Transferência realizada!');
     } catch (e) {
       erro((e as Error).message);
     }
@@ -1911,6 +1893,7 @@ export function FinanceiroMobile() {
                   )}
 
                   <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
+                    <button className="btn-ghost" style={{ fontSize: 12 }} onClick={() => setContaMovimentacoes({ id: c.id, nome: c.nome })}>Movimentações</button>
                     <button className="btn-ghost" style={{ fontSize: 12 }} onClick={() => abrirAjuste(c)}>Ajustar</button>
                     <button className="btn-ghost" style={{ fontSize: 12 }} onClick={() => abrirEditarConta(c)}>Editar</button>
                     <button className="btn-ghost" style={{ fontSize: 12 }} onClick={() => alternarConta(c)}>{c.ativa ? 'Desativar' : 'Ativar'}</button>
@@ -2861,52 +2844,10 @@ export function FinanceiroMobile() {
       )}
 
       {modalTransferencia && (
-        <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setModalTransferencia(false)}>
-          <div className="modal" style={{ maxWidth: 400 }}>
-            <div className="modal-header">
-              <h2 style={{ fontSize: 16, fontWeight: 600 }}>Transferir entre contas</h2>
-              <button className="btn-ghost" onClick={() => setModalTransferencia(false)}><X size={16} /></button>
-            </div>
-            <div className="modal-body">
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                <div className="form-group">
-                  <label className="form-label">De</label>
-                  <select value={formTransf.contaOrigemId} onChange={e => setFormTransf(f => ({ ...f, contaOrigemId: e.target.value }))}>
-                    <option value="">Selecione...</option>
-                    {contas.filter(c => c.ativa).map(c => <option key={c.id} value={c.id}>{c.nome} ({fmt(c.saldoAtual)})</option>)}
-                  </select>
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Para</label>
-                  <select value={formTransf.contaDestinoId} onChange={e => setFormTransf(f => ({ ...f, contaDestinoId: e.target.value }))}>
-                    <option value="">Selecione...</option>
-                    {contas.filter(c => c.ativa && c.id !== formTransf.contaOrigemId).map(c => <option key={c.id} value={c.id}>{c.nome} ({fmt(c.saldoAtual)})</option>)}
-                  </select>
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Valor (R$)</label>
-                  <InputMoeda value={parseFloat(formTransf.valor) || 0} onChange={v => setFormTransf(f => ({ ...f, valor: String(v) }))} placeholder="0,00" />
-                </div>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}>
-                  <input type="checkbox" checked={formTransf.registrar} style={{ width: 16, height: 16, margin: 0 }}
-                    onChange={e => setFormTransf(f => ({ ...f, registrar: e.target.checked }))} />
-                  Registrar no histórico
-                </label>
-                {formTransf.registrar && (
-                  <div className="form-group">
-                    <label className="form-label">Observação <span style={{ color: 'var(--text-3)', fontWeight: 400 }}>(opcional)</span></label>
-                    <input value={formTransf.observacao} onChange={e => setFormTransf(f => ({ ...f, observacao: e.target.value }))} placeholder="Ex: repasse mensal" />
-                  </div>
-                )}
-              </div>
-            </div>
-            <div className="modal-footer">
-              <button className="btn-secondary" onClick={() => setModalTransferencia(false)}>Cancelar</button>
-              <button className="btn-primary" onClick={salvarTransferencia}>Transferir</button>
-            </div>
-          </div>
-        </div>
+        <TransferirEntreContasModal contas={contas} aoFechar={() => setModalTransferencia(false)}
+          aoTransferir={() => { setModalTransferencia(false); void recarregarContas(); }} />
       )}
+      {contaMovimentacoes && <MovimentacoesDaContaModal conta={contaMovimentacoes} aoFechar={() => setContaMovimentacoes(null)} />}
 
       {modalNovoLanc && (
         <div className="modal-overlay" onClick={e => e.target === e.currentTarget && !salvandoNovoLanc && setModalNovoLanc(null)}>
