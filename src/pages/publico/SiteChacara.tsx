@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { api } from '../../services/api';
 import { formatarTelefone, formatarCpf, formatarCep, emailValido, buscarEnderecoPorCep } from '../../utils/mascaras';
 import { dataLocalISO } from '../../utils/data';
+import { AvaliacoesDoSite } from './AvaliacoesDoSite';
 
 type HorarioChacara = { id: number; hora: string; ajuste: number };
 
@@ -633,6 +634,8 @@ export function SiteChacara() {
             </div>
           </section>
         )}
+
+        {slug && <AvaliacoesDoSite slug={slug} />}
 
         <section className="chac-section" id="reservar">
           <h2 className="chac-heading">Reserve sua estadia</h2>
