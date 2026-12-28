@@ -245,7 +245,7 @@ export function Contas() {
 
       {modalTransferencia && (
         <TransferirEntreContasModal contas={contas} aoFechar={() => setModalTransferencia(false)}
-          aoTransferir={() => { setModalTransferencia(false); carregar(); }} />
+          aoTransferir={() => { setModalTransferencia(false); void carregar(); }} />
       )}
       {contaMovimentacoes && <MovimentacoesDaContaModal conta={contaMovimentacoes} aoFechar={() => setContaMovimentacoes(null)} />}
     </div>

@@ -2845,7 +2845,7 @@ export function FinanceiroMobile() {
 
       {modalTransferencia && (
         <TransferirEntreContasModal contas={contas} aoFechar={() => setModalTransferencia(false)}
-          aoTransferir={() => { setModalTransferencia(false); recarregarContas(); }} />
+          aoTransferir={() => { setModalTransferencia(false); void recarregarContas(); }} />
       )}
       {contaMovimentacoes && <MovimentacoesDaContaModal conta={contaMovimentacoes} aoFechar={() => setContaMovimentacoes(null)} />}
 

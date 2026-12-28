@@ -47,7 +47,7 @@ export function juntarPaginas(atuais: MovimentacaoConta[], novos: MovimentacaoCo
 export function erroDaTransferencia(f: { contaOrigemId: string; contaDestinoId: string; valor: string; data: string }, hoje: string, registrar: boolean): string | null {
   if (!f.contaOrigemId || !f.contaDestinoId) return 'Escolha as duas contas.';
   if (f.contaOrigemId === f.contaDestinoId) return 'Escolha contas diferentes.';
-  if (!f.valor || parseFloat(f.valor) <= 0) return 'Informe um valor válido.';
+  if (!f.valor || Number.parseFloat(f.valor) <= 0) return 'Informe um valor válido.';
   if (registrar && !f.data) return 'Informe a data da transferência.';
   if (registrar && f.data > hoje) return 'A data da transferência não pode ser no futuro.';
   return null;

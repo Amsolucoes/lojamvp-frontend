@@ -32,7 +32,7 @@ export function TransferirEntreContasModal({ contas, aoFechar, aoTransferir }: P
       await api.post('/api/financeiro/contas/transferencia', {
         contaOrigemId: form.contaOrigemId,
         contaDestinoId: form.contaDestinoId,
-        valor: parseFloat(form.valor),
+        valor: Number.parseFloat(form.valor),
         registrar: form.registrar,
         observacao: form.observacao || null,
         data: form.registrar ? form.data : null,
@@ -70,8 +70,8 @@ export function TransferirEntreContasModal({ contas, aoFechar, aoTransferir }: P
               </select>
             </div>
             <div className="form-group">
-              <label className="form-label">Valor (R$)</label>
-              <InputMoeda value={parseFloat(form.valor) || 0} onChange={v => setForm(f => ({ ...f, valor: String(v) }))} placeholder="0,00" />
+              <div className="form-label">Valor (R$)</div>
+              <InputMoeda value={Number.parseFloat(form.valor) || 0} onChange={v => setForm(f => ({ ...f, valor: String(v) }))} placeholder="0,00" />
             </div>
             <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}>
               <input type="checkbox" checked={form.registrar} style={{ width: 16, height: 16, margin: 0 }}
