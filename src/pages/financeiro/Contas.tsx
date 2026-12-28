@@ -7,6 +7,8 @@ import { useToast } from '../../context/ToastContext';
 import { BankBadge, SeletorBanco } from '../../utils/bancos';
 import { Paginacao } from '../../components/Paginacao';
 import { SkeletonLista } from '../../components/Skeleton';
+import { TransferirEntreContasModal } from './TransferirEntreContasModal';
+import { MovimentacoesDaContaModal } from './MovimentacoesDaContaModal';
 import './Contas.css';
 
 interface Conta {
@@ -21,8 +23,6 @@ interface Conta {
 
 const fmt = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const FORM_VAZIO = { nome: '', saldoInicial: '', banco: '', limite: '' };
-const TRANSF_VAZIA = { contaOrigemId: '', contaDestinoId: '', valor: '', registrar: true, observacao: '' };
-
 export function Contas() {
   const { sucesso, erro } = useToast();
   const [contas, setContas] = useState<Conta[]>([]);
@@ -38,7 +38,7 @@ export function Contas() {
   const [formAjuste, setFormAjuste] = useState({ tipo: 'entrada' as 'entrada' | 'saida' | 'ajuste', valor: '', novoSaldo: '', observacao: '' });
 
   const [modalTransferencia, setModalTransferencia] = useState(false);
-  const [formTransf, setFormTransf] = useState(TRANSF_VAZIA);
+  const [contaMovimentacoes, setContaMovimentacoes] = useState<{ id: string; nome: string } | null>(null);
 
   async function carregar() {
     await api.get<Conta[]>('/api/financeiro/contas').then(setContas).catch(() => {}).finally(() => setCarregando(false));
@@ -94,27 +94,6 @@ export function Contas() {
       setModalAjuste(null);
       carregar();
       sucesso('Saldo ajustado!');
-    } catch (e) {
-      erro((e as Error).message);
-    }
-  }
-
-  async function salvarTransferencia() {
-    if (!formTransf.contaOrigemId || !formTransf.contaDestinoId) { erro('Escolha as duas contas.'); return; }
-    if (formTransf.contaOrigemId === formTransf.contaDestinoId) { erro('Escolha contas diferentes.'); return; }
-    if (!formTransf.valor || parseFloat(formTransf.valor) <= 0) { erro('Informe um valor válido.'); return; }
-    try {
-      await api.post('/api/financeiro/contas/transferencia', {
-        contaOrigemId: formTransf.contaOrigemId,
-        contaDestinoId: formTransf.contaDestinoId,
-        valor: parseFloat(formTransf.valor),
-        registrar: formTransf.registrar,
-        observacao: formTransf.observacao || null,
-      });
-      setModalTransferencia(false);
-      setFormTransf(TRANSF_VAZIA);
-      carregar();
-      sucesso('Transferência realizada!');
     } catch (e) {
       erro((e as Error).message);
     }
@@ -194,6 +173,7 @@ export function Contas() {
                     <strong style={{ fontSize: 18, color: corSaldo(c.saldoAtual) }}>{fmt(c.saldoAtual)}</strong>
                   </div>
                   <div className="conta-card-acoes">
+                    <button className="btn-ghost" onClick={() => setContaMovimentacoes({ id: c.id, nome: c.nome })}>Movimentações</button>
                     <button className="btn-ghost" onClick={() => abrirAjuste(c)}><Settings size={14} /> Ajustar saldo</button>
                     <button className="btn-ghost" onClick={() => abrirEditar(c)}>Editar</button>
                     <button className="btn-ghost" onClick={() => alternar(c)}>{c.ativa ? 'Desativar' : 'Ativar'}</button>
@@ -263,59 +243,11 @@ export function Contas() {
         </div>
       )}
 
-      {/* Transferência entre contas */}
       {modalTransferencia && (
-        <div className="modal-overlay" onClick={e => e.target === e.currentTarget && setModalTransferencia(false)}>
-          <div className="modal" style={{ maxWidth: 400 }}>
-            <div className="modal-header">
-              <h2 style={{ fontSize: 16, fontWeight: 600 }}>Transferir entre contas</h2>
-              <button className="btn-ghost" onClick={() => setModalTransferencia(false)}><X size={16} /></button>
-            </div>
-            <div className="modal-body">
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                <div className="form-group">
-                  <label className="form-label">De</label>
-                  <select value={formTransf.contaOrigemId} onChange={e => setFormTransf(f => ({ ...f, contaOrigemId: e.target.value }))}>
-                    <option value="">Selecione...</option>
-                    {ativas.map(c => <option key={c.id} value={c.id}>{c.nome} ({fmt(c.saldoAtual)})</option>)}
-                  </select>
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Para</label>
-                  <select value={formTransf.contaDestinoId} onChange={e => setFormTransf(f => ({ ...f, contaDestinoId: e.target.value }))}>
-                    <option value="">Selecione...</option>
-                    {ativas.filter(c => c.id !== formTransf.contaOrigemId).map(c => <option key={c.id} value={c.id}>{c.nome} ({fmt(c.saldoAtual)})</option>)}
-                  </select>
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Valor (R$)</label>
-                  <InputMoeda value={parseFloat(formTransf.valor) || 0} onChange={v => setFormTransf(f => ({ ...f, valor: String(v) }))} placeholder="0,00" />
-                </div>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, cursor: 'pointer' }}>
-                  <input type="checkbox" checked={formTransf.registrar} style={{ width: 16, height: 16, margin: 0 }}
-                    onChange={e => setFormTransf(f => ({ ...f, registrar: e.target.checked }))} />
-                  Registrar esta transferência (fica visível no histórico das contas)
-                </label>
-                {formTransf.registrar && (
-                  <div className="form-group">
-                    <label className="form-label">Observação <span style={{ color: 'var(--text-3)', fontWeight: 400 }}>(opcional)</span></label>
-                    <input value={formTransf.observacao} onChange={e => setFormTransf(f => ({ ...f, observacao: e.target.value }))} placeholder="Ex: repasse mensal" />
-                  </div>
-                )}
-                {!formTransf.registrar && (
-                  <p style={{ fontSize: 11, color: 'var(--text-3)' }}>
-                    Sem registro: os saldos mudam, mas não fica nenhum rastro no histórico de ajustes.
-                  </p>
-                )}
-              </div>
-            </div>
-            <div className="modal-footer">
-              <button className="btn-secondary" onClick={() => setModalTransferencia(false)}>Cancelar</button>
-              <button className="btn-primary" onClick={salvarTransferencia}>Transferir</button>
-            </div>
-          </div>
-        </div>
+        <TransferirEntreContasModal contas={contas} aoFechar={() => setModalTransferencia(false)}
+          aoTransferir={() => { setModalTransferencia(false); carregar(); }} />
       )}
+      {contaMovimentacoes && <MovimentacoesDaContaModal conta={contaMovimentacoes} aoFechar={() => setContaMovimentacoes(null)} />}
     </div>
   );
 }
