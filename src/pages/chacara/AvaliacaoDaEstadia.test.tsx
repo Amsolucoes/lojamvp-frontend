@@ -53,4 +53,37 @@ describe('AvaliacaoDaEstadia', () => {
     montar({ avaliacao: undefined });
     expect(screen.getByText('Cliente ainda não avaliou a estadia.')).toBeTruthy();
   });
+
+  describe('ocultar do site', () => {
+    it('com comentário e ação disponível: botão "Ocultar do site" chama a ação com true', () => {
+      const onAlternarSite = vi.fn();
+      montar({ avaliacao, onAlternarSite });
+      fireEvent.click(screen.getByText('Ocultar do site'));
+      expect(onAlternarSite).toHaveBeenCalledWith(true);
+      expect(screen.queryByText('Oculto no site')).toBeNull();
+    });
+
+    it('já oculta: mostra o aviso e o botão "Mostrar no site" chama a ação com false', () => {
+      const onAlternarSite = vi.fn();
+      montar({ avaliacao: { ...avaliacao, ocultaNoSite: true }, onAlternarSite });
+      expect(screen.getByText('Oculto no site')).toBeTruthy();
+      fireEvent.click(screen.getByText('Mostrar no site'));
+      expect(onAlternarSite).toHaveBeenCalledWith(false);
+    });
+
+    it('enquanto salva, o botão fica desabilitado', () => {
+      montar({ avaliacao, onAlternarSite: vi.fn(), salvandoSite: true });
+      expect((screen.getByText('Ocultar do site') as HTMLButtonElement).disabled).toBe(true);
+    });
+
+    it('avaliação sem comentário não tem o que ocultar: sem botão', () => {
+      montar({ avaliacao: { ...avaliacao, comentario: null }, onAlternarSite: vi.fn() });
+      expect(screen.queryByText('Ocultar do site')).toBeNull();
+    });
+
+    it('sem a ação (tela antiga) não mostra botão', () => {
+      montar({ avaliacao });
+      expect(screen.queryByText('Ocultar do site')).toBeNull();
+    });
+  });
 });

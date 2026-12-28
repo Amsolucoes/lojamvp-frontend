@@ -6,7 +6,8 @@ import { formatarTelefone, formatarCpf, formatarCep, buscarEnderecoEstruturado }
 import { InputMoeda } from '../../components/InputMoeda';
 import { contemTexto } from '../../utils/texto';
 import { AvaliacaoDaEstadia } from './AvaliacaoDaEstadia';
-import { linkDeAvaliacao, type AvaliacaoDaEstadia as AvaliacaoDaEstadiaDados } from '../../utils/avaliacaoChacara';
+import { useOcultarAvaliacaoSite } from '../../hooks/useOcultarAvaliacaoSite';
+import { comOcultaNoSite, linkDeAvaliacao, type AvaliacaoDaEstadia as AvaliacaoDaEstadiaDados } from '../../utils/avaliacaoChacara';
 import { dataLocalISO } from '../../utils/data';
 
 type Reserva = {
@@ -276,6 +277,10 @@ export function ListaReservasChacara() {
       toastErro('Não consegui copiar o link. Copie manualmente: ' + linkDeAvaliacao(slugLoja, r.id));
     }
   }
+
+  const { salvandoId: salvandoSiteId, alternar: alternarAvaliacaoSite } = useOcultarAvaliacaoSite(
+    (id, oculta) => setReservas(lista => comOcultaNoSite(lista, id, oculta)),
+  );
 
   function abrirAvaliarCliente(r: Reserva) {
     setFormAvaliarCliente({ nota: r.notaCliente ?? 0, comentario: r.comentarioCliente ?? '' });
@@ -740,7 +745,8 @@ export function ListaReservasChacara() {
                   </div>
                 </div>
 
-                <AvaliacaoDaEstadia avaliacao={r.avaliacaoChacara} status={r.status} dataFim={r.dataFim} hoje={dataLocalISO()} onCopiarLink={() => { void copiarLinkAvaliacao(r); }} />
+                <AvaliacaoDaEstadia avaliacao={r.avaliacaoChacara} status={r.status} dataFim={r.dataFim} hoje={dataLocalISO()} onCopiarLink={() => { void copiarLinkAvaliacao(r); }}
+                  onAlternarSite={oculta => { void alternarAvaliacaoSite(r.id, oculta); }} salvandoSite={salvandoSiteId === r.id} />
 
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border)', flexWrap: 'wrap', gap: 10 }}>
                   <div style={{ fontSize: 12, color: 'var(--text-3)', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
