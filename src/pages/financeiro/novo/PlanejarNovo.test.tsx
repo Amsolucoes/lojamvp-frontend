@@ -5,10 +5,11 @@ import { PlanejarNovo } from './PlanejarNovo';
 
 const get = vi.fn();
 const put = vi.fn();
+const del = vi.fn();
 const post = vi.fn();
 const sucesso = vi.fn();
 const erro = vi.fn();
-vi.mock('../../../services/api', () => ({ api: { get: (...a: unknown[]) => get(...a), put: (...a: unknown[]) => put(...a), post: (...a: unknown[]) => post(...a) } }));
+vi.mock('../../../services/api', () => ({ api: { get: (...a: unknown[]) => get(...a), put: (...a: unknown[]) => put(...a), delete: (...a: unknown[]) => del(...a), post: (...a: unknown[]) => post(...a) } }));
 vi.mock('../../../context/ToastContext', () => ({ useToast: () => ({ sucesso: (m: string) => sucesso(m), erro: (m: string) => erro(m) }) }));
 
 const cat = (id: string, o: object = {}) => ({ categoriaId: id, nome: id, icone: '🛒', ativo: true, valor: 100, gastoAvulso: 0, gastoCartao: 0, gasto: 0, ...o });
@@ -28,7 +29,7 @@ const fluxo = async () => { await act(async () => { for (let i = 0; i < 4; i++) 
 const montar = async (mes = 11) => { render(<PlanejarNovo mes={mes} ano={2026} />); await fluxo(); };
 const tecla = (t: string) => fireEvent.click(screen.getByLabelText(t));
 const aba = (nome: string) => fireEvent.click(screen.getByRole('tab', { name: nome }));
-beforeEach(() => { get.mockReset(); put.mockReset(); post.mockReset(); sucesso.mockReset(); erro.mockReset(); get.mockResolvedValue(PLANO); put.mockResolvedValue({}); post.mockResolvedValue({}); });
+beforeEach(() => { get.mockReset(); del.mockReset(); put.mockReset(); post.mockReset(); sucesso.mockReset(); erro.mockReset(); get.mockResolvedValue(PLANO); put.mockResolvedValue({}); post.mockResolvedValue({}); });
 afterEach(cleanup);
 
 describe('PlanejarNovo · despesas', () => {
@@ -156,6 +157,7 @@ describe('PlanejarNovo · metas', () => {
     await montar();
     aba('Metas');
     expect(screen.getByText(/Nenhuma meta ainda/)).toBeTruthy();
+    expect(screen.getByText('Nova meta')).toBeTruthy();
   });
 
   it('guarda dinheiro na meta', async () => {
@@ -216,3 +218,42 @@ describe('PlanejarNovo · carregamento', () => {
     expect(get).toHaveBeenLastCalledWith('/api/financeiro/planejamento?ano=2026&mes=11');
   });
 });
+
+describe('PlanejarNovo · criar, editar e excluir metas', () => {
+  it('"Nova meta" cria e a lista busca de novo', async () => {
+    await montar();
+    aba('Metas');
+    fireEvent.click(screen.getByText('Nova meta'));
+    fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Casa' } });
+    fireEvent.click(screen.getByLabelText('Quanto quer juntar'));
+    tecla('9'); tecla('Confirmar');
+    const antes = get.mock.calls.length;
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Salvar' })); await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); });
+    expect(post).toHaveBeenCalledWith('/api/financeiro/planejamento/metas', expect.objectContaining({ nome: 'Casa', valorAlvo: 9 }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(get.mock.calls.length).toBe(antes + 1);
+  });
+
+  it('o lápis abre a edição da meta e excluir busca de novo', async () => {
+    await montar();
+    aba('Metas');
+    fireEvent.click(screen.getByLabelText('Editar meta Viagem'));
+    expect((screen.getByLabelText('Nome') as HTMLInputElement).value).toBe('Viagem');
+    del.mockResolvedValue({});
+    fireEvent.click(screen.getByRole('button', { name: 'Excluir meta' }));
+    const antes = get.mock.calls.length;
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Excluir' })); await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); });
+    expect(del).toHaveBeenCalledWith('/api/financeiro/planejamento/metas/m1');
+    expect(get.mock.calls.length).toBe(antes + 1);
+  });
+
+  it('fechar o formulário não muda nada', async () => {
+    await montar();
+    aba('Metas');
+    fireEvent.click(screen.getByText('Nova meta'));
+    fireEvent.click(screen.getByLabelText('Fechar'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(post).not.toHaveBeenCalled();
+  });
+});
+

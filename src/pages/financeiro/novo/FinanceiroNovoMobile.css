@@ -183,3 +183,10 @@ button.fn-mov { width: 100%; text-align: left; font: inherit; color: var(--text-
 /* ---------- Conciliação do extrato ---------- */
 .fn-conciliacao { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; }
 .fn-conta-inativa { opacity: .7; }
+
+/* ---------- Metas ---------- */
+.fn-icones { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.fn-icone { height: 44px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-3); font-size: 22px; cursor: pointer; }
+.fn-icone.on { border-color: var(--accent); background: var(--accent-bg, var(--bg-3)); box-shadow: 0 0 0 2px var(--accent-border, rgba(232,148,90,.3)); }
+.fn-plano-acoes { display: flex; gap: 8px; }
+.fn-plano-acoes .fn-guardar { flex: 1; }
