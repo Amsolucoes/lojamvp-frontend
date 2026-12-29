@@ -134,6 +134,11 @@ export function imprimirLista({ tipo, loja, periodo, filtros, linhas }: Opcoes) 
   <div class="rodape">Emitido em ${new Date().toLocaleString('pt-BR')}</div>
 </body></html>`;
 
+  abrirRelatorio(html);
+}
+
+/** Abre o relatório pronto para imprimir ou salvar em PDF (celular: nova aba com botão Voltar; computador: janela de impressão). */
+export function abrirRelatorio(html: string) {
   // Celular: iframe não imprime direito (principalmente no iPhone), então abre o relatório em uma
   // nova aba que já chama a impressão — de lá dá para "Compartilhar → Imprimir / Salvar em PDF".
   // Desktop: iframe oculto (sem bloqueio de pop-up e sem mexer na tela atual).

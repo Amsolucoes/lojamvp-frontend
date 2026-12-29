@@ -6,6 +6,9 @@ import { MovimentosNovo } from './MovimentosNovo';
 const get = vi.fn();
 const post = vi.fn();
 vi.mock('../../../services/api', () => ({ api: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a) } }));
+const imprimir = vi.fn();
+vi.mock('../../../utils/relatorioMovimentos', () => ({ imprimirMovimentos: (...a: unknown[]) => imprimir(...a) }));
+vi.mock('../../../context/AppContext', () => ({ useApp: () => ({ nomeLoja: 'Minha Loja' }) }));
 const sucesso = vi.fn();
 const erroToast = vi.fn();
 vi.mock('../../../context/ToastContext', () => ({ useToast: () => ({ sucesso: (m: string) => sucesso(m), erro: (m: string) => erroToast(m) }) }));
@@ -34,7 +37,7 @@ function montar(props: Partial<React.ComponentProps<typeof MovimentosNovo>> = {}
   return act(async () => { await Promise.resolve(); await Promise.resolve(); });
 }
 beforeEach(() => {
-  get.mockReset(); sucesso.mockReset(); erroToast.mockReset();
+  get.mockReset(); sucesso.mockReset(); erroToast.mockReset(); imprimir.mockReset();
   get.mockImplementation((url: string) => Promise.resolve(url.includes('pagar-unificado') ? PAGAR : RECEBER));
   vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 11, 29, 10));
 });
@@ -252,6 +255,67 @@ describe('MovimentosNovo · pagar várias', () => {
     fireEvent.click(screen.getByText('Internet (2/6)'));
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Pagar com juros, multa ou desconto' })); await Promise.resolve(); await Promise.resolve(); });
     expect(screen.getByRole('dialog', { name: 'Pagar em lote' }).getAttribute('data-cartao')).toBe('false');
+  });
+});
+
+describe('MovimentosNovo · calendário e PDF', () => {
+  it('o botão troca a lista pelo calendário do mês e volta', async () => {
+    await montar();
+    fireEvent.click(screen.getByLabelText('Ver no calendário'));
+    expect(screen.getByRole('grid', { name: 'Calendário do mês' })).toBeTruthy();
+    expect(screen.queryByLabelText('Selecionar contas para pagar')).toBeNull();
+    expect(screen.getByLabelText('Dia 29').getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByLabelText('Ver em lista'));
+    expect(screen.queryByRole('grid')).toBeNull();
+    expect(screen.getByLabelText('Selecionar contas para pagar')).toBeTruthy();
+  });
+
+  it('tocar num dia mostra o que tem nele e tocar numa conta abre as ações', async () => {
+    await montar();
+    fireEvent.click(screen.getByLabelText('Ver no calendário'));
+    fireEvent.click(screen.getByLabelText('Dia 10'));
+    fireEvent.click(screen.getByRole('button', { name: /Internet/ }));
+    expect(screen.getByRole('dialog', { name: /Despesa: Internet|Internet/ })).toBeTruthy();
+  });
+
+  it('ligar o calendário sai do modo de seleção', async () => {
+    await montar();
+    fireEvent.click(screen.getByLabelText('Selecionar contas para pagar'));
+    expect(screen.getByLabelText('Pagar várias contas')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Ver no calendário'));
+    expect(screen.queryByLabelText('Pagar várias contas')).toBeNull();
+  });
+
+  it('o PDF leva o que está na tela, com os filtros, o período e o nome da loja', async () => {
+    await montar();
+    fireEvent.click(screen.getByRole('tab', { name: 'Despesas' }));
+    fireEvent.click(screen.getByLabelText('Buscar'));
+    fireEvent.change(screen.getByLabelText('Buscar nos movimentos'), { target: { value: 'luz' } });
+    fireEvent.click(screen.getByLabelText('Gerar PDF'));
+    expect(imprimir).toHaveBeenCalledTimes(1);
+    const op = imprimir.mock.calls[0][0];
+    expect(op).toMatchObject({ loja: 'Minha Loja', periodo: 'dezembro de 2026', hoje: '2026-12-29', filtros: ['Só despesas', 'Busca: "luz"'] });
+    expect(op.movimentos.map((m: { descricao: string }) => m.descricao)).toEqual(['Luz']);
+  });
+
+  it('PDF com filtro de situação e de receitas', async () => {
+    await montar();
+    fireEvent.click(screen.getByRole('tab', { name: 'Receitas' }));
+    fireEvent.click(screen.getByLabelText('Gerar PDF'));
+    expect(imprimir.mock.calls[0][0].filtros).toEqual(['Só receitas']);
+    fireEvent.click(screen.getByRole('tab', { name: 'Todas' }));
+    fireEvent.click(screen.getByRole('button', { name: /Tudo/ }));
+    fireEvent.click(within(screen.getByRole('listbox', { name: 'Situação' })).getByText('Atrasadas'));
+    fireEvent.click(screen.getByLabelText('Gerar PDF'));
+    expect(imprimir.mock.calls[1][0].filtros).toEqual(['Situação: Atrasadas']);
+  });
+
+  it('sem nada para imprimir, avisa e não gera', async () => {
+    get.mockImplementation(() => Promise.resolve([]));
+    await montar();
+    fireEvent.click(screen.getByLabelText('Gerar PDF'));
+    expect(erroToast).toHaveBeenCalledWith('Não há movimentos para imprimir neste período.');
+    expect(imprimir).not.toHaveBeenCalled();
   });
 });
 
