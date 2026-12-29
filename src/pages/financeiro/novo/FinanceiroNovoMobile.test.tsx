@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FinanceiroNovoMobile } from './FinanceiroNovoMobile';
 
 const get = vi.fn();
-vi.mock('../../../services/api', () => ({ api: { get: (...a: unknown[]) => get(...a) } }));
+const post = vi.fn();
+vi.mock('../../../services/api', () => ({ api: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a) } }));
 vi.mock('../../../context/ToastContext', () => ({ useToast: () => ({ sucesso: vi.fn(), erro: vi.fn() }) }));
 const irPara = vi.fn();
 vi.mock('react-router-dom', async orig => ({ ...(await orig<typeof import('react-router-dom')>()), useNavigate: () => irPara }));
@@ -13,7 +14,7 @@ vi.mock('react-router-dom', async orig => ({ ...(await orig<typeof import('react
 let rolagem: ReturnType<typeof vi.fn>;
 beforeEach(() => {
   localStorage.clear(); document.documentElement.className = ''; irPara.mockReset();
-  get.mockReset(); get.mockImplementation((url: string) => Promise.resolve(url.includes('resumo-mensal') ? { pagar: {}, receber: {} } : []));
+  get.mockReset(); get.mockImplementation((url: string) => Promise.resolve(url.includes('resumo-mensal') ? { pagar: {}, receber: {} } : url.includes('planejamento') ? { categorias: [], categoriasReceita: [], metas: [] } : []));
   rolagem = vi.fn();
   Element.prototype.scrollTo = rolagem as unknown as typeof Element.prototype.scrollTo;
   vi.useFakeTimers(); vi.setSystemTime(new Date(2026, 11, 29, 10, 0, 0));
@@ -89,6 +90,45 @@ describe('FinanceiroNovoMobile', () => {
     await montar();
     await act(async () => { fireEvent.click(within(screen.getByRole('navigation')).getByText('Contas')); await Promise.resolve(); await Promise.resolve(); });
     expect(screen.getByText('Minha conta')).toBeTruthy();
+  });
+
+  it('o botão + só aparece no Início e nos Movimentos', async () => {
+    await montar();
+    expect(screen.getByLabelText('Novo lançamento')).toBeTruthy();
+    fireEvent.click(within(screen.getByRole('navigation')).getByText('Movimentos'));
+    expect(screen.getByLabelText('Novo lançamento')).toBeTruthy();
+    fireEvent.click(within(screen.getByRole('navigation')).getByText('Planejar'));
+    expect(screen.queryByLabelText('Novo lançamento')).toBeNull();
+  });
+
+  it('lançar pelo + fecha a janela e as telas buscam de novo', async () => {
+    post.mockReset(); post.mockResolvedValue({});
+    get.mockImplementation((url: string) => Promise.resolve(
+      url.includes('resumo-mensal') ? { pagar: {}, receber: {} }
+        : url.endsWith('/contas') ? [{ id: 'c1', nome: 'Nubank', saldoAtual: 0, ativa: true }]
+        : url.endsWith('/categorias') ? [{ id: 'k1', nome: 'Casa', tipo: 'pagar', icone: null }] : []));
+    await montar();
+    fireEvent.click(screen.getByLabelText('Novo lançamento'));
+    await act(async () => { for (let i = 0; i < 4; i++) await Promise.resolve(); });
+    fireEvent.click(screen.getByLabelText(/^Valor/));
+    fireEvent.click(screen.getByLabelText('5')); fireEvent.click(screen.getByLabelText('Confirmar'));
+    fireEvent.change(screen.getByLabelText('Descrição'), { target: { value: 'Luz' } });
+    fireEvent.change(screen.getByLabelText('Categoria'), { target: { value: 'k1' } });
+    const antes = get.mock.calls.filter(c => String(c[0]).includes('resumo-mensal')).length;
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Lançar' })); for (let i = 0; i < 6; i++) await Promise.resolve(); });
+    expect(post).toHaveBeenCalled();
+    expect(screen.queryByRole('dialog', { name: 'Novo lançamento' })).toBeNull();
+    expect(get.mock.calls.filter(c => String(c[0]).includes('resumo-mensal')).length).toBe(antes + 1);
+  });
+
+  it('o + abre como receita quando os Movimentos estão filtrados nas receitas, e fechar volta à tela', async () => {
+    await montar();
+    fireEvent.click(within(screen.getByRole('navigation')).getByText('Movimentos'));
+    fireEvent.click(screen.getByRole('tab', { name: 'Receitas' }));
+    fireEvent.click(screen.getByLabelText('Novo lançamento'));
+    expect(screen.getByRole('tab', { name: 'Receita' }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(screen.getByLabelText('Fechar'));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('um atalho do Início abre os Movimentos já filtrados', async () => {
