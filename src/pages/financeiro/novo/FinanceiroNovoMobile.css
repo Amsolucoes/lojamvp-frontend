@@ -126,3 +126,17 @@
 .fn-conta-valores { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .fn-conta-valores strong { font-size: 16px; }
 .fn-conta-valores small { font-size: 11px; color: var(--text-3); }
+
+/* ---------- Planejar ---------- */
+.fn-planejar { display: flex; flex-direction: column; gap: 14px; padding-top: 14px; }
+.fn-planejar .fn-hero .fn-barra-limite { margin: 4px 0; }
+.fn-plano-linha { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; text-align: left; color: var(--text-1); font: inherit; width: 100%; cursor: pointer; }
+.fn-plano-topo { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-weight: 600; }
+.fn-plano-topo small { color: var(--text-3); font-weight: 400; font-size: 12px; }
+.fn-plano-sem { opacity: .9; }
+.fn-guardar { display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin-top: 4px; }
+.fn-check { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text-1); }
+/* Janelas com campo de valor: ficam no alto para a calculadora (embaixo) não cobrir o campo */
+.modal-overlay.fn-sheet-calc { align-items: flex-start; padding: 8vh 0 0; }
+.modal-overlay.fn-sheet-calc .modal { border-radius: var(--radius-lg) !important; margin: 0 12px; }
+.fn-check input { width: 20px; height: 20px; flex: none; margin: 0; }

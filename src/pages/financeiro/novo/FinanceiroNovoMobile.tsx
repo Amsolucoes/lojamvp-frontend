@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { EstadoVazio } from '../../../components/Skeleton';
-import { useFinanceiroNovo } from '../../../hooks/useFinanceiroNovo';
 import { setMobileShellOverride } from '../../../utils/mobileShellOverride';
 import { alternarClaroEscuro, estaEscuro } from '../../../utils/temaClaroEscuro';
-import { ABAS_NOVAS, NavFinanceiroNovo, type AbaNova } from './NavFinanceiroNovo';
+import { NavFinanceiroNovo, type AbaNova } from './NavFinanceiroNovo';
 import { CartoesNovo } from './CartoesNovo';
 import { ContasNovo } from './ContasNovo';
+import { PlanejarNovo } from './PlanejarNovo';
 import { InicioNovo } from './InicioNovo';
 import { MovimentosNovo } from './MovimentosNovo';
 import { TopoFinanceiroNovo } from './TopoFinanceiroNovo';
@@ -15,11 +14,9 @@ import './FinanceiroNovoMobile.css';
 
 const reduzirMovimento = () => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// Novo financeiro do celular (em construção, atrás do sinalizador). Por enquanto só a estrutura: topo fixo, menu de baixo
-// e o "sobe para o topo" ao trocar de mês. O conteúdo de cada aba chega nas próximas etapas.
+// Novo financeiro do celular (ainda atrás do sinalizador): topo fixo, menu de baixo e o "sobe para o topo" ao trocar de mês.
 export function FinanceiroNovoMobile() {
   const navigate = useNavigate();
-  const [, definirNovo] = useFinanceiroNovo();
   const hoje = new Date();
   const [aba, setAba] = useState<AbaNova>('inicio');
   const [mes, setMes] = useState(hoje.getMonth());
@@ -47,7 +44,6 @@ export function FinanceiroNovoMobile() {
   }
   function alternarTema() { alternarClaroEscuro(); setEscuro(estaEscuro()); }
 
-  const rotulo = ABAS_NOVAS.find(a => a.key === aba)?.label ?? '';
   return (
     <div className="fn-shell">
       <TopoFinanceiroNovo mes={mes} ano={ano} escuro={escuro} onMudarMes={mudarMes}
@@ -59,11 +55,7 @@ export function FinanceiroNovoMobile() {
         )}
         {aba === 'cartoes' && <CartoesNovo mes={mes} ano={ano} />}
         {aba === 'contas' && <ContasNovo mes={mes} ano={ano} />}
-        {aba !== 'inicio' && aba !== 'movimentos' && aba !== 'cartoes' && aba !== 'contas' && (
-          <EstadoVazio titulo={`${rotulo}: chega na próxima etapa`}
-            dica="Este é o novo financeiro do celular, ainda em construção. O menu e o topo já são os definitivos."
-            acao={<button type="button" className="btn-secondary" onClick={() => definirNovo(false)}>Voltar ao financeiro atual</button>} />
-        )}
+        {aba === 'planejar' && <PlanejarNovo mes={mes} ano={ano} />}
       </div>
       <NavFinanceiroNovo aba={aba} onMudar={mudarAba} />
     </div>

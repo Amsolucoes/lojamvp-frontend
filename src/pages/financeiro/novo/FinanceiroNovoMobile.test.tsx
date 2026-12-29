@@ -2,11 +2,11 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CHAVE_FINANCEIRO_NOVO } from '../../../utils/financeiroNovo';
 import { FinanceiroNovoMobile } from './FinanceiroNovoMobile';
 
 const get = vi.fn();
 vi.mock('../../../services/api', () => ({ api: { get: (...a: unknown[]) => get(...a) } }));
+vi.mock('../../../context/ToastContext', () => ({ useToast: () => ({ sucesso: vi.fn(), erro: vi.fn() }) }));
 const irPara = vi.fn();
 vi.mock('react-router-dom', async orig => ({ ...(await orig<typeof import('react-router-dom')>()), useNavigate: () => irPara }));
 
@@ -34,11 +34,18 @@ describe('FinanceiroNovoMobile', () => {
     expect(screen.getAllByRole('button', { name: /Início|Movimentos|Planejar|Cartões|Contas/ })).toHaveLength(5);
   });
 
-  it('trocar de aba mostra o nome da aba e leva a rolagem ao topo', async () => {
+  it('trocar de aba leva a rolagem ao topo', async () => {
     await montar();
-    fireEvent.click(screen.getByText('Planejar'));
-    expect(screen.getByText('Planejar: chega na próxima etapa')).toBeTruthy();
+    fireEvent.click(within(screen.getByRole('navigation')).getByText('Movimentos'));
     expect(rolagem).toHaveBeenCalledWith({ top: 0 });
+  });
+
+  it('a aba Planejar mostra o planejamento do mês', async () => {
+    get.mockImplementation((url: string) => Promise.resolve(url.includes('planejamento')
+      ? { categorias: [], categoriasReceita: [], metas: [] } : url.includes('resumo-mensal') ? { pagar: {}, receber: {} } : []));
+    await montar();
+    await act(async () => { fireEvent.click(within(screen.getByRole('navigation')).getByText('Planejar')); await Promise.resolve(); await Promise.resolve(); });
+    expect(screen.getByLabelText('Despesas planejadas')).toBeTruthy();
   });
 
   it('trocar de mês sobe a tela até o topo (suave)', async () => {
@@ -66,14 +73,6 @@ describe('FinanceiroNovoMobile', () => {
     await montar();
     fireEvent.click(screen.getByLabelText('Configurações e avisos'));
     expect(irPara).toHaveBeenCalledWith('/configuracoes');
-  });
-
-  it('"Voltar ao financeiro atual" desliga o sinalizador', async () => {
-    localStorage.setItem(CHAVE_FINANCEIRO_NOVO, '1');
-    await montar();
-    fireEvent.click(screen.getByText('Planejar'));
-    act(() => { fireEvent.click(screen.getByText('Voltar ao financeiro atual')); });
-    expect(localStorage.getItem(CHAVE_FINANCEIRO_NOVO)).toBeNull();
   });
 
   it('a aba Cartões mostra os cartões', async () => {
