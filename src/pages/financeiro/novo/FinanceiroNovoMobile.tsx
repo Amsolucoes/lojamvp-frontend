@@ -6,6 +6,7 @@ import { setMobileShellOverride } from '../../../utils/mobileShellOverride';
 import { alternarClaroEscuro, estaEscuro } from '../../../utils/temaClaroEscuro';
 import { ABAS_NOVAS, NavFinanceiroNovo, type AbaNova } from './NavFinanceiroNovo';
 import { CartoesNovo } from './CartoesNovo';
+import { ContasNovo } from './ContasNovo';
 import { InicioNovo } from './InicioNovo';
 import { MovimentosNovo } from './MovimentosNovo';
 import { TopoFinanceiroNovo } from './TopoFinanceiroNovo';
@@ -57,7 +58,8 @@ export function FinanceiroNovoMobile() {
           <MovimentosNovo key={filtroInicial.n} mes={mes} ano={ano} tipoInicial={filtroInicial.tipo} situacaoInicial={filtroInicial.situacao} />
         )}
         {aba === 'cartoes' && <CartoesNovo mes={mes} ano={ano} />}
-        {aba !== 'inicio' && aba !== 'movimentos' && aba !== 'cartoes' && (
+        {aba === 'contas' && <ContasNovo mes={mes} ano={ano} />}
+        {aba !== 'inicio' && aba !== 'movimentos' && aba !== 'cartoes' && aba !== 'contas' && (
           <EstadoVazio titulo={`${rotulo}: chega na próxima etapa`}
             dica="Este é o novo financeiro do celular, ainda em construção. O menu e o topo já são os definitivos."
             acao={<button type="button" className="btn-secondary" onClick={() => definirNovo(false)}>Voltar ao financeiro atual</button>} />
