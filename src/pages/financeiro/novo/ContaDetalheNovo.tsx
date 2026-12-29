@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft, Pencil } from 'lucide-react';
 import { api } from '../../../services/api';
+import { useToast } from '../../../context/ToastContext';
+import { AjusteSaldoSheet } from './AjusteSaldoSheet';
+import { ContaFormSheet } from './ContaFormSheet';
 import { BankBadge } from '../../../utils/bancos';
 import { diaMes, filtrarMovimentacoes, type ContaNova, type FiltroMovConta } from '../../../utils/contasNovo';
 import {
@@ -13,10 +16,15 @@ const ABAS: ReadonlyArray<{ key: FiltroMovConta; label: string }> = [
   { key: 'todas', label: 'Todas' }, { key: 'entradas', label: 'Entradas' }, { key: 'saidas', label: 'Saídas' },
 ];
 
-interface Props { conta: ContaNova; mes: number; ano: number; onVoltar: () => void }
+interface Props { conta: ContaNova; mes: number; ano: number; onVoltar: () => void; onContaMudou: () => void }
 
 // Movimentações de uma conta no mês do topo (entradas, saídas, transferências e ajustes de saldo).
-export function ContaDetalheNovo({ conta, mes, ano, onVoltar }: Props) {
+export function ContaDetalheNovo({ conta, mes, ano, onVoltar, onContaMudou }: Props) {
+  const { sucesso, erro } = useToast();
+  const [editando, setEditando] = useState(false);
+  const [ajustando, setAjustando] = useState(false);
+  const [desativando, setDesativando] = useState(false);
+  const [trabalhando, setTrabalhando] = useState(false);
   const [itens, setItens] = useState<MovimentacaoConta[]>([]);
   const [total, setTotal] = useState(0);
   const [totais, setTotais] = useState({ entradas: 0, saidas: 0 });
@@ -43,15 +51,31 @@ export function ContaDetalheNovo({ conta, mes, ano, onVoltar }: Props) {
     return () => { vivo = false; };
   }, [conta.id, mes, ano, pagina]);
 
+  async function desativar() {
+    setTrabalhando(true);
+    try {
+      await api.patch(`/api/financeiro/contas/${conta.id}/ativo`, {});
+      sucesso('Conta desativada.');
+      setDesativando(false);
+      onVoltar();
+    } catch (e) {
+      erro((e as Error).message || 'Não foi possível desativar a conta.');
+    } finally { setTrabalhando(false); }
+  }
+
   const lista = useMemo(() => filtrarMovimentacoes(itens, filtro), [itens, filtro]);
 
   return (
     <div className="fn-conta-detalhe">
       <button type="button" className="fn-voltar" onClick={onVoltar}><ChevronLeft size={16} /> Contas</button>
-      <div className="fn-fatura-nome"><BankBadge bancoId={conta.banco} tamanho={26} />{conta.nome}</div>
+      <div className="fn-fatura-nome">
+        <BankBadge bancoId={conta.banco} tamanho={26} />{conta.nome}
+        <button type="button" className="btn-ghost fn-editar-cartao" aria-label="Editar conta" onClick={() => setEditando(true)}><Pencil size={15} /></button>
+      </div>
       <section className="card fn-hero" aria-label="Saldo da conta">
         <div className="fn-rotulo">Saldo agora</div>
         <div className="fn-saldo" style={{ color: corDaMovimentacao(conta.saldoAtual) }}>{fmt(conta.saldoAtual)}</div>
+        <button type="button" className="btn-secondary" onClick={() => setAjustando(true)}>Ajustar saldo</button>
       </section>
 
       <div className="fn-previsto" aria-label="Totais do mês">
@@ -88,6 +112,21 @@ export function ContaDetalheNovo({ conta, mes, ano, onVoltar }: Props) {
       )}
       {!carregando && !falhou && itens.length < total && (
         <button type="button" className="btn-secondary" onClick={() => setPagina(p => p + 1)}>Ver mais ({total - itens.length})</button>
+      )}
+      <button type="button" className="btn-ghost fn-excluir" onClick={() => setDesativando(true)}>Desativar conta</button>
+
+      {editando && <ContaFormSheet conta={conta} onFechar={() => setEditando(false)} onSalva={() => { setEditando(false); onContaMudou(); }} />}
+      {ajustando && <AjusteSaldoSheet conta={conta} onFechar={() => setAjustando(false)} onAjustado={() => { setAjustando(false); onContaMudou(); }} />}
+      {desativando && (
+        <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setDesativando(false); }}>
+          <div className="modal" role="dialog" aria-label="Desativar conta" style={{ maxWidth: 380 }}>
+            <div className="modal-body fn-form">
+              <p>Desativar “{conta.nome}”? Ela some das listas, mas os lançamentos continuam guardados. Dá para reativar depois.</p>
+              <button type="button" className="btn-primary fn-excluir-confirma" disabled={trabalhando} onClick={() => void desativar()}>Desativar</button>
+              <button type="button" className="btn-ghost" onClick={() => setDesativando(false)}>Cancelar</button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -4,16 +4,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ContaDetalheNovo } from './ContaDetalheNovo';
 
 const get = vi.fn();
-vi.mock('../../../services/api', () => ({ api: { get: (...a: unknown[]) => get(...a) } }));
+vi.mock('../../../services/api', () => ({ api: { get: (...a: unknown[]) => get(...a), patch: (...a: unknown[]) => patch(...a), put: (...a: unknown[]) => put(...a), post: (...a: unknown[]) => post(...a) } }));
+vi.mock('../../../context/ToastContext', () => ({ useToast: () => ({ sucesso: (m: string) => sucesso(m), erro: (m: string) => erro(m) }) }));
 
 const CONTA = { id: 'a', nome: 'Nubank', saldoAtual: 1000, ativa: true, banco: 'nubank', limite: 0 };
 const mov = (id: string, valor: number, extra: object = {}) => ({ id, data: '2026-12-10T12:00:00', tipo: valor >= 0 ? 'entrada' : 'saida', valor, descricao: null, transferencia: false, ...extra });
 const P1 = { total: 3, itens: [mov('1', 100, { descricao: 'Venda' }), mov('2', -40, { descricao: 'Luz' })], totalEntradas: 100, totalSaidas: 40 };
 const P2 = { total: 3, itens: [mov('3', -5, { transferencia: true, descricao: 'Transferência para Caixa' })], totalEntradas: 100, totalSaidas: 45 };
 const voltar = vi.fn();
+const mudou = vi.fn();
+const patch = vi.fn();
+const put = vi.fn();
+const post = vi.fn();
+const sucesso = vi.fn();
+const erro = vi.fn();
 const fluxo = async () => { await act(async () => { for (let i = 0; i < 4; i++) await Promise.resolve(); }); };
-const montar = async (mes = 11) => { render(<ContaDetalheNovo conta={CONTA} mes={mes} ano={2026} onVoltar={voltar} />); await fluxo(); };
-beforeEach(() => { get.mockReset(); voltar.mockReset(); });
+const montar = async (mes = 11) => { render(<ContaDetalheNovo conta={CONTA} mes={mes} ano={2026} onVoltar={voltar} onContaMudou={mudou} />); await fluxo(); };
+beforeEach(() => { get.mockReset(); voltar.mockReset(); mudou.mockReset(); patch.mockReset(); put.mockReset(); post.mockReset(); sucesso.mockReset(); erro.mockReset(); patch.mockResolvedValue({}); put.mockResolvedValue({}); post.mockResolvedValue({}); });
 afterEach(cleanup);
 
 describe('ContaDetalheNovo', () => {
@@ -67,9 +74,9 @@ describe('ContaDetalheNovo', () => {
 
   it('trocar o mês do topo busca de novo a primeira página', async () => {
     get.mockResolvedValue(P1);
-    const r = render(<ContaDetalheNovo conta={CONTA} mes={11} ano={2026} onVoltar={voltar} />);
+    const r = render(<ContaDetalheNovo conta={CONTA} mes={11} ano={2026} onVoltar={voltar} onContaMudou={mudou} />);
     await fluxo();
-    r.rerender(<ContaDetalheNovo conta={CONTA} mes={10} ano={2026} onVoltar={voltar} />);
+    r.rerender(<ContaDetalheNovo conta={CONTA} mes={10} ano={2026} onVoltar={voltar} onContaMudou={mudou} />);
     await fluxo();
     expect(get).toHaveBeenLastCalledWith('/api/financeiro/contas/a/movimentacoes?pagina=1&porPagina=100&ano=2026&mes=11');
   });
@@ -83,9 +90,74 @@ describe('ContaDetalheNovo', () => {
 
   it('ao sair da tela não atualiza mais nada', async () => {
     get.mockResolvedValue(P1);
-    const r = render(<ContaDetalheNovo conta={CONTA} mes={11} ano={2026} onVoltar={voltar} />);
+    const r = render(<ContaDetalheNovo conta={CONTA} mes={11} ano={2026} onVoltar={voltar} onContaMudou={mudou} />);
     r.unmount();
     await fluxo();
     expect(get).toHaveBeenCalled();
   });
 });
+
+describe('ContaDetalheNovo · editar, ajustar e desativar', () => {
+  const clicar = async (nome: string | RegExp) => { await act(async () => { fireEvent.click(screen.getByRole('button', { name: nome })); await Promise.resolve(); await Promise.resolve(); }); };
+
+  it('o lápis edita a conta e avisa a lista', async () => {
+    get.mockResolvedValue(P1);
+    await montar();
+    fireEvent.click(screen.getByLabelText('Editar conta'));
+    expect((screen.getByLabelText('Nome') as HTMLInputElement).value).toBe('Nubank');
+    fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Roxinha' } });
+    await clicar('Salvar');
+    expect(put).toHaveBeenCalledWith('/api/financeiro/contas/a', expect.objectContaining({ nome: 'Roxinha', banco: 'nubank' }));
+    expect(mudou).toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('ajusta o saldo (entrada) e avisa a lista', async () => {
+    get.mockResolvedValue(P1);
+    await montar();
+    await clicar('Ajustar saldo');
+    fireEvent.click(screen.getByLabelText('Valor'));
+    fireEvent.click(screen.getByLabelText('5')); fireEvent.click(screen.getByLabelText('Confirmar'));
+    expect(screen.getByText(/vai ficar em/).textContent).toMatch(/1\.005,00/);
+    await clicar('Salvar ajuste');
+    expect(post).toHaveBeenCalledWith('/api/financeiro/contas/a/ajuste', { tipo: 'entrada', valor: 5, novoSaldo: 1000, observacao: null });
+    expect(mudou).toHaveBeenCalled();
+  });
+
+  it('desativa a conta depois de confirmar e volta para a lista', async () => {
+    get.mockResolvedValue(P1);
+    await montar();
+    await clicar('Desativar conta');
+    await clicar('Cancelar');
+    expect(patch).not.toHaveBeenCalled();
+    await clicar('Desativar conta');
+    await clicar('Desativar');
+    expect(patch).toHaveBeenCalledWith('/api/financeiro/contas/a/ativo', {});
+    expect(sucesso).toHaveBeenCalledWith('Conta desativada.');
+    expect(voltar).toHaveBeenCalled();
+  });
+
+  it('se desativar falhar, mostra o erro e não volta', async () => {
+    get.mockResolvedValue(P1);
+    patch.mockRejectedValue(new Error('Conta em uso'));
+    await montar();
+    await clicar('Desativar conta');
+    await clicar('Desativar');
+    expect(erro).toHaveBeenCalledWith('Conta em uso');
+    expect(voltar).not.toHaveBeenCalled();
+  });
+
+  it('fechar as janelas não muda nada', async () => {
+    get.mockResolvedValue(P1);
+    await montar();
+    fireEvent.click(screen.getByLabelText('Editar conta'));
+    fireEvent.click(screen.getByLabelText('Fechar'));
+    await clicar('Ajustar saldo');
+    fireEvent.click(screen.getByLabelText('Fechar'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(put).not.toHaveBeenCalled();
+    expect(post).not.toHaveBeenCalled();
+    expect(mudou).not.toHaveBeenCalled();
+  });
+});
+

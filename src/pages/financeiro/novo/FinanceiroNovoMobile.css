@@ -182,3 +182,4 @@ button.fn-mov { width: 100%; text-align: left; font: inherit; color: var(--text-
 
 /* ---------- Conciliação do extrato ---------- */
 .fn-conciliacao { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; }
+.fn-conta-inativa { opacity: .7; }
