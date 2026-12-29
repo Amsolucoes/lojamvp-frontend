@@ -117,3 +117,12 @@
 .fn-fatura-pago { background: rgba(34,197,94,.15); color: var(--green); }
 .fn-fatura-parcial { background: rgba(245,158,11,.18); color: #f59e0b; }
 .fn-fatura-financiada { background: rgba(59,130,246,.18); color: #60a5fa; }
+
+/* ---------- Contas ---------- */
+.fn-contas-aba, .fn-conta-detalhe { display: flex; flex-direction: column; gap: 14px; padding-top: 14px; }
+.fn-transferir { display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin-top: 6px; }
+.fn-conta-card { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 16px; text-align: left; color: var(--text-1); cursor: pointer; font: inherit; width: 100%; }
+.fn-conta-direita { display: flex; align-items: center; gap: 8px; color: var(--text-3); }
+.fn-conta-valores { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.fn-conta-valores strong { font-size: 16px; }
+.fn-conta-valores small { font-size: 11px; color: var(--text-3); }

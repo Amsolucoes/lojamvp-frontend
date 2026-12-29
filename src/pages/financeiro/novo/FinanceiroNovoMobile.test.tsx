@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CHAVE_FINANCEIRO_NOVO } from '../../../utils/financeiroNovo';
@@ -82,6 +82,14 @@ describe('FinanceiroNovoMobile', () => {
     await montar();
     await act(async () => { fireEvent.click(screen.getByText('Cartões')); await Promise.resolve(); await Promise.resolve(); });
     expect(screen.getByText('Meu cartão')).toBeTruthy();
+  });
+
+  it('a aba Contas mostra as contas', async () => {
+    get.mockImplementation((url: string) => Promise.resolve(url.endsWith('/contas')
+      ? [{ id: 'a', nome: 'Minha conta', saldoAtual: 10, ativa: true, limite: 0 }] : []));
+    await montar();
+    await act(async () => { fireEvent.click(within(screen.getByRole('navigation')).getByText('Contas')); await Promise.resolve(); await Promise.resolve(); });
+    expect(screen.getByText('Minha conta')).toBeTruthy();
   });
 
   it('um atalho do Início abre os Movimentos já filtrados', async () => {
