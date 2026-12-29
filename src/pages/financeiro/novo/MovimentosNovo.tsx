@@ -19,10 +19,11 @@ interface Props {
   ano: number;
   tipoInicial?: FiltroTipoMov;
   situacaoInicial?: FiltroSituacaoMov;
+  onTipo?: (tipo: FiltroTipoMov) => void;   // avisa a tela de fora qual aba está aberta
 }
 
 // Aba Movimentos do novo financeiro: contas a pagar e a receber do mês numa lista só, por dia.
-export function MovimentosNovo({ mes, ano, tipoInicial = 'todas', situacaoInicial = 'tudo' }: Props) {
+export function MovimentosNovo({ mes, ano, tipoInicial = 'todas', situacaoInicial = 'tudo', onTipo }: Props) {
   const [movimentos, setMovimentos] = useState<Movimento[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState(false);
@@ -66,7 +67,7 @@ export function MovimentosNovo({ mes, ano, tipoInicial = 'todas', situacaoInicia
         <div className="fn-abas" role="tablist" aria-label="Tipo de movimento">
           {ABAS.map(a => (
             <button key={a.key} type="button" role="tab" aria-selected={tipo === a.key}
-              className={`fn-aba fn-aba-${a.key}${tipo === a.key ? ' on' : ''}`} onClick={() => setTipo(a.key)}>{a.label}</button>
+              className={`fn-aba fn-aba-${a.key}${tipo === a.key ? ' on' : ''}`} onClick={() => { setTipo(a.key); onTipo?.(a.key); }}>{a.label}</button>
           ))}
         </div>
         <div className="fn-filtros">

@@ -140,3 +140,13 @@
 .modal-overlay.fn-sheet-calc { align-items: flex-start; padding: 8vh 0 0; }
 .modal-overlay.fn-sheet-calc .modal { border-radius: var(--radius-lg) !important; margin: 0 12px; }
 .fn-check input { width: 20px; height: 20px; flex: none; margin: 0; }
+
+/* ---------- Botão "+" e formulário de lançamento ---------- */
+.fn-fab {
+  position: fixed; right: 16px; bottom: calc(var(--bottom-nav-h) + 16px); z-index: 6;
+  width: 54px; height: 54px; border-radius: 50%; border: 0; cursor: pointer;
+  background: var(--accent); color: var(--on-accent, #1b1305); display: inline-flex; align-items: center; justify-content: center;
+  box-shadow: 0 6px 18px rgba(0,0,0,.4);
+}
+.fn-form { display: flex; flex-direction: column; gap: 12px; max-height: 76vh; overflow-y: auto; }
+.fn-form .form-group { margin: 0; }
