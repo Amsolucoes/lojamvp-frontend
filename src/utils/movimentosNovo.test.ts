@@ -11,7 +11,7 @@ const linha = (o: Record<string, unknown> = {}) => ({
 
 const mov = (o: Partial<Movimento> = {}): Movimento => ({
   id: 'x', tipo: 'despesa', descricao: 'Luz', observacao: null, categoria: 'Casa', valor: 100, data: '2026-12-10',
-  pago: false, parcela: null, origem: 'avulso', ...o,
+  pago: false, parcela: null, origem: 'avulso', idOriginal: 'x', modo: 'avulsa', contaBancariaId: null, categoriaId: null, formaPagamento: null, ...o,
 });
 const HOJE = '2026-12-15';
 
@@ -20,6 +20,11 @@ describe('conversão das linhas da API', () => {
     expect(deLinhaPagar(linha())).toMatchObject({ tipo: 'despesa', data: '2026-12-10', pago: false, parcela: null, observacao: null });
     const r = deLinhaReceber(linha({ status: 'pago', pagoEm: '2026-12-12T09:00:00', numeroParcela: 2, totalParcelas: 6, observacao: 'pix' }));
     expect(r).toMatchObject({ tipo: 'receita', data: '2026-12-12', pago: true, parcela: '2/6', observacao: 'pix' });
+  });
+  it('guarda o id do servidor, o modo, a conta e a categoria para editar e dar baixa', () => {
+    const m = deLinhaPagar(linha({ id: 'abc', modo: 'parcelada', contaBancariaId: 'c1', categoriaId: 'k1', formaPagamento: 'pix' }));
+    expect(m).toMatchObject({ id: 'despesa-abc', idOriginal: 'abc', modo: 'parcelada', contaBancariaId: 'c1', categoriaId: 'k1', formaPagamento: 'pix' });
+    expect(deLinhaReceber(linha())).toMatchObject({ modo: 'avulsa', contaBancariaId: null, categoriaId: null, formaPagamento: null });
   });
   it('pago sem data de pagamento cai no vencimento', () => {
     expect(deLinhaPagar(linha({ status: 'pago' })).data).toBe('2026-12-10');

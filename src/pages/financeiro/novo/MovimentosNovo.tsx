@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Check, ChevronDown, Search } from 'lucide-react';
 import { api } from '../../../services/api';
 import { dataLocalISO } from '../../../utils/data';
+import { AcoesMovimentoSheet } from './AcoesMovimentoSheet';
 import {
   agruparPorDia, deLinhaPagar, deLinhaReceber, diasDeAtraso, filtrarMovimentos, ROTULO_SITUACAO, rotuloDia, situacaoDe,
   totaisMovimentos, valorComSinal, type FiltroSituacaoMov, type FiltroTipoMov, type Movimento,
@@ -32,6 +33,8 @@ export function MovimentosNovo({ mes, ano, tipoInicial = 'todas', situacaoInicia
   const [menuAberto, setMenuAberto] = useState(false);
   const [buscaAberta, setBuscaAberta] = useState(false);
   const [busca, setBusca] = useState('');
+  const [aberto, setAberto] = useState<Movimento | null>(null);
+  const [versao, setVersao] = useState(0);   // sobe depois de dar baixa/editar/excluir, para buscar de novo
 
   useEffect(() => { setTipo(tipoInicial); setSituacao(situacaoInicial); }, [tipoInicial, situacaoInicial]);
 
@@ -48,7 +51,7 @@ export function MovimentosNovo({ mes, ano, tipoInicial = 'todas', situacaoInicia
       .catch(() => { if (vivo) setErro(true); })
       .finally(() => { if (vivo) setCarregando(false); });
     return () => { vivo = false; };
-  }, [mes, ano]);
+  }, [mes, ano, versao]);
 
   const hoje = dataLocalISO();
   const lista = useMemo(() => filtrarMovimentos(movimentos, { tipo, situacao, busca }, hoje), [movimentos, tipo, situacao, busca, hoje]);
@@ -113,7 +116,7 @@ export function MovimentosNovo({ mes, ano, tipoInicial = 'todas', situacaoInicia
             {g.itens.map(m => {
               const s = situacaoDe(m, hoje);
               return (
-                <div key={m.id} className={`card fn-mov fn-mov-${m.tipo}`}>
+                <button type="button" key={m.id} className={`card fn-mov fn-mov-${m.tipo}`} onClick={() => setAberto(m)}>
                   <div className="fn-mov-texto">
                     <strong>{m.descricao}{m.parcela ? ` (${m.parcela})` : ''}</strong>
                     <small>{m.categoria ?? 'Sem categoria'}</small>
@@ -127,12 +130,13 @@ export function MovimentosNovo({ mes, ano, tipoInicial = 'todas', situacaoInicia
                         : s === 'hoje' ? 'Vence hoje' : 'A vencer'}
                     </span>
                   </div>
-                </div>
+                </button>
               );
             })}
           </section>
         ))
       )}
+      {aberto && <AcoesMovimentoSheet movimento={aberto} onFechar={() => setAberto(null)} onMudou={() => { setAberto(null); setVersao(v => v + 1); }} />}
     </div>
   );
 }

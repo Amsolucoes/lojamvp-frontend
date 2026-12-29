@@ -4,7 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MovimentosNovo } from './MovimentosNovo';
 
 const get = vi.fn();
-vi.mock('../../../services/api', () => ({ api: { get: (...a: unknown[]) => get(...a) } }));
+const post = vi.fn();
+vi.mock('../../../services/api', () => ({ api: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a) } }));
+vi.mock('../../../context/ToastContext', () => ({ useToast: () => ({ sucesso: vi.fn(), erro: vi.fn() }) }));
 
 const linha = (o: Record<string, unknown>) => ({
   id: 'x', descricao: 'Item', categoriaNome: 'Casa', valor: 100, vencimento: '2026-12-10T00:00:00', status: 'pendente',
@@ -110,6 +112,27 @@ describe('MovimentosNovo', () => {
     expect(screen.getByRole('tab', { name: 'Despesas' }).getAttribute('aria-selected')).toBe('true');
     expect(screen.getByRole('button', { name: /Pendentes/ })).toBeTruthy();
     expect(screen.queryByText('Aluguel')).toBeNull();
+  });
+
+  it('tocar num movimento abre as ações; dar baixa busca a lista de novo', async () => {
+    post.mockReset(); post.mockResolvedValue({});
+    await montar();
+    const antes = get.mock.calls.length;
+    fireEvent.click(screen.getByText('Internet (2/6)'));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Marcar como pago' })); for (let i = 0; i < 6; i++) await Promise.resolve(); });
+    expect(post).toHaveBeenCalledWith('/api/financeiro/lancamentos/p2/pagamento', { pago: true });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(get.mock.calls.length).toBe(antes + 2);
+  });
+
+  it('fechar as ações não busca nada de novo', async () => {
+    await montar();
+    const antes = get.mock.calls.length;
+    fireEvent.click(screen.getByText('Luz'));
+    fireEvent.click(screen.getByLabelText('Fechar'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(get.mock.calls.length).toBe(antes);
   });
 
   it('ao sair da tela não atualiza mais nada', async () => {

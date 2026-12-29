@@ -150,3 +150,10 @@
 }
 .fn-form { display: flex; flex-direction: column; gap: 12px; max-height: 76vh; overflow-y: auto; }
 .fn-form .form-group { margin: 0; }
+
+/* ---------- Ações de um movimento ---------- */
+button.fn-mov { width: 100%; text-align: left; font: inherit; color: var(--text-1); cursor: pointer; }
+.fn-acao-resumo { display: flex; flex-direction: column; gap: 6px; align-items: center; text-align: center; padding: 4px 0 8px; }
+.fn-acao-resumo small { color: var(--text-3); }
+.fn-excluir { color: var(--red); }
+.fn-excluir-confirma { background: var(--red); border-color: var(--red); color: #fff; }
