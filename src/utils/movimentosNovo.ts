@@ -75,7 +75,7 @@ export interface GrupoDia { data: string; itens: Movimento[]; saldo: number }
 export function agruparPorDia(lista: Movimento[]): GrupoDia[] {
   const mapa = new Map<string, Movimento[]>();
   for (const m of lista) mapa.set(m.data, [...(mapa.get(m.data) ?? []), m]);
-  return [...mapa.keys()].sort().reverse().map(data => {
+  return [...mapa.keys()].sort((a, b) => b.localeCompare(a)).map(data => {
     const itens = mapa.get(data)!;
     return { data, itens, saldo: itens.reduce((s, m) => s + valorComSinal(m), 0) };
   });
