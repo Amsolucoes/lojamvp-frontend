@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { PiggyBank } from 'lucide-react';
+import { Pencil, PiggyBank, Plus } from 'lucide-react';
 import { api } from '../../../services/api';
 import { useToast } from '../../../context/ToastContext';
 import { NumeroAnimado } from '../../../components/NumeroAnimado';
@@ -8,6 +8,7 @@ import {
   resumoDespesas, resumoReceitas, type PlanoMes, type TipoPlano,
 } from '../../../utils/planejarNovo';
 import { MESES_NOME } from '../../../utils/resumoMes';
+import { MetaFormSheet } from './MetaFormSheet';
 import { AportarMetaSheet, EditarLimiteSheet } from './SheetsPlanejarNovo';
 
 const fmt = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -34,6 +35,7 @@ export function PlanejarNovo({ mes, ano }: Props) {
   const [editando, setEditando] = useState<Editando | null>(null);
   const [aportando, setAportando] = useState<PlanoMes['metas'][number] | null>(null);
   const [salvando, setSalvando] = useState(false);
+  const [metaForm, setMetaForm] = useState<{ meta: PlanoMes['metas'][number] | null } | null>(null);
 
   const carregar = useCallback(async () => {
     setFalhou(false);
@@ -161,10 +163,9 @@ export function PlanejarNovo({ mes, ano }: Props) {
       )}
 
       {aba === 'metas' && (
-        plano.metas.length === 0 ? (
-          <p className="fn-vazio">Nenhuma meta ainda. Criar e editar metas continua na tela atual do financeiro por enquanto.</p>
-        ) : (
-          plano.metas.map(m => {
+        <>
+          {plano.metas.length === 0 && <p className="fn-vazio">Nenhuma meta ainda. Crie uma para acompanhar quanto já guardou.</p>}
+          {plano.metas.map(m => {
             const p = progressoMeta(m);
             const ate = mesAnoDaMeta(m.dataAlvo);
             return (
@@ -175,17 +176,22 @@ export function PlanejarNovo({ mes, ano }: Props) {
                 <div className="fn-fatura-info">
                   {p.concluida ? 'Meta concluída! 🎉' : `Faltam ${fmt(p.falta)}${ate ? ` até ${ate}` : ''}${m.porMes ? ` · ${fmt(m.porMes)} por mês` : ''}`}
                 </div>
-                <button type="button" className="btn-secondary fn-guardar" onClick={() => setAportando(m)}><PiggyBank size={16} /> Guardar ou retirar</button>
+                <div className="fn-plano-acoes">
+                  <button type="button" className="btn-secondary fn-guardar" onClick={() => setAportando(m)}><PiggyBank size={16} /> Guardar ou retirar</button>
+                  <button type="button" className="btn-secondary fn-guardar" aria-label={`Editar meta ${m.nome}`} onClick={() => setMetaForm({ meta: m })}><Pencil size={16} /></button>
+                </div>
               </div>
             );
-          })
-        )
+          })}
+          <button type="button" className="btn-secondary fn-guardar" onClick={() => setMetaForm({ meta: null })}><Plus size={16} /> Nova meta</button>
+        </>
       )}
 
       {editando && (
         <EditarLimiteSheet key={`${editando.tipo}-${editando.categoriaId}`} nome={editando.nome} icone={editando.icone} tipo={editando.tipo}
           valorInicial={editando.valor} salvando={salvando} onSalvar={(a, v) => void salvarLimite(a, v)} onFechar={() => setEditando(null)} />
       )}
+      {metaForm && <MetaFormSheet key={metaForm.meta?.id ?? 'nova'} meta={metaForm.meta} onFechar={() => setMetaForm(null)} onSalva={() => { setMetaForm(null); void carregar(); }} />}
       {aportando && <AportarMetaSheet key={aportando.id} meta={aportando} salvando={salvando} onConfirmar={v => void guardar(v)} onFechar={() => setAportando(null)} />}
     </div>
   );
