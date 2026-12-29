@@ -164,3 +164,18 @@ button.fn-mov { width: 100%; text-align: left; font: inherit; color: var(--text-
 .fn-editar-cartao { margin-left: auto; padding: 6px; }
 .fn-fatura-nome { width: 100%; }
 .fn-novo-cartao { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+
+/* ---------- Pagar várias contas ---------- */
+.fn-filtros-botoes { display: flex; gap: 8px; }
+.fn-mov-apagada { opacity: .45; }
+.fn-marca { flex: none; color: var(--text-3); }
+.fn-marca.on { color: var(--accent); }
+.fn-barra-lote {
+  position: fixed; left: 0; right: 0; bottom: var(--bottom-nav-h); z-index: 8; display: flex; align-items: center; gap: 8px;
+  padding: 10px 12px; background: var(--bg-2, var(--bg)); border-top: 1px solid var(--border); box-shadow: 0 -6px 18px rgba(0,0,0,.35);
+}
+.fn-barra-lote-texto { display: flex; flex-direction: column; flex: 1; min-width: 0; font-size: 13px; }
+.fn-barra-lote-texto span { color: var(--text-3); }
+.fn-barra-lote button { padding: 8px 12px; font-size: 13px; }
+.fn-mov .fn-mov-texto { flex: 1; }
+.fn-mov .fn-marca { margin-right: 2px; }

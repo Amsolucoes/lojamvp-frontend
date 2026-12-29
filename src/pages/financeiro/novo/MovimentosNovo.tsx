@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, ChevronDown, Search } from 'lucide-react';
+import { Check, CheckSquare, ChevronDown, Search, Square } from 'lucide-react';
 import { api } from '../../../services/api';
+import { useToast } from '../../../context/ToastContext';
 import { dataLocalISO } from '../../../utils/data';
+import { PagarLoteModal } from '../PagarLoteModal';
+import {
+  alternarSelecao, idsSelecionaveis, paraItemDoLote, podeSelecionar, selecionadasVisiveis, totalDasSelecionadas,
+} from '../../../utils/selecaoMovimentos';
 import { AcoesMovimentoSheet } from './AcoesMovimentoSheet';
 import {
   agruparPorDia, deLinhaPagar, deLinhaReceber, diasDeAtraso, filtrarMovimentos, ROTULO_SITUACAO, rotuloDia, situacaoDe,
@@ -25,6 +30,7 @@ interface Props {
 
 // Aba Movimentos do novo financeiro: contas a pagar e a receber do mês numa lista só, por dia.
 export function MovimentosNovo({ mes, ano, tipoInicial = 'todas', situacaoInicial = 'tudo', onTipo }: Props) {
+  const { sucesso, erro: avisarErro } = useToast();
   const [movimentos, setMovimentos] = useState<Movimento[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState(false);
@@ -34,6 +40,9 @@ export function MovimentosNovo({ mes, ano, tipoInicial = 'todas', situacaoInicia
   const [buscaAberta, setBuscaAberta] = useState(false);
   const [busca, setBusca] = useState('');
   const [aberto, setAberto] = useState<Movimento | null>(null);
+  const [selecionando, setSelecionando] = useState(false);
+  const [selecionadas, setSelecionadas] = useState<Set<string>>(new Set());
+  const [pagamento, setPagamento] = useState<{ movs: Movimento[]; contas: { id: string; nome: string; ativa: boolean }[] } | null>(null);
   const [versao, setVersao] = useState(0);   // sobe depois de dar baixa/editar/excluir, para buscar de novo
 
   useEffect(() => { setTipo(tipoInicial); setSituacao(situacaoInicial); }, [tipoInicial, situacaoInicial]);
@@ -57,6 +66,16 @@ export function MovimentosNovo({ mes, ano, tipoInicial = 'todas', situacaoInicia
   const lista = useMemo(() => filtrarMovimentos(movimentos, { tipo, situacao, busca }, hoje), [movimentos, tipo, situacao, busca, hoje]);
   const grupos = useMemo(() => agruparPorDia(lista), [lista]);
   const totais = totaisMovimentos(lista);
+  const marcadas = useMemo(() => selecionadasVisiveis(selecionadas, lista), [selecionadas, lista]);
+
+  function alternarSelecionar() { setSelecionando(v => !v); setSelecionadas(new Set()); setAberto(null); }
+
+  async function abrirPagamento(movs: Movimento[]) {
+    try {
+      const contas = await api.get<{ id: string; nome: string; ativa: boolean }[]>('/api/financeiro/contas');
+      setPagamento({ movs, contas });
+    } catch { avisarErro('Não consegui carregar as contas.'); }
+  }
   const doMes = totaisMovimentos(movimentos);
 
   return (
@@ -90,8 +109,12 @@ export function MovimentosNovo({ mes, ano, tipoInicial = 'todas', situacaoInicia
               </ul>
             )}
           </div>
-          <button type="button" className={`fn-topo-botao${buscaAberta || busca ? ' on' : ''}`} aria-label="Buscar" aria-pressed={buscaAberta}
-            onClick={() => setBuscaAberta(v => !v)}><Search size={16} /></button>
+          <div className="fn-filtros-botoes">
+            <button type="button" className={`fn-topo-botao${selecionando ? ' on' : ''}`} aria-label="Selecionar contas para pagar" aria-pressed={selecionando}
+              onClick={alternarSelecionar}><CheckSquare size={16} /></button>
+            <button type="button" className={`fn-topo-botao${buscaAberta || busca ? ' on' : ''}`} aria-label="Buscar" aria-pressed={buscaAberta}
+              onClick={() => setBuscaAberta(v => !v)}><Search size={16} /></button>
+          </div>
         </div>
         {(buscaAberta || busca) && (
           <input type="search" className="fn-busca" placeholder="Buscar por descrição, categoria ou observação" aria-label="Buscar nos movimentos"
@@ -116,7 +139,10 @@ export function MovimentosNovo({ mes, ano, tipoInicial = 'todas', situacaoInicia
             {g.itens.map(m => {
               const s = situacaoDe(m, hoje);
               return (
-                <button type="button" key={m.id} className={`card fn-mov fn-mov-${m.tipo}`} onClick={() => setAberto(m)}>
+                <button type="button" key={m.id} className={`card fn-mov fn-mov-${m.tipo}${selecionando && !podeSelecionar(m) ? ' fn-mov-apagada' : ''}`}
+                  aria-pressed={selecionando && podeSelecionar(m) ? selecionadas.has(m.id) : undefined}
+                  onClick={() => { if (!selecionando) setAberto(m); else if (podeSelecionar(m)) setSelecionadas(sel => alternarSelecao(sel, m.id)); }}>
+                  {selecionando && podeSelecionar(m) && (selecionadas.has(m.id) ? <CheckSquare size={20} className="fn-marca on" /> : <Square size={20} className="fn-marca" />)}
                   <div className="fn-mov-texto">
                     <strong>{m.descricao}{m.parcela ? ` (${m.parcela})` : ''}</strong>
                     <small>{m.categoria ?? 'Sem categoria'}</small>
@@ -136,7 +162,26 @@ export function MovimentosNovo({ mes, ano, tipoInicial = 'todas', situacaoInicia
           </section>
         ))
       )}
-      {aberto && <AcoesMovimentoSheet movimento={aberto} onFechar={() => setAberto(null)} onMudou={() => { setAberto(null); setVersao(v => v + 1); }} />}
+      {selecionando && (
+        <div className="fn-barra-lote" role="region" aria-label="Pagar várias contas">
+          <div className="fn-barra-lote-texto">
+            <strong>{marcadas.length === 0 ? 'Toque nas contas' : `${marcadas.length} ${marcadas.length === 1 ? 'conta' : 'contas'}`}</strong>
+            <span>{marcadas.length === 0 ? 'para pagar de uma vez' : fmt(totalDasSelecionadas(marcadas))}</span>
+          </div>
+          <button type="button" className="btn-secondary" onClick={() => setSelecionadas(idsSelecionaveis(lista))}>Todas</button>
+          <button type="button" className="btn-primary" disabled={marcadas.length === 0} onClick={() => void abrirPagamento(marcadas)}>Pagar</button>
+          <button type="button" className="btn-ghost" onClick={alternarSelecionar}>Cancelar</button>
+        </div>
+      )}
+      {aberto && (
+        <AcoesMovimentoSheet movimento={aberto} onFechar={() => setAberto(null)} onMudou={() => { setAberto(null); setVersao(v => v + 1); }}
+          onPagarComAjustes={m => { setAberto(null); void abrirPagamento([m]); }} />
+      )}
+      {pagamento && (
+        <PagarLoteModal itens={pagamento.movs.map(paraItemDoLote)} contas={pagamento.contas} permitirCartao={pagamento.movs.length > 1 || pagamento.movs[0].modo === 'avulsa'}
+          onEditado={() => setVersao(v => v + 1)} onClose={() => setPagamento(null)}
+          onConcluido={msg => { setPagamento(null); setSelecionando(false); setSelecionadas(new Set()); setVersao(v => v + 1); sucesso(msg); }} />
+      )}
     </div>
   );
 }

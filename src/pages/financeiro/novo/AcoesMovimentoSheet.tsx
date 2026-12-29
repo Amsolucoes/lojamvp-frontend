@@ -16,10 +16,10 @@ const dataBr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.sl
 interface Conta { id: string; nome: string; ativa: boolean }
 interface Categoria { id: string; nome: string; tipo: string; icone: string | null }
 type Passo = 'detalhe' | 'editar' | 'excluir';
-interface Props { movimento: Movimento; onFechar: () => void; onMudou: () => void }
+interface Props { movimento: Movimento; onFechar: () => void; onMudou: () => void; onPagarComAjustes?: (m: Movimento) => void }
 
 // Janela de um movimento da lista: ver, dar baixa (pagar/receber ou desfazer), editar e excluir.
-export function AcoesMovimentoSheet({ movimento: m, onFechar, onMudou }: Props) {
+export function AcoesMovimentoSheet({ movimento: m, onFechar, onMudou, onPagarComAjustes }: Props) {
   const { sucesso, erro } = useToast();
   const [passo, setPasso] = useState<Passo>('detalhe');
   const [form, setForm] = useState<FormEdicao>(() => formDaEdicao(m));
@@ -85,6 +85,9 @@ export function AcoesMovimentoSheet({ movimento: m, onFechar, onMudou }: Props) 
                   <button type="button" className="btn-primary" disabled={trabalhando} onClick={() => void darBaixa()}>
                     {m.pago ? 'Desfazer baixa' : receita ? 'Marcar como recebido' : 'Marcar como pago'}
                   </button>
+                  {!m.pago && !receita && onPagarComAjustes && (
+                    <button type="button" className="btn-secondary" onClick={() => onPagarComAjustes(m)}>Pagar com juros, multa ou desconto</button>
+                  )}
                   <button type="button" className="btn-secondary" onClick={() => setPasso('editar')}>Editar</button>
                   <button type="button" className="btn-ghost fn-excluir" onClick={() => setPasso('excluir')}>Excluir</button>
                 </>

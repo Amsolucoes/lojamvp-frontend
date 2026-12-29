@@ -89,6 +89,25 @@ describe('detalhe e baixa', () => {
   });
 });
 
+describe('pagar com ajustes', () => {
+  it('o botão só aparece em despesa pendente e quando a tela de fora sabe tratar', async () => {
+    const ajustar = vi.fn();
+    render(<AcoesMovimentoSheet movimento={mov()} onFechar={aoFechar} onMudou={aoMudar} onPagarComAjustes={ajustar} />);
+    await fluxo();
+    fireEvent.click(screen.getByRole('button', { name: 'Pagar com juros, multa ou desconto' }));
+    expect(ajustar).toHaveBeenCalledWith(expect.objectContaining({ idOriginal: '1' }));
+    cleanup();
+    render(<AcoesMovimentoSheet movimento={mov({ pago: true })} onFechar={aoFechar} onMudou={aoMudar} onPagarComAjustes={ajustar} />);
+    expect(screen.queryByRole('button', { name: /juros/ })).toBeNull();
+    cleanup();
+    render(<AcoesMovimentoSheet movimento={mov({ tipo: 'receita' })} onFechar={aoFechar} onMudou={aoMudar} onPagarComAjustes={ajustar} />);
+    expect(screen.queryByRole('button', { name: /juros/ })).toBeNull();
+    cleanup();
+    await montar();
+    expect(screen.queryByRole('button', { name: /juros/ })).toBeNull();
+  });
+});
+
 describe('editar', () => {
   const abrirEdicao = async (m: Movimento = mov()) => { await montar(m); await clicar('Editar'); await fluxo(); };
   it('salva as mudanças de uma conta única', async () => {

@@ -6,7 +6,16 @@ import { MovimentosNovo } from './MovimentosNovo';
 const get = vi.fn();
 const post = vi.fn();
 vi.mock('../../../services/api', () => ({ api: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a) } }));
-vi.mock('../../../context/ToastContext', () => ({ useToast: () => ({ sucesso: vi.fn(), erro: vi.fn() }) }));
+const sucesso = vi.fn();
+const erroToast = vi.fn();
+vi.mock('../../../context/ToastContext', () => ({ useToast: () => ({ sucesso: (m: string) => sucesso(m), erro: (m: string) => erroToast(m) }) }));
+vi.mock('../PagarLoteModal', () => ({
+  PagarLoteModal: ({ itens, contas, permitirCartao, onClose, onConcluido, onEditado }: { itens: { id: string }[]; contas: { id: string }[]; permitirCartao: boolean; onClose: () => void; onConcluido: (m: string) => void; onEditado: () => void }) => (
+    <div role="dialog" aria-label="Pagar em lote" data-itens={itens.map(i => i.id).join(',')} data-contas={contas.length} data-cartao={String(permitirCartao)}>
+      <button onClick={onClose}>fechar-lote</button><button onClick={() => onConcluido('2 contas pagas')}>concluir-lote</button><button onClick={onEditado}>editou-lote</button>
+    </div>
+  ),
+}));
 
 const linha = (o: Record<string, unknown>) => ({
   id: 'x', descricao: 'Item', categoriaNome: 'Casa', valor: 100, vencimento: '2026-12-10T00:00:00', status: 'pendente',
@@ -25,7 +34,7 @@ function montar(props: Partial<React.ComponentProps<typeof MovimentosNovo>> = {}
   return act(async () => { await Promise.resolve(); await Promise.resolve(); });
 }
 beforeEach(() => {
-  get.mockReset();
+  get.mockReset(); sucesso.mockReset(); erroToast.mockReset();
   get.mockImplementation((url: string) => Promise.resolve(url.includes('pagar-unificado') ? PAGAR : RECEBER));
   vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 11, 29, 10));
 });
@@ -142,3 +151,107 @@ describe('MovimentosNovo', () => {
     expect(get).toHaveBeenCalled();
   });
 });
+
+describe('MovimentosNovo · pagar várias', () => {
+  const entrarNaSelecao = () => fireEvent.click(screen.getByLabelText('Selecionar contas para pagar'));
+  const abrirPagamento = async () => { await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Pagar' })); await Promise.resolve(); await Promise.resolve(); }); };
+
+  it('no modo de seleção só despesas pendentes podem ser marcadas e a barra mostra a soma', async () => {
+    get.mockImplementation((url: string) => Promise.resolve(url.includes('pagar-unificado') ? PAGAR : url.includes('contas') ? [{ id: 'a', nome: 'Conta', ativa: true }] : RECEBER));
+    await montar();
+    entrarNaSelecao();
+    expect(screen.getByText('Toque nas contas')).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Pagar' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByText('Internet (2/6)'));
+    fireEvent.click(screen.getByText('Luz'));
+    expect(screen.getByText('2 contas')).toBeTruthy();
+    expect(screen.getByLabelText('Pagar várias contas').textContent).toMatch(/210,00/);
+    fireEvent.click(screen.getByText('Aluguel'));   // já paga: não marca
+    fireEvent.click(screen.getByText('Venda'));     // receita: não marca
+    expect(screen.getByText('2 contas')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByText('Luz'));
+    expect(screen.getByText('1 conta')).toBeTruthy();
+  });
+
+  it('"Todas" marca todas as pendentes da lista e Pagar abre a janela de pagar em lote', async () => {
+    get.mockImplementation((url: string) => Promise.resolve(url.includes('pagar-unificado') ? PAGAR : url.includes('contas') ? [{ id: 'a', nome: 'Conta', ativa: true }] : RECEBER));
+    await montar();
+    entrarNaSelecao();
+    fireEvent.click(screen.getByRole('button', { name: 'Todas' }));
+    expect(screen.getByText('3 contas')).toBeTruthy();
+    await abrirPagamento();
+    const janela = screen.getByRole('dialog', { name: 'Pagar em lote' });
+    expect(janela.getAttribute('data-itens')).toBe('p2,p3,p4');
+    expect(janela.getAttribute('data-contas')).toBe('1');
+    expect(janela.getAttribute('data-cartao')).toBe('true');
+  });
+
+  it('ao concluir avisa, sai da seleção e busca a lista de novo', async () => {
+    get.mockImplementation((url: string) => Promise.resolve(url.includes('pagar-unificado') ? PAGAR : url.includes('contas') ? [{ id: 'a', nome: 'Conta', ativa: true }] : RECEBER));
+    await montar();
+    entrarNaSelecao();
+    fireEvent.click(screen.getByText('Luz'));
+    await abrirPagamento();
+    const antes = get.mock.calls.length;
+    await act(async () => { fireEvent.click(screen.getByText('concluir-lote')); await Promise.resolve(); await Promise.resolve(); });
+    expect(sucesso).toHaveBeenCalledWith('2 contas pagas');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByLabelText('Pagar várias contas')).toBeNull();
+    expect(get.mock.calls.length).toBe(antes + 2);
+  });
+
+  it('editar o valor dentro da janela atualiza a lista; fechar mantém a seleção', async () => {
+    get.mockImplementation((url: string) => Promise.resolve(url.includes('pagar-unificado') ? PAGAR : url.includes('contas') ? [{ id: 'a', nome: 'Conta', ativa: true }] : RECEBER));
+    await montar();
+    entrarNaSelecao();
+    fireEvent.click(screen.getByText('Luz'));
+    await abrirPagamento();
+    const antes = get.mock.calls.length;
+    await act(async () => { fireEvent.click(screen.getByText('editou-lote')); await Promise.resolve(); await Promise.resolve(); });
+    expect(get.mock.calls.length).toBe(antes + 2);
+    fireEvent.click(screen.getByText('fechar-lote'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('1 conta')).toBeTruthy();
+  });
+
+  it('sair do modo de seleção limpa as marcas', async () => {
+    await montar();
+    entrarNaSelecao();
+    fireEvent.click(screen.getByText('Luz'));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByLabelText('Pagar várias contas')).toBeNull();
+    entrarNaSelecao();
+    expect(screen.getByText('Toque nas contas')).toBeTruthy();
+  });
+
+  it('se as contas não carregarem, avisa e não abre a janela', async () => {
+    get.mockImplementation((url: string) => (url.includes('pagar-unificado') ? Promise.resolve(PAGAR) : url.includes('contas') ? Promise.reject(new Error('x')) : Promise.resolve(RECEBER)));
+    await montar();
+    entrarNaSelecao();
+    fireEvent.click(screen.getByText('Luz'));
+    await abrirPagamento();
+    expect(erroToast).toHaveBeenCalledWith('Não consegui carregar as contas.');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('"Pagar com juros, multa ou desconto" numa conta só abre a janela já com ela', async () => {
+    get.mockImplementation((url: string) => Promise.resolve(url.includes('pagar-unificado') ? PAGAR : url.includes('contas') ? [{ id: 'a', nome: 'Conta', ativa: true }] : RECEBER));
+    await montar();
+    fireEvent.click(screen.getByText('Luz'));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Pagar com juros, multa ou desconto' })); await Promise.resolve(); await Promise.resolve(); });
+    const janela = screen.getByRole('dialog', { name: 'Pagar em lote' });
+    expect(janela.getAttribute('data-itens')).toBe('p3');
+    expect(janela.getAttribute('data-cartao')).toBe('true');
+  });
+
+  it('conta parcelada paga sozinha não pode sair no cartão', async () => {
+    const PARC = [{ ...PAGAR[1], modo: 'parcelada' }];
+    get.mockImplementation((url: string) => Promise.resolve(url.includes('pagar-unificado') ? PARC : url.includes('contas') ? [{ id: 'a', nome: 'Conta', ativa: true }] : []));
+    await montar();
+    fireEvent.click(screen.getByText('Internet (2/6)'));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Pagar com juros, multa ou desconto' })); await Promise.resolve(); await Promise.resolve(); });
+    expect(screen.getByRole('dialog', { name: 'Pagar em lote' }).getAttribute('data-cartao')).toBe('false');
+  });
+});
+
