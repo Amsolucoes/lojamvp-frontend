@@ -22,6 +22,4 @@
 .tec-grade .tec-ok { background: var(--accent); color: var(--on-accent, #1b1305); }
 .campo-calc { cursor: pointer; }
 .campo-calc-ativo { border-color: var(--accent) !important; box-shadow: 0 0 0 2px var(--accent-border, rgba(232, 148, 90, .3)); }
-.num-animado.num-contando { color: var(--accent); }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .tec-grade button:active { transform: none; } }

@@ -1,4 +1,5 @@
 import { useContagem } from '../hooks/useContagem';
+import './NumeroAnimado.css';
 
 interface Props {
   valor: number;

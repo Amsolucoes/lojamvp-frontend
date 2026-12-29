@@ -21,3 +21,81 @@
 }
 .fn-mes button { width: 32px; height: 32px; border-radius: 50%; border: 0; background: transparent; color: var(--text-2); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .fn-mes span { min-width: 112px; text-align: center; font-size: 13px; font-weight: 600; white-space: nowrap; padding: 0 2px; color: var(--text-1); }
+
+/* ---------- Início ---------- */
+.fn-inicio, .fn-movs { display: flex; flex-direction: column; gap: 14px; padding-top: 14px; }
+.fn-rotulo { font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--text-3); text-transform: uppercase; }
+.fn-secao { font-size: 13px; font-weight: 700; color: var(--text-2); margin: 4px 2px 8px; }
+.fn-carregando { display: flex; justify-content: center; padding: 24px 0; }
+.fn-vazio { text-align: center; color: var(--text-3); font-size: 14px; padding: 24px 0; margin: 0; }
+.fn-aviso-erro { text-align: center; color: var(--red); font-size: 14px; margin: 12px 0; }
+.fn-hero { padding: 18px 16px; text-align: center; display: flex; flex-direction: column; gap: 8px; }
+.fn-saldo { font-size: 34px; font-weight: 800; line-height: 1.1; }
+.fn-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
+.fn-bloco {
+  display: flex; flex-direction: column; gap: 4px; align-items: center; padding: 12px 8px; border-radius: 14px;
+  border: 1px solid var(--border); background: var(--bg-3); color: var(--text-1); cursor: pointer; font: inherit;
+}
+.fn-bloco strong { font-size: 17px; }
+.fn-bloco small { color: var(--text-3); font-size: 12px; }
+.fn-bloco-pagar strong { color: var(--red); }
+.fn-bloco-receber strong { color: var(--green); }
+.fn-atrasos { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.fn-atrasos button {
+  display: flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 10px; border-radius: 12px; cursor: pointer;
+  border: 1px solid var(--red); background: transparent; color: var(--red); font: inherit; font-size: 13px; font-weight: 600;
+}
+.fn-carrossel { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x proximity; padding: 2px 2px 8px; }
+.fn-aviso { flex: 0 0 62%; scroll-snap-align: start; padding: 12px; display: flex; flex-direction: column; gap: 4px; }
+.fn-aviso-data { font-size: 12px; color: var(--text-3); }
+.fn-aviso-desc { font-size: 14px; color: var(--text-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fn-contas { padding: 6px 14px; display: flex; flex-direction: column; }
+.fn-conta { display: flex; justify-content: space-between; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+.fn-conta-nome { display: flex; align-items: center; gap: 10px; color: var(--text-2); min-width: 0; }
+.fn-conta-total { border-bottom: 0; font-weight: 700; color: var(--text-1); }
+
+/* ---------- Movimentos ---------- */
+.fn-previsto { display: flex; justify-content: space-around; font-size: 13px; color: var(--text-3); }
+.fn-previsto strong, .fn-resumo-lista b { font-weight: 700; }
+.fn-verde { color: var(--green); }
+.fn-verm { color: var(--red); }
+.fn-barra {
+  position: sticky; top: 0; z-index: 3; background: var(--bg); padding: 4px 0 8px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.fn-abas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 3px; border-radius: 999px; background: var(--bg-3); border: 1px solid var(--border); }
+.fn-aba { border: 0; border-radius: 999px; padding: 8px 4px; background: transparent; color: var(--text-2); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.fn-aba.on { background: var(--bg); color: var(--text-1); box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+.fn-aba-despesas.on { color: var(--red); }
+.fn-aba-receitas.on { color: var(--green); }
+.fn-filtros { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fn-pilula-box { position: relative; }
+.fn-pilula {
+  display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--border); background: var(--bg-3); color: var(--text-1); font: inherit; font-size: 13px; font-weight: 600;
+}
+.fn-menu {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 5; list-style: none; margin: 0; padding: 4px; min-width: 160px;
+  background: var(--bg-2, var(--bg)); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.35);
+}
+.fn-menu button { width: 100%; display: flex; justify-content: space-between; align-items: center; padding: 9px 10px; border: 0; background: transparent; color: var(--text-1); font: inherit; font-size: 14px; cursor: pointer; border-radius: 8px; }
+.fn-menu button:hover { background: var(--bg-3); }
+.fn-topo-botao.on { color: var(--text-1); border-color: var(--text-3); }
+.fn-busca { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-3); color: var(--text-1); font: inherit; font-size: 14px; }
+.fn-resumo-lista { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--text-3); flex-wrap: wrap; }
+.fn-dia { display: flex; flex-direction: column; gap: 10px; }
+.fn-dia-cab { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; color: var(--text-2); padding: 0 2px; }
+.fn-dia-cab span:first-child::first-letter { text-transform: uppercase; }
+.fn-mov { display: flex; justify-content: space-between; gap: 12px; padding: 12px 14px; align-items: center; border-left: 3px solid var(--border); }
+.fn-mov-receita { border-left-color: var(--green); }
+.fn-mov-despesa { border-left-color: var(--red); }
+.fn-mov-texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fn-mov-texto strong { font-size: 14px; color: var(--text-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fn-mov-texto small { color: var(--text-3); font-size: 12px; }
+.fn-obs { font-style: italic; }
+.fn-mov-valor { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
+.fn-mov-valor strong { font-size: 15px; }
+.fn-selo { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--bg-3); color: var(--text-3); }
+.fn-selo-atrasado { background: rgba(239,68,68,.15); color: var(--red); }
+.fn-selo-hoje { background: rgba(245,158,11,.18); color: #f59e0b; }
+.fn-selo-pago { background: rgba(34,197,94,.15); color: var(--green); }

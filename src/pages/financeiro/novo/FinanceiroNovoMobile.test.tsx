@@ -5,37 +5,44 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CHAVE_FINANCEIRO_NOVO } from '../../../utils/financeiroNovo';
 import { FinanceiroNovoMobile } from './FinanceiroNovoMobile';
 
+const get = vi.fn();
+vi.mock('../../../services/api', () => ({ api: { get: (...a: unknown[]) => get(...a) } }));
 const irPara = vi.fn();
 vi.mock('react-router-dom', async orig => ({ ...(await orig<typeof import('react-router-dom')>()), useNavigate: () => irPara }));
 
 let rolagem: ReturnType<typeof vi.fn>;
 beforeEach(() => {
   localStorage.clear(); document.documentElement.className = ''; irPara.mockReset();
+  get.mockReset(); get.mockImplementation((url: string) => Promise.resolve(url.includes('resumo-mensal') ? { pagar: {}, receber: {} } : []));
   rolagem = vi.fn();
   Element.prototype.scrollTo = rolagem as unknown as typeof Element.prototype.scrollTo;
   vi.useFakeTimers(); vi.setSystemTime(new Date(2026, 11, 29, 10, 0, 0));
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
-const montar = () => render(<MemoryRouter><FinanceiroNovoMobile /></MemoryRouter>);
+const montar = async () => {
+  const r = render(<MemoryRouter><FinanceiroNovoMobile /></MemoryRouter>);
+  await act(async () => { await Promise.resolve(); });
+  return r;
+};
 
 describe('FinanceiroNovoMobile', () => {
-  it('abre no mês de hoje, na aba Início, com o topo e o menu novos', () => {
-    montar();
+  it('abre no mês de hoje, na aba Início, com o topo e o menu novos', async () => {
+    await montar();
     expect(screen.getByText('Dezembro 2026')).toBeTruthy();
-    expect(screen.getByText('Início: chega na próxima etapa')).toBeTruthy();
+    expect(screen.getByLabelText('Resumo do mês')).toBeTruthy();
     expect(screen.getAllByRole('button', { name: /Início|Movimentos|Planejar|Cartões|Contas/ })).toHaveLength(5);
   });
 
-  it('trocar de aba mostra o nome da aba e leva a rolagem ao topo', () => {
-    montar();
-    fireEvent.click(screen.getByText('Movimentos'));
-    expect(screen.getByText('Movimentos: chega na próxima etapa')).toBeTruthy();
+  it('trocar de aba mostra o nome da aba e leva a rolagem ao topo', async () => {
+    await montar();
+    fireEvent.click(screen.getByText('Planejar'));
+    expect(screen.getByText('Planejar: chega na próxima etapa')).toBeTruthy();
     expect(rolagem).toHaveBeenCalledWith({ top: 0 });
   });
 
-  it('trocar de mês sobe a tela até o topo (suave)', () => {
-    montar();
+  it('trocar de mês sobe a tela até o topo (suave)', async () => {
+    await montar();
     fireEvent.click(screen.getByLabelText('Próximo mês'));
     expect(screen.getByText('Janeiro 2027')).toBeTruthy();
     expect(rolagem).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
@@ -48,23 +55,33 @@ describe('FinanceiroNovoMobile', () => {
     expect(rolagem).toHaveBeenCalledWith({ top: 0, behavior: 'auto' });
   });
 
-  it('o botão do tema alterna claro e escuro', () => {
-    montar();
+  it('o botão do tema alterna claro e escuro', async () => {
+    await montar();
     fireEvent.click(screen.getByLabelText('Mudar para o tema claro'));
     expect(document.documentElement.classList.contains('theme-light-blue')).toBe(true);
     expect(screen.getByLabelText('Mudar para o tema escuro')).toBeTruthy();
   });
 
-  it('a engrenagem abre as configurações', () => {
-    montar();
+  it('a engrenagem abre as configurações', async () => {
+    await montar();
     fireEvent.click(screen.getByLabelText('Configurações e avisos'));
     expect(irPara).toHaveBeenCalledWith('/configuracoes');
   });
 
-  it('"Voltar ao financeiro atual" desliga o sinalizador', () => {
+  it('"Voltar ao financeiro atual" desliga o sinalizador', async () => {
     localStorage.setItem(CHAVE_FINANCEIRO_NOVO, '1');
-    montar();
+    await montar();
+    fireEvent.click(screen.getByText('Planejar'));
     act(() => { fireEvent.click(screen.getByText('Voltar ao financeiro atual')); });
     expect(localStorage.getItem(CHAVE_FINANCEIRO_NOVO)).toBeNull();
+  });
+
+  it('um atalho do Início abre os Movimentos já filtrados', async () => {
+    get.mockImplementation((url: string) => Promise.resolve(url.includes('resumo-mensal')
+      ? { pagar: { totalPendente: 50, totalVencido: 0 }, receber: {} } : []));
+    await montar();
+    await act(async () => { fireEvent.click(screen.getByText('A pagar')); await Promise.resolve(); });
+    expect(screen.getByRole('tab', { name: 'Despesas' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByText('Pendentes')).toBeTruthy();
   });
 });
