@@ -1,13 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, CheckSquare, ChevronDown, Search, Square } from 'lucide-react';
+import { CalendarDays, Check, CheckSquare, ChevronDown, FileText, List, Search, Square } from 'lucide-react';
 import { api } from '../../../services/api';
+import { useApp } from '../../../context/AppContext';
 import { useToast } from '../../../context/ToastContext';
 import { dataLocalISO } from '../../../utils/data';
+import { MESES_NOME } from '../../../utils/resumoMes';
 import { PagarLoteModal } from '../PagarLoteModal';
 import {
   alternarSelecao, idsSelecionaveis, paraItemDoLote, podeSelecionar, selecionadasVisiveis, totalDasSelecionadas,
 } from '../../../utils/selecaoMovimentos';
+import { imprimirMovimentos } from '../../../utils/relatorioMovimentos';
 import { AcoesMovimentoSheet } from './AcoesMovimentoSheet';
+import { CalendarioMovimentos } from './CalendarioMovimentos';
 import {
   agruparPorDia, deLinhaPagar, deLinhaReceber, diasDeAtraso, filtrarMovimentos, ROTULO_SITUACAO, rotuloDia, situacaoDe,
   totaisMovimentos, valorComSinal, type FiltroSituacaoMov, type FiltroTipoMov, type Movimento,
@@ -31,6 +35,8 @@ interface Props {
 // Aba Movimentos do novo financeiro: contas a pagar e a receber do mês numa lista só, por dia.
 export function MovimentosNovo({ mes, ano, tipoInicial = 'todas', situacaoInicial = 'tudo', onTipo }: Props) {
   const { sucesso, erro: avisarErro } = useToast();
+  const { nomeLoja } = useApp();
+  const [calendario, setCalendario] = useState(false);
   const [movimentos, setMovimentos] = useState<Movimento[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState(false);
@@ -67,6 +73,15 @@ export function MovimentosNovo({ mes, ano, tipoInicial = 'todas', situacaoInicia
   const grupos = useMemo(() => agruparPorDia(lista), [lista]);
   const totais = totaisMovimentos(lista);
   const marcadas = useMemo(() => selecionadasVisiveis(selecionadas, lista), [selecionadas, lista]);
+
+  function gerarPdf() {
+    if (lista.length === 0) { avisarErro('Não há movimentos para imprimir neste período.'); return; }
+    const filtros: string[] = [];
+    if (tipo !== 'todas') filtros.push(tipo === 'despesas' ? 'Só despesas' : 'Só receitas');
+    if (situacao !== 'tudo') filtros.push(`Situação: ${ROTULO_SITUACAO[situacao]}`);
+    if (busca.trim()) filtros.push(`Busca: "${busca.trim()}"`);
+    imprimirMovimentos({ loja: nomeLoja ?? '', periodo: `${MESES_NOME[mes].toLowerCase()} de ${ano}`, filtros, movimentos: lista, hoje });
+  }
 
   function alternarSelecionar() { setSelecionando(v => !v); setSelecionadas(new Set()); setAberto(null); }
 
@@ -110,8 +125,13 @@ export function MovimentosNovo({ mes, ano, tipoInicial = 'todas', situacaoInicia
             )}
           </div>
           <div className="fn-filtros-botoes">
-            <button type="button" className={`fn-topo-botao${selecionando ? ' on' : ''}`} aria-label="Selecionar contas para pagar" aria-pressed={selecionando}
-              onClick={alternarSelecionar}><CheckSquare size={16} /></button>
+            <button type="button" className={`fn-topo-botao${calendario ? ' on' : ''}`} aria-label={calendario ? 'Ver em lista' : 'Ver no calendário'} aria-pressed={calendario}
+              onClick={() => { setCalendario(v => !v); setSelecionando(false); setSelecionadas(new Set()); }}>{calendario ? <List size={16} /> : <CalendarDays size={16} />}</button>
+            <button type="button" className="fn-topo-botao" aria-label="Gerar PDF" onClick={gerarPdf}><FileText size={16} /></button>
+            {!calendario && (
+              <button type="button" className={`fn-topo-botao${selecionando ? ' on' : ''}`} aria-label="Selecionar contas para pagar" aria-pressed={selecionando}
+                onClick={alternarSelecionar}><CheckSquare size={16} /></button>
+            )}
             <button type="button" className={`fn-topo-botao${buscaAberta || busca ? ' on' : ''}`} aria-label="Buscar" aria-pressed={buscaAberta}
               onClick={() => setBuscaAberta(v => !v)}><Search size={16} /></button>
           </div>
@@ -130,6 +150,8 @@ export function MovimentosNovo({ mes, ano, tipoInicial = 'todas', situacaoInicia
         <div className="fn-carregando"><div className="layout-spinner" /></div>
       ) : erro ? (
         <p className="fn-aviso-erro" role="alert">Não consegui carregar os movimentos deste mês.</p>
+      ) : calendario ? (
+        <CalendarioMovimentos ano={ano} mes={mes} movimentos={lista} hoje={hoje} onAbrir={setAberto} />
       ) : grupos.length === 0 ? (
         <p className="fn-vazio">Nenhum movimento {busca || situacao !== 'tudo' || tipo !== 'todas' ? 'com esses filtros' : 'neste mês'}.</p>
       ) : (

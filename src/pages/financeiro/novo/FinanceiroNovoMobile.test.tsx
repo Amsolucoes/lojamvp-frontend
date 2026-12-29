@@ -8,6 +8,7 @@ const get = vi.fn();
 const post = vi.fn();
 vi.mock('../../../services/api', () => ({ api: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a) } }));
 vi.mock('../../../context/ToastContext', () => ({ useToast: () => ({ sucesso: vi.fn(), erro: vi.fn() }) }));
+vi.mock('../../../context/AppContext', () => ({ useApp: () => ({ nomeLoja: 'Minha Loja' }) }));
 const irPara = vi.fn();
 vi.mock('react-router-dom', async orig => ({ ...(await orig<typeof import('react-router-dom')>()), useNavigate: () => irPara }));
 

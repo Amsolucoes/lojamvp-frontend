@@ -190,3 +190,23 @@ button.fn-mov { width: 100%; text-align: left; font: inherit; color: var(--text-
 .fn-icone.on { border-color: var(--accent); background: var(--accent-bg, var(--bg-3)); box-shadow: 0 0 0 2px var(--accent-border, rgba(232,148,90,.3)); }
 .fn-plano-acoes { display: flex; gap: 8px; }
 .fn-plano-acoes .fn-guardar { flex: 1; }
+
+/* ---------- Calendário dos movimentos ---------- */
+.fn-calendario { display: flex; flex-direction: column; gap: 10px; }
+.fn-cal { padding: 10px 8px; display: flex; flex-direction: column; gap: 4px; }
+.fn-cal-sem, .fn-cal-linha { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.fn-cal-sem span { text-align: center; font-size: 11px; color: var(--text-3); padding: 2px 0; }
+.fn-cal-vazio { min-height: 46px; }
+.fn-cal-dia {
+  min-height: 46px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: var(--text-1); font: inherit; font-size: 13px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; cursor: pointer; padding: 4px 0;
+}
+.fn-cal-dia.hoje { border-color: var(--text-3); }
+.fn-cal-dia.sel { background: var(--accent); color: var(--on-accent, #1b1305); font-weight: 700; }
+.fn-pontos { display: flex; gap: 3px; min-height: 7px; }
+.fn-ponto { width: 6px; height: 6px; border-radius: 50%; border: 1.5px solid currentColor; box-sizing: border-box; }
+.fn-ponto-entrada { color: var(--green); }
+.fn-ponto-saida { color: var(--red); }
+.fn-ponto.cheio { background: currentColor; }
+.fn-cal-legenda { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: center; font-size: 11px; color: var(--text-3); padding-top: 6px; }
+.fn-movs, .fn-inicio { padding-bottom: 72px; }
