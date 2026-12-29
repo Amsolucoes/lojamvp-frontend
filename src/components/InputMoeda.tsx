@@ -8,9 +8,11 @@ interface Props {
   className?: string;
   // Habilita valores negativos (ex.: saldo no cheque especial) com um botão de sinal ao lado.
   permitirNegativo?: boolean;
+  id?: string;
+  'aria-label'?: string;
 }
 
-export function InputMoeda({ value, onChange, placeholder, autoFocus, className, permitirNegativo }: Props) {
+export function InputMoeda({ value, onChange, placeholder, autoFocus, className, permitirNegativo, id, 'aria-label': ariaLabel }: Props) {
   // Guarda o sinal escolhido enquanto o valor ainda é 0 (não dá para inferir de "0").
   const [negZero, setNegZero] = useState(false);
   const negativo = permitirNegativo && (value < 0 || (value === 0 && negZero));
@@ -35,6 +37,8 @@ export function InputMoeda({ value, onChange, placeholder, autoFocus, className,
     <input
       type="text"
       inputMode="decimal"
+      id={id}
+      aria-label={ariaLabel}
       value={negativo && value !== 0 ? `-${exibido}` : exibido}
       onChange={handleChange}
       placeholder={placeholder}

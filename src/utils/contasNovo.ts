@@ -1,7 +1,7 @@
 // Regras da aba Contas do novo financeiro (celular).
 import type { MovimentacaoConta } from './movimentacoesConta';
 
-export interface ContaNova { id: string; nome: string; saldoAtual: number; ativa: boolean; banco?: string | null; limite: number }
+export interface ContaNova { id: string; nome: string; saldoAtual: number; ativa: boolean; banco?: string | null; limite: number; saldoInicial?: number }
 
 export type FiltroMovConta = 'todas' | 'entradas' | 'saidas';
 
