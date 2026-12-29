@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowLeftRight, ChevronRight } from 'lucide-react';
+import { ArrowLeftRight, ChevronLeft, ChevronRight, FileUp } from 'lucide-react';
 import { api } from '../../../services/api';
 import { NumeroAnimado } from '../../../components/NumeroAnimado';
 import { BankBadge } from '../../../utils/bancos';
 import { saldoTotalContas, usoDoChequeEspecial, type ContaNova } from '../../../utils/contasNovo';
+import { ConciliacaoBancaria } from '../ConciliacaoBancaria';
 import { TransferirEntreContasModal } from '../TransferirEntreContasModal';
 import { ContaDetalheNovo } from './ContaDetalheNovo';
 
@@ -18,6 +19,7 @@ export function ContasNovo({ mes, ano }: Props) {
   const [erro, setErro] = useState(false);
   const [aberta, setAberta] = useState<ContaNova | null>(null);
   const [transferindo, setTransferindo] = useState(false);
+  const [conciliando, setConciliando] = useState(false);
 
   const carregar = useCallback(() => {
     let vivo = true;
@@ -31,6 +33,15 @@ export function ContasNovo({ mes, ano }: Props) {
 
   if (aberta) {
     return <ContaDetalheNovo conta={aberta} mes={mes} ano={ano} onVoltar={() => { setAberta(null); carregar(); }} />;
+  }
+
+  if (conciliando) {
+    return (
+      <div className="fn-conciliacao">
+        <button type="button" className="fn-voltar" onClick={() => { setConciliando(false); carregar(); }}><ChevronLeft size={16} /> Contas</button>
+        <ConciliacaoBancaria compacto />
+      </div>
+    );
   }
 
   const ativas = (contas ?? []).filter(c => c.ativa);
@@ -52,6 +63,9 @@ export function ContasNovo({ mes, ano }: Props) {
                 <ArrowLeftRight size={16} /> Transferir entre contas
               </button>
             )}
+            <button type="button" className="btn-secondary fn-transferir" onClick={() => setConciliando(true)}>
+              <FileUp size={16} /> Conciliar extrato do banco
+            </button>
           </section>
           {ativas.map(c => {
             const cheque = usoDoChequeEspecial(c.saldoAtual, c.limite);

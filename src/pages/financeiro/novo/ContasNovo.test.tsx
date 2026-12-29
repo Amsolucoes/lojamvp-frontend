@@ -5,6 +5,7 @@ import { ContasNovo } from './ContasNovo';
 
 const get = vi.fn();
 vi.mock('../../../services/api', () => ({ api: { get: (...a: unknown[]) => get(...a) } }));
+vi.mock('../ConciliacaoBancaria', () => ({ ConciliacaoBancaria: ({ compacto }: { compacto?: boolean }) => <div data-testid="conciliacao" data-compacto={String(compacto)}>conciliação aberta</div> }));
 vi.mock('../TransferirEntreContasModal', () => ({
   TransferirEntreContasModal: ({ aoFechar, aoTransferir }: { aoFechar: () => void; aoTransferir: () => void }) => (
     <div role="dialog" aria-label="Transferir"><button onClick={aoFechar}>fechar-transf</button><button onClick={aoTransferir}>feito-transf</button></div>
@@ -86,3 +87,19 @@ describe('ContasNovo', () => {
     expect(get).toHaveBeenCalled();
   });
 });
+
+describe('ContasNovo · conciliar extrato', () => {
+  it('o botão abre a conciliação (modo celular) e voltar recarrega as contas', async () => {
+    respostas(CONTAS);
+    await montar();
+    fireEvent.click(screen.getByText('Conciliar extrato do banco'));
+    expect(screen.getByTestId('conciliacao').getAttribute('data-compacto')).toBe('true');
+    expect(screen.queryByText('Nubank')).toBeNull();
+    const antes = get.mock.calls.filter(c => c[0] === '/api/financeiro/contas').length;
+    await act(async () => { fireEvent.click(screen.getByText('Contas')); await Promise.resolve(); await Promise.resolve(); });
+    expect(screen.queryByTestId('conciliacao')).toBeNull();
+    expect(screen.getByText('Nubank')).toBeTruthy();
+    expect(get.mock.calls.filter(c => c[0] === '/api/financeiro/contas').length).toBe(antes + 1);
+  });
+});
+
