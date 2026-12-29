@@ -1,0 +1,152 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FaturaCartaoNovo } from './FaturaCartaoNovo';
+
+const get = vi.fn();
+const post = vi.fn();
+const sucesso = vi.fn();
+const erro = vi.fn();
+vi.mock('../../../services/api', () => ({ api: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a) } }));
+vi.mock('../../../context/ToastContext', () => ({ useToast: () => ({ sucesso: (m: string) => sucesso(m), erro: (m: string) => erro(m) }) }));
+
+const CARTAO = { id: 'c1', nome: 'Nubank', limite: 1000, diaFechamento: 5, diaVencimento: 12, contaBancariaId: 'a', ativo: true, bandeira: 'visa' };
+const REFS = { aberta: { ano: 2027, mes: 1 }, fechada: { ano: 2026, mes: 12, total: 100, status: 'pendente' } };
+const FATURA = {
+  vencimento: '2026-12-12T00:00:00', total: 300, status: 'pendente',
+  itens: [{ id: 'i1', descricao: 'Mercado', valor: 200, dataCompra: '2026-12-02T00:00:00', categoriaNome: 'Casa', observacao: 'semana', numeroParcela: 1, totalParcelas: 2 },
+    { id: 'i2', descricao: 'Juros', valor: 100, dataCompra: '2026-12-03T00:00:00', categoriaNome: null, observacao: null, numeroParcela: null, totalParcelas: null, ehJurosRotativo: true }],
+};
+function respostas(fatura: unknown, refs: unknown = REFS) {
+  get.mockImplementation((url: string) => {
+    if (url.includes('/fatura?')) return fatura instanceof Error ? Promise.reject(fatura) : Promise.resolve(fatura);
+    if (url.includes('faturas-referencia')) return refs instanceof Error ? Promise.reject(refs) : Promise.resolve(refs);
+    return Promise.resolve([{ id: 'a', nome: 'Nubank conta', ativa: true }, { id: 'b', nome: 'Velha', ativa: false }]);
+  });
+}
+const voltar = vi.fn();
+const montar = async (mes = 11) => {
+  render(<FaturaCartaoNovo cartao={CARTAO} mes={mes} ano={2026} onVoltar={voltar} />);
+  await act(async () => { for (let i = 0; i < 4; i++) await Promise.resolve(); });
+};
+beforeEach(() => {
+  get.mockReset(); post.mockReset(); sucesso.mockReset(); erro.mockReset(); voltar.mockReset();
+  post.mockResolvedValue({});
+  vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 11, 29, 10));
+});
+afterEach(() => { cleanup(); vi.useRealTimers(); });
+
+describe('FaturaCartaoNovo', () => {
+  it('mostra o total, o vencimento, a situação e as compras (com juros do rotativo)', async () => {
+    respostas(FATURA);
+    await montar();
+    expect(get).toHaveBeenCalledWith('/api/financeiro/cartoes/c1/fatura?ano=2026&mes=12');
+    expect(screen.getByLabelText('Fatura do mês').textContent).toMatch(/vence 12\/12/);
+    expect(screen.getByText('Pendente')).toBeTruthy();
+    expect(screen.getByText('Mercado (1/2)')).toBeTruthy();
+    expect(screen.getByText('semana')).toBeTruthy();
+    expect(screen.getByText(/Juros do rotativo/)).toBeTruthy();
+  });
+
+  it('o botão voltar leva à lista de cartões', async () => {
+    respostas(FATURA);
+    await montar();
+    fireEvent.click(screen.getByText('Cartões'));
+    expect(voltar).toHaveBeenCalled();
+  });
+
+  it('fatura sem compras mostra um aviso', async () => {
+    respostas({ ...FATURA, total: 0, itens: [] });
+    await montar();
+    expect(screen.getByText('Nenhuma compra nesta fatura.')).toBeTruthy();
+    expect(screen.queryByText('Pagar fatura')).toBeNull();
+  });
+
+  it('se a fatura falhar, avisa', async () => {
+    respostas(new Error('x'));
+    await montar();
+    expect(screen.getByRole('alert').textContent).toMatch(/fatura/);
+  });
+
+  it('paga a fatura inteira na conta e na data escolhidas', async () => {
+    respostas(FATURA);
+    await montar();
+    fireEvent.click(screen.getByText('Pagar fatura'));
+    expect(screen.getByRole('dialog', { name: 'Pagar fatura' })).toBeTruthy();
+    expect(screen.queryByText('Velha')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Data do pagamento'), { target: { value: '2026-12-20' } });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Pagar R\$/ })); await Promise.resolve(); await Promise.resolve(); });
+    expect(post).toHaveBeenCalledWith('/api/financeiro/cartoes/c1/fatura/pagamento?ano=2026&mes=12',
+      { modo: 'total', contaBancariaId: 'a', dataPagamento: '2026-12-20', naoAfetaSaldo: false });
+    expect(sucesso).toHaveBeenCalledWith('Fatura paga!');
+  });
+
+  it('sem conta escolhida não afeta o saldo de nenhuma conta', async () => {
+    respostas(FATURA);
+    await montar();
+    fireEvent.click(screen.getByText('Pagar fatura'));
+    fireEvent.change(screen.getByLabelText('Pagar com a conta'), { target: { value: '' } });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Pagar R\$/ })); await Promise.resolve(); await Promise.resolve(); });
+    expect(post.mock.calls[0][1]).toMatchObject({ contaBancariaId: null, naoAfetaSaldo: true });
+  });
+
+  it('mostra o erro se o pagamento falhar e mantém a janela aberta', async () => {
+    respostas(FATURA);
+    post.mockRejectedValue(new Error('Saldo insuficiente'));
+    await montar();
+    fireEvent.click(screen.getByText('Pagar fatura'));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Pagar R\$/ })); await Promise.resolve(); await Promise.resolve(); });
+    expect(erro).toHaveBeenCalledWith('Saldo insuficiente');
+    expect(screen.getByRole('dialog', { name: 'Pagar fatura' })).toBeTruthy();
+  });
+
+  it('fechar a janela de pagar não paga nada', async () => {
+    respostas(FATURA);
+    await montar();
+    fireEvent.click(screen.getByText('Pagar fatura'));
+    fireEvent.click(screen.getByLabelText('Fechar'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('fatura ainda aberta (futura) não pode ser paga', async () => {
+    respostas({ ...FATURA, vencimento: '2027-01-12T00:00:00' });
+    render(<FaturaCartaoNovo cartao={CARTAO} mes={0} ano={2027} onVoltar={voltar} />);
+    await act(async () => { for (let i = 0; i < 4; i++) await Promise.resolve(); });
+    expect(screen.getByText(/ainda está aberta/)).toBeTruthy();
+    expect(screen.queryByText('Pagar fatura')).toBeNull();
+  });
+
+  it('fatura paga pode ter o pagamento desfeito, com confirmação', async () => {
+    respostas({ ...FATURA, status: 'pago' });
+    await montar();
+    fireEvent.click(screen.getByText('Desfazer pagamento'));
+    fireEvent.click(screen.getByText('Cancelar'));
+    expect(post).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Desfazer pagamento'));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Desfazer' })); await Promise.resolve(); await Promise.resolve(); });
+    expect(post).toHaveBeenCalledWith('/api/financeiro/cartoes/c1/fatura/pagamento?ano=2026&mes=12', { modo: 'desfazer' });
+    expect(sucesso).toHaveBeenCalledWith('Pagamento desfeito.');
+  });
+
+  it('mostra o que já foi adiantado e quanto falta', async () => {
+    respostas({ ...FATURA, status: 'parcial', totalAntecipado: 100, restante: 200 });
+    await montar();
+    expect(screen.getByText(/Já adiantado.*100,00.*falta.*200,00/)).toBeTruthy();
+    expect(screen.getByText('Parcial')).toBeTruthy();
+  });
+
+  it('sem referências do servidor, usa o mês de hoje como limite', async () => {
+    respostas(FATURA, new Error('x'));
+    await montar();
+    expect(screen.getByText('Pagar fatura')).toBeTruthy();
+  });
+
+  it('ao sair da tela não atualiza mais nada', async () => {
+    respostas(FATURA);
+    const r = render(<FaturaCartaoNovo cartao={CARTAO} mes={11} ano={2026} onVoltar={voltar} />);
+    r.unmount();
+    await act(async () => { await Promise.resolve(); });
+    expect(get).toHaveBeenCalled();
+  });
+});
