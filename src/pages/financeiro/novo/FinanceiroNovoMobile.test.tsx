@@ -76,6 +76,14 @@ describe('FinanceiroNovoMobile', () => {
     expect(localStorage.getItem(CHAVE_FINANCEIRO_NOVO)).toBeNull();
   });
 
+  it('a aba Cartões mostra os cartões', async () => {
+    get.mockImplementation((url: string) => Promise.resolve(url.endsWith('/cartoes')
+      ? [{ id: 'c', nome: 'Meu cartão', limite: 100, diaFechamento: 1, diaVencimento: 9, contaBancariaId: 'a', ativo: true }] : []));
+    await montar();
+    await act(async () => { fireEvent.click(screen.getByText('Cartões')); await Promise.resolve(); await Promise.resolve(); });
+    expect(screen.getByText('Meu cartão')).toBeTruthy();
+  });
+
   it('um atalho do Início abre os Movimentos já filtrados', async () => {
     get.mockImplementation((url: string) => Promise.resolve(url.includes('resumo-mensal')
       ? { pagar: { totalPendente: 50, totalVencido: 0 }, receber: {} } : []));

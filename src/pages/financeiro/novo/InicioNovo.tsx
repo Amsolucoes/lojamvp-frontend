@@ -45,8 +45,8 @@ export function InicioNovo({ mes, ano, onAbrirMovimentos }: Props) {
   }, []);
 
   const saldo = saldoDoMes(resumo);
-  const vencidoPagar = resumo?.pagar.qtdVencido ?? 0;
-  const vencidoReceber = resumo?.receber.qtdVencido ?? 0;
+  const vencidoPagar = resumo?.pagar?.qtdVencido ?? 0;
+  const vencidoReceber = resumo?.receber?.qtdVencido ?? 0;
   const ativas = (contas ?? []).filter(c => c.ativa);
   const totalContas = ativas.reduce((s, c) => s + c.saldoAtual, 0);
 
@@ -65,24 +65,24 @@ export function InicioNovo({ mes, ano, onAbrirMovimentos }: Props) {
               <button type="button" className="fn-bloco fn-bloco-pagar" onClick={() => onAbrirMovimentos('despesas', 'pendentes')}>
                 <span className="fn-rotulo">A pagar</span>
                 <strong><NumeroAnimado valor={totalEmAberto(resumo?.pagar)} /></strong>
-                <small>Pago {fmt(resumo?.pagar.totalPago ?? 0)}</small>
+                <small>Pago {fmt(resumo?.pagar?.totalPago ?? 0)}</small>
               </button>
               <button type="button" className="fn-bloco fn-bloco-receber" onClick={() => onAbrirMovimentos('receitas', 'pendentes')}>
                 <span className="fn-rotulo">A receber</span>
                 <strong><NumeroAnimado valor={totalEmAberto(resumo?.receber)} /></strong>
-                <small>Recebido {fmt(resumo?.receber.totalPago ?? 0)}</small>
+                <small>Recebido {fmt(resumo?.receber?.totalPago ?? 0)}</small>
               </button>
             </div>
             {vencidoPagar + vencidoReceber > 0 && (
               <div className="fn-atrasos">
                 {vencidoPagar > 0 && (
                   <button type="button" onClick={() => onAbrirMovimentos('despesas', 'atrasadas')}>
-                    <AlertTriangle size={14} /> {vencidoPagar} {vencidoPagar > 1 ? 'contas a pagar atrasadas' : 'conta a pagar atrasada'} · {fmt(resumo?.pagar.totalVencido ?? 0)}
+                    <AlertTriangle size={14} /> {vencidoPagar} {vencidoPagar > 1 ? 'contas a pagar atrasadas' : 'conta a pagar atrasada'} · {fmt(resumo?.pagar?.totalVencido ?? 0)}
                   </button>
                 )}
                 {vencidoReceber > 0 && (
                   <button type="button" onClick={() => onAbrirMovimentos('receitas', 'atrasadas')}>
-                    <AlertTriangle size={14} /> {vencidoReceber} {vencidoReceber > 1 ? 'recebimentos atrasados' : 'recebimento atrasado'} · {fmt(resumo?.receber.totalVencido ?? 0)}
+                    <AlertTriangle size={14} /> {vencidoReceber} {vencidoReceber > 1 ? 'recebimentos atrasados' : 'recebimento atrasado'} · {fmt(resumo?.receber?.totalVencido ?? 0)}
                   </button>
                 )}
               </div>
