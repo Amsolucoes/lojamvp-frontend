@@ -157,3 +157,10 @@ button.fn-mov { width: 100%; text-align: left; font: inherit; color: var(--text-
 .fn-acao-resumo small { color: var(--text-3); }
 .fn-excluir { color: var(--red); }
 .fn-excluir-confirma { background: var(--red); border-color: var(--red); color: #fff; }
+
+/* ---------- Compras e dados do cartão ---------- */
+.fn-secao-linha { display: flex; justify-content: space-between; align-items: center; }
+.fn-lancar-compra { display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; font-size: 13px; }
+.fn-editar-cartao { margin-left: auto; padding: 6px; }
+.fn-fatura-nome { width: 100%; }
+.fn-novo-cartao { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }

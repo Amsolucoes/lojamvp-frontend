@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CartoesNovo } from './CartoesNovo';
 
 const get = vi.fn();
-vi.mock('../../../services/api', () => ({ api: { get: (...a: unknown[]) => get(...a), post: vi.fn() } }));
+const post = vi.fn();
+vi.mock('../../../services/api', () => ({ api: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a), put: vi.fn() } }));
 vi.mock('../../../context/ToastContext', () => ({ useToast: () => ({ sucesso: vi.fn(), erro: vi.fn() }) }));
 
 const CARTOES = [
@@ -23,7 +24,7 @@ const montar = async () => {
   render(<CartoesNovo mes={11} ano={2026} />);
   await act(async () => { await Promise.resolve(); await Promise.resolve(); });
 };
-beforeEach(() => { get.mockReset(); });
+beforeEach(() => { get.mockReset(); post.mockReset(); post.mockResolvedValue({}); });
 afterEach(cleanup);
 
 describe('CartoesNovo', () => {
@@ -82,3 +83,40 @@ describe('CartoesNovo', () => {
     expect(get).toHaveBeenCalled();
   });
 });
+
+describe('CartoesNovo · novo cartão', () => {
+  it('o botão cria um cartão e a lista recarrega', async () => {
+    respostas({ '/cartoes': CARTOES, 'cartoes-resumo': [], '/contas': [{ id: 'a', nome: 'Conta', ativa: true }] });
+    await montar();
+    fireEvent.click(screen.getByText('Novo cartão'));
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Novo' } });
+    const antes = get.mock.calls.filter(c => c[0] === '/api/financeiro/cartoes').length;
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Salvar' })); await Promise.resolve(); await Promise.resolve(); });
+    expect(post).toHaveBeenCalledWith('/api/financeiro/cartoes', expect.objectContaining({ nome: 'Novo' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(get.mock.calls.filter(c => c[0] === '/api/financeiro/cartoes').length).toBe(antes + 1);
+  });
+
+  it('com a lista vazia o botão de novo cartão continua lá; com erro, não', async () => {
+    respostas({ '/cartoes': [] });
+    await montar();
+    expect(screen.getByText('Novo cartão')).toBeTruthy();
+    cleanup();
+    respostas({ '/cartoes': new Error('x') });
+    await montar();
+    expect(screen.queryByText('Novo cartão')).toBeNull();
+  });
+
+  it('depois de editar o cartão aberto, a fatura mostra os dados novos', async () => {
+    respostas({ '/cartoes': CARTOES, 'cartoes-resumo': [], '/fatura?': { vencimento: '2026-12-12T00:00:00', total: 0, status: 'pendente', itens: [] }, '/contas': [{ id: 'a', nome: 'Conta', ativa: true }] });
+    await montar();
+    await act(async () => { fireEvent.click(screen.getByText('Nubank')); await Promise.resolve(); await Promise.resolve(); });
+    respostas({ '/cartoes': [{ ...CARTOES[0], nome: 'Nubank Ultra' }], 'cartoes-resumo': [], '/fatura?': { vencimento: '2026-12-12T00:00:00', total: 0, status: 'pendente', itens: [] }, '/contas': [{ id: 'a', nome: 'Conta', ativa: true }] });
+    fireEvent.click(screen.getByLabelText('Editar cartão'));
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Salvar' })); await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); });
+    expect(screen.getByText('Nubank Ultra')).toBeTruthy();
+  });
+});
+
