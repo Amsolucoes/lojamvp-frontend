@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ChevronLeft, Trash2 } from 'lucide-react';
+import { ChevronLeft, Pencil, Plus, Trash2 } from 'lucide-react';
 import { api } from '../../../services/api';
 import { useToast } from '../../../context/ToastContext';
 import { NumeroAnimado } from '../../../components/NumeroAnimado';
@@ -7,19 +7,23 @@ import { BandeiraBadge } from '../../../utils/bandeiras';
 import { mesDeHoje } from '../../../utils/faturaInicial';
 import {
   linhasDaFatura, podePagarFatura, rotuloStatusFatura, vencimentoCurto,
-  type CartaoNovo, type FaturaNova, type ModoPagamento, type ReferenciasFatura,
+  type CartaoNovo, type FaturaNova, type LinhaFatura, type ModoPagamento, type ReferenciasFatura,
 } from '../../../utils/cartoesNovo';
 import { AdiantarFaturaSheet } from './AdiantarFaturaSheet';
 import { PagarFaturaSheet } from './PagarFaturaSheet';
+import { AcoesCompraCartaoSheet } from './AcoesCompraCartaoSheet';
+import { CartaoFormSheet } from './CartaoFormSheet';
+import { CompraCartaoSheet } from './CompraCartaoSheet';
+import { compraEditavel } from '../../../utils/comprasCartaoNovo';
 
 const fmt = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const dataCurta = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
 interface ContaSimples { id: string; nome: string; ativa: boolean }
-interface Props { cartao: CartaoNovo; mes: number; ano: number; onVoltar: () => void }
+interface Props { cartao: CartaoNovo; mes: number; ano: number; onVoltar: () => void; onCartaoMudou: () => void }
 
 // Fatura de um cartão no mês do topo: total, situação, compras e pagar/desfazer.
-export function FaturaCartaoNovo({ cartao, mes, ano, onVoltar }: Props) {
+export function FaturaCartaoNovo({ cartao, mes, ano, onVoltar, onCartaoMudou }: Props) {
   const { sucesso, erro } = useToast();
   const [fatura, setFatura] = useState<FaturaNova | null>(null);
   const [refs, setRefs] = useState<ReferenciasFatura | null>(null);
@@ -28,6 +32,9 @@ export function FaturaCartaoNovo({ cartao, mes, ano, onVoltar }: Props) {
   const [pagando, setPagando] = useState(false);
   const [desfazendo, setDesfazendo] = useState(false);
   const [adiantando, setAdiantando] = useState(false);
+  const [lancando, setLancando] = useState(false);
+  const [editandoCartao, setEditandoCartao] = useState(false);
+  const [compraAberta, setCompraAberta] = useState<LinhaFatura | null>(null);
   const [salvando, setSalvando] = useState(false);
 
   const carregar = useCallback(async () => {
@@ -89,7 +96,10 @@ export function FaturaCartaoNovo({ cartao, mes, ano, onVoltar }: Props) {
   return (
     <div className="fn-fatura">
       <button type="button" className="fn-voltar" onClick={onVoltar}><ChevronLeft size={16} /> Cartões</button>
-      <div className="fn-fatura-nome"><BandeiraBadge bandeira={cartao.bandeira} tamanho={24} />{cartao.nome}</div>
+      <div className="fn-fatura-nome">
+        <BandeiraBadge bandeira={cartao.bandeira} tamanho={24} />{cartao.nome}
+        <button type="button" className="btn-ghost fn-editar-cartao" aria-label="Editar cartão" onClick={() => setEditandoCartao(true)}><Pencil size={15} /></button>
+      </div>
 
       {falhou ? (
         <p className="fn-aviso-erro" role="alert">Não consegui carregar a fatura deste mês.</p>
@@ -129,20 +139,28 @@ export function FaturaCartaoNovo({ cartao, mes, ano, onVoltar }: Props) {
             </>
           )}
 
-          <div className="fn-secao">Compras</div>
+          <div className="fn-secao fn-secao-linha">
+            <span>Compras</span>
+            <button type="button" className="btn-secondary fn-lancar-compra" onClick={() => setLancando(true)}><Plus size={14} /> Lançar compra</button>
+          </div>
           {linhas.length === 0 ? (
             <p className="fn-vazio">Nenhuma compra nesta fatura.</p>
           ) : (
-            linhas.map(l => (
-              <div key={`${l.id}-${l.data}`} className="card fn-mov fn-mov-despesa">
-                <div className="fn-mov-texto">
-                  <strong>{l.descricao}{l.parcela ? ` (${l.parcela})` : ''}</strong>
-                  <small>{dataCurta(l.data)} · {l.juros ? 'Juros do rotativo' : l.categoria ?? 'Sem categoria'}</small>
-                  {l.observacao && <small className="fn-obs">{l.observacao}</small>}
-                </div>
-                <div className="fn-mov-valor"><strong>{fmt(l.valor)}</strong></div>
-              </div>
-            ))
+            linhas.map(l => {
+              const conteudo = (
+                <>
+                  <div className="fn-mov-texto">
+                    <strong>{l.descricao}{l.parcela ? ` (${l.parcela})` : ''}</strong>
+                    <small>{dataCurta(l.data)} · {l.juros ? 'Juros do rotativo' : l.categoria ?? 'Sem categoria'}</small>
+                    {l.observacao && <small className="fn-obs">{l.observacao}</small>}
+                  </div>
+                  <div className="fn-mov-valor"><strong>{fmt(l.valor)}</strong></div>
+                </>
+              );
+              return compraEditavel(l)
+                ? <button key={`${l.id}-${l.data}`} type="button" className="card fn-mov fn-mov-despesa" onClick={() => setCompraAberta(l)}>{conteudo}</button>
+                : <div key={`${l.id}-${l.data}`} className="card fn-mov fn-mov-despesa">{conteudo}</div>;
+            })
           )}
         </>
       )}
@@ -155,6 +173,10 @@ export function FaturaCartaoNovo({ cartao, mes, ano, onVoltar }: Props) {
         <AdiantarFaturaSheet restante={aPagar} contaInicial={cartao.contaBancariaId ?? ''} contas={contas} salvando={salvando}
           onConfirmar={corpo => void adiantar(corpo)} onFechar={() => setAdiantando(false)} />
       )}
+
+      {lancando && <CompraCartaoSheet cartaoId={cartao.id} cartaoNome={cartao.nome} onFechar={() => setLancando(false)} onCriada={() => { setLancando(false); void carregar(); }} />}
+      {compraAberta && <AcoesCompraCartaoSheet compra={compraAberta} onFechar={() => setCompraAberta(null)} onMudou={() => { setCompraAberta(null); void carregar(); }} />}
+      {editandoCartao && <CartaoFormSheet cartao={cartao} onFechar={() => setEditandoCartao(false)} onSalvo={() => { setEditandoCartao(false); onCartaoMudou(); }} />}
 
       {desfazendo && (
         <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setDesfazendo(false); }}>

@@ -2,13 +2,14 @@
 
 export interface CartaoNovo {
   id: string; nome: string; limite: number; diaFechamento: number; diaVencimento: number;
-  contaBancariaId: string; ativo: boolean; bandeira?: string | null;
+  contaBancariaId: string; ativo: boolean; bandeira?: string | null; taxaJurosMensal?: number;
 }
 export interface ResumoCartao { usado: number; disponivel: number; qtdCompras: number; status: string }
 
 export interface ItemFatura {
   id: string; descricao: string; valor: number; dataCompra: string; categoriaNome: string | null;
   observacao: string | null; numeroParcela: number | null; totalParcelas: number | null; ehJurosRotativo?: boolean;
+  categoriaId?: string | null; modo?: string | null;
 }
 export interface ParcelaFinanciamento {
   id: string; descricao: string; valor: number; vencimento: string; observacao: string | null;
@@ -42,18 +43,26 @@ export function podePagarFatura(ano: number, mes: number, refs: ReferenciasFatur
   return indiceMes(ano, mes) <= indiceMes(limite.ano, limite.mes);
 }
 
+/** O servidor pode mandar "TV (2/10)": a parcela já é mostrada à parte, então tira o sufixo da descrição. */
+export const semSufixoDeParcela = (descricao: string) => descricao.replace(/\s\(\d+\/\d+\)$/, '');
+
 /** Linha única da fatura (compras e parcelas de financiamento), da mais recente para a mais antiga. */
-export interface LinhaFatura { id: string; descricao: string; valor: number; data: string; parcela: string | null; categoria: string | null; observacao: string | null; juros: boolean }
+export interface LinhaFatura {
+  id: string; descricao: string; valor: number; data: string; parcela: string | null; categoria: string | null; observacao: string | null; juros: boolean;
+  categoriaId: string | null; modo: string; financiamento: boolean;
+}
 
 export function linhasDaFatura(f: Pick<FaturaNova, 'itens' | 'parcelasFinanciamento'>): LinhaFatura[] {
   const parcela = (n: number | null, t: number | null) => (n && t ? `${n}/${t}` : null);
   const compras = f.itens.map(i => ({
-    id: i.id, descricao: i.descricao, valor: i.valor, data: i.dataCompra.slice(0, 10), parcela: parcela(i.numeroParcela, i.totalParcelas),
+    id: i.id, descricao: semSufixoDeParcela(i.descricao), valor: i.valor, data: i.dataCompra.slice(0, 10), parcela: parcela(i.numeroParcela, i.totalParcelas),
     categoria: i.categoriaNome, observacao: i.observacao, juros: !!i.ehJurosRotativo,
+    categoriaId: i.categoriaId ?? null, modo: i.modo ?? 'avulsa', financiamento: false,
   }));
   const financ = (f.parcelasFinanciamento ?? []).map(p => ({
     id: p.id, descricao: p.descricao, valor: p.valor, data: p.vencimento.slice(0, 10), parcela: parcela(p.numeroParcela, p.totalParcelas),
     categoria: 'Parcelamento da fatura', observacao: p.observacao, juros: false,
+    categoriaId: null, modo: 'avulsa', financiamento: true,
   }));
   return [...compras, ...financ].sort((a, b) => b.data.localeCompare(a.data));
 }

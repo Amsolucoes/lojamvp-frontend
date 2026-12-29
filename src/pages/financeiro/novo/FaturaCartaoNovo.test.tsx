@@ -6,9 +6,10 @@ import { FaturaCartaoNovo } from './FaturaCartaoNovo';
 const get = vi.fn();
 const post = vi.fn();
 const del = vi.fn();
+const put = vi.fn();
 const sucesso = vi.fn();
 const erro = vi.fn();
-vi.mock('../../../services/api', () => ({ api: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a), delete: (...a: unknown[]) => del(...a) } }));
+vi.mock('../../../services/api', () => ({ api: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a), delete: (...a: unknown[]) => del(...a), put: (...a: unknown[]) => put(...a) } }));
 vi.mock('../../../context/ToastContext', () => ({ useToast: () => ({ sucesso: (m: string) => sucesso(m), erro: (m: string) => erro(m) }) }));
 
 const CARTAO = { id: 'c1', nome: 'Nubank', limite: 1000, diaFechamento: 5, diaVencimento: 12, contaBancariaId: 'a', ativo: true, bandeira: 'visa' };
@@ -26,12 +27,13 @@ function respostas(fatura: unknown, refs: unknown = REFS) {
   });
 }
 const voltar = vi.fn();
+const mudou = vi.fn();
 const montar = async (mes = 11) => {
-  render(<FaturaCartaoNovo cartao={CARTAO} mes={mes} ano={2026} onVoltar={voltar} />);
+  render(<FaturaCartaoNovo cartao={CARTAO} mes={mes} ano={2026} onVoltar={voltar} onCartaoMudou={mudou} />);
   await act(async () => { for (let i = 0; i < 4; i++) await Promise.resolve(); });
 };
 beforeEach(() => {
-  get.mockReset(); post.mockReset(); del.mockReset(); del.mockResolvedValue({}); sucesso.mockReset(); erro.mockReset(); voltar.mockReset();
+  get.mockReset(); post.mockReset(); del.mockReset(); del.mockResolvedValue({}); put.mockReset(); sucesso.mockReset(); erro.mockReset(); voltar.mockReset(); mudou.mockReset();
   post.mockResolvedValue({});
   vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 11, 29, 10));
 });
@@ -112,7 +114,7 @@ describe('FaturaCartaoNovo', () => {
 
   it('fatura ainda aberta (futura) não pode ser paga', async () => {
     respostas({ ...FATURA, vencimento: '2027-01-12T00:00:00' });
-    render(<FaturaCartaoNovo cartao={CARTAO} mes={0} ano={2027} onVoltar={voltar} />);
+    render(<FaturaCartaoNovo cartao={CARTAO} mes={0} ano={2027} onVoltar={voltar} onCartaoMudou={mudou} />);
     await act(async () => { for (let i = 0; i < 4; i++) await Promise.resolve(); });
     expect(screen.getByText(/ainda está aberta/)).toBeTruthy();
     expect(screen.queryByText('Pagar fatura')).toBeNull();
@@ -145,7 +147,7 @@ describe('FaturaCartaoNovo', () => {
 
   it('ao sair da tela não atualiza mais nada', async () => {
     respostas(FATURA);
-    const r = render(<FaturaCartaoNovo cartao={CARTAO} mes={11} ano={2026} onVoltar={voltar} />);
+    const r = render(<FaturaCartaoNovo cartao={CARTAO} mes={11} ano={2026} onVoltar={voltar} onCartaoMudou={mudou} />);
     r.unmount();
     await act(async () => { await Promise.resolve(); });
     expect(get).toHaveBeenCalled();
@@ -236,7 +238,7 @@ describe('FaturaCartaoNovo · outros jeitos de pagar e adiantar', () => {
 
   it('fatura ainda aberta também pode receber adiantamento', async () => {
     respostas({ ...FATURA, vencimento: '2027-01-12T00:00:00' });
-    render(<FaturaCartaoNovo cartao={CARTAO} mes={0} ano={2027} onVoltar={voltar} />);
+    render(<FaturaCartaoNovo cartao={CARTAO} mes={0} ano={2027} onVoltar={voltar} onCartaoMudou={mudou} />);
     await act(async () => { for (let i = 0; i < 4; i++) await Promise.resolve(); });
     expect(screen.getByText('Adiantar pagamento')).toBeTruthy();
     expect(screen.queryByText('Pagar fatura')).toBeNull();
@@ -264,6 +266,81 @@ describe('FaturaCartaoNovo · outros jeitos de pagar e adiantar', () => {
     await montar();
     await act(async () => { fireEvent.click(screen.getByLabelText(/Remover adiantamento/)); await Promise.resolve(); await Promise.resolve(); });
     expect(erro).toHaveBeenCalledWith('Não encontrado');
+  });
+});
+
+describe('FaturaCartaoNovo · compras e cartão', () => {
+  const tecla = (t: string) => fireEvent.click(screen.getByLabelText(t));
+  const clicar = async (nome: string | RegExp) => { await act(async () => { fireEvent.click(screen.getByRole('button', { name: nome })); await Promise.resolve(); await Promise.resolve(); }); };
+
+  it('só compras de verdade abrem as ações; juros do rotativo não', async () => {
+    respostas(FATURA);
+    await montar();
+    expect(screen.getByRole('button', { name: /Mercado/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Juros/ })).toBeNull();
+    expect(screen.getByText('Juros')).toBeTruthy();
+  });
+
+  it('lança uma compra e a fatura busca de novo', async () => {
+    respostas(FATURA);
+    get.mockImplementation((url: string) => {
+      if (url.includes('/fatura?')) return Promise.resolve(FATURA);
+      if (url.includes('categorias')) return Promise.resolve([{ id: 'k1', nome: 'Casa', tipo: 'pagar', icone: null }]);
+      if (url.includes('faturas-referencia')) return Promise.resolve(REFS);
+      return Promise.resolve([]);
+    });
+    await montar();
+    fireEvent.click(screen.getByText('Lançar compra'));
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    fireEvent.click(screen.getByLabelText('Valor'));
+    tecla('9'); tecla('Confirmar');
+    fireEvent.change(screen.getByLabelText('Descrição'), { target: { value: 'Café' } });
+    fireEvent.change(screen.getByLabelText('Categoria'), { target: { value: 'k1' } });
+    const antes = get.mock.calls.filter(c => String(c[0]).includes('/fatura?')).length;
+    await clicar('Lançar');
+    expect(post).toHaveBeenCalledWith('/api/financeiro/cartoes/c1/lancamentos', expect.objectContaining({ descricao: 'Café', valor: 9, categoriaId: 'k1' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(get.mock.calls.filter(c => String(c[0]).includes('/fatura?')).length).toBe(antes + 1);
+  });
+
+  it('tocar numa compra abre as ações e excluir busca a fatura de novo', async () => {
+    respostas(FATURA);
+    await montar();
+    fireEvent.click(screen.getByRole('button', { name: /Mercado/ }));
+    expect(screen.getByRole('dialog', { name: /Compra: Mercado/ })).toBeTruthy();
+    const antes = get.mock.calls.filter(c => String(c[0]).includes('/fatura?')).length;
+    await clicar('Excluir');
+    await clicar('Excluir');
+    expect(del).toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(get.mock.calls.filter(c => String(c[0]).includes('/fatura?')).length).toBe(antes + 1);
+  });
+
+  it('o lápis edita o cartão e avisa a lista', async () => {
+    respostas(FATURA);
+    put.mockResolvedValue({});
+    await montar();
+    fireEvent.click(screen.getByLabelText('Editar cartão'));
+    expect((screen.getByLabelText('Nome') as HTMLInputElement).value).toBe('Nubank');
+    fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Roxinho' } });
+    await clicar('Salvar');
+    expect(put).toHaveBeenCalledWith('/api/financeiro/cartoes/c1', expect.objectContaining({ nome: 'Roxinho', bandeira: 'visa' }));
+    expect(mudou).toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('fechar as janelas não muda nada', async () => {
+    respostas(FATURA);
+    await montar();
+    fireEvent.click(screen.getByLabelText('Editar cartão'));
+    fireEvent.click(screen.getByLabelText('Fechar'));
+    fireEvent.click(screen.getByText('Lançar compra'));
+    fireEvent.click(screen.getByLabelText('Fechar'));
+    fireEvent.click(screen.getByRole('button', { name: /Mercado/ }));
+    fireEvent.click(screen.getByLabelText('Fechar'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(post).not.toHaveBeenCalled();
+    expect(mudou).not.toHaveBeenCalled();
   });
 });
 

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Plus } from 'lucide-react';
 import { api } from '../../../services/api';
 import { NumeroAnimado } from '../../../components/NumeroAnimado';
 import { BandeiraBadge } from '../../../utils/bandeiras';
 import { percentualUsado, type CartaoNovo, type ResumoCartao } from '../../../utils/cartoesNovo';
+import { CartaoFormSheet } from './CartaoFormSheet';
 import { FaturaCartaoNovo } from './FaturaCartaoNovo';
 
 const fmt = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -16,11 +17,12 @@ export function CartoesNovo({ mes, ano }: Props) {
   const [resumos, setResumos] = useState<Record<string, ResumoCartao>>({});
   const [erro, setErro] = useState(false);
   const [aberto, setAberto] = useState<CartaoNovo | null>(null);
+  const [novo, setNovo] = useState(false);
 
   const carregar = useCallback(() => {
     let vivo = true;
     api.get<CartaoNovo[]>('/api/financeiro/cartoes')
-      .then(l => { if (vivo) { setCartoes(l); setErro(false); } })
+      .then(l => { if (vivo) { setCartoes(l); setErro(false); setAberto(a => (a ? l.find(c => c.id === a.id) ?? a : a)); } })
       .catch(() => { if (vivo) { setCartoes([]); setErro(true); } });
     api.get<(ResumoCartao & { id: string })[]>('/api/financeiro/cartoes-resumo')
       .then(l => { if (vivo) setResumos(Object.fromEntries(l.map(r => [r.id, r]))); })
@@ -31,7 +33,7 @@ export function CartoesNovo({ mes, ano }: Props) {
   useEffect(() => carregar(), [carregar]);
 
   if (aberto) {
-    return <FaturaCartaoNovo cartao={aberto} mes={mes} ano={ano} onVoltar={() => { setAberto(null); carregar(); }} />;
+    return <FaturaCartaoNovo cartao={aberto} mes={mes} ano={ano} onVoltar={() => { setAberto(null); carregar(); }} onCartaoMudou={carregar} />;
   }
 
   const ativos = (cartoes ?? []).filter(c => c.ativo);
@@ -43,7 +45,8 @@ export function CartoesNovo({ mes, ano }: Props) {
         <p className="fn-aviso-erro" role="alert">Não consegui carregar os cartões.</p>
       ) : ativos.length === 0 ? (
         <p className="fn-vazio">Nenhum cartão cadastrado ainda.</p>
-      ) : (
+      ) : null}
+      {cartoes !== null && !erro && ativos.length > 0 && (
         ativos.map(c => {
           const r = resumos[c.id];
           const pct = percentualUsado(r?.usado ?? 0, c.limite);
@@ -71,6 +74,10 @@ export function CartoesNovo({ mes, ano }: Props) {
           );
         })
       )}
+      {cartoes !== null && !erro && (
+        <button type="button" className="btn-secondary fn-novo-cartao" onClick={() => setNovo(true)}><Plus size={16} /> Novo cartão</button>
+      )}
+      {novo && <CartaoFormSheet cartao={null} onFechar={() => setNovo(false)} onSalvo={() => { setNovo(false); carregar(); }} />}
     </div>
   );
 }
