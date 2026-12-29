@@ -118,5 +118,20 @@ describe('CartoesNovo · novo cartão', () => {
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Salvar' })); await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); });
     expect(screen.getByText('Nubank Ultra')).toBeTruthy();
   });
-});
 
+  it('o cartão é preenchido com a cor do banco da conta (e o texto escuro quando a cor é clara)', async () => {
+    respostas({
+      '/cartoes': [
+        { ...CARTOES[0], contaBancariaId: 'k1' },
+        { ...CARTOES[1], contaBancariaId: 'k2' },
+      ],
+      'cartoes-resumo': [],
+      '/contas': [{ id: 'k1', banco: 'nubank' }, { id: 'k2', banco: 'bb' }],
+    });
+    await montar();
+    const roxo = screen.getByRole('button', { name: /Nubank/ });
+    expect(roxo.style.color).toBe('rgb(255, 255, 255)');
+    expect(roxo.style.background).toContain('#8A05BE');
+    expect(screen.getByRole('button', { name: /Sem resumo/ }).style.color).toBe('rgb(17, 17, 17)');
+  });
+});

@@ -84,13 +84,23 @@
 .fn-busca { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-3); color: var(--text-1); font: inherit; font-size: 14px; }
 .fn-resumo-lista { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--text-3); flex-wrap: wrap; }
 .fn-dia { display: flex; flex-direction: column; gap: 10px; }
-.fn-dia-cab { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; color: var(--text-2); padding: 0 2px; }
+.fn-dia-cab { text-transform: uppercase; letter-spacing: .06em; display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; color: var(--text-2); padding: 0 2px; }
 .fn-dia-cab span:first-child::first-letter { text-transform: uppercase; }
-.fn-mov { display: flex; justify-content: space-between; gap: 12px; padding: 12px 14px; align-items: center; border-left: 3px solid var(--border); }
-.fn-mov-receita { border-left-color: var(--green); }
-.fn-mov-despesa { border-left-color: var(--red); }
+.fn-mov { display: flex; justify-content: space-between; gap: 12px; padding: 11px 12px; align-items: center; border-radius: 14px; margin-bottom: 8px; }
+.fn-icw { position: relative; flex: none; }
+.fn-ic { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 17px; }
+.fn-ic-ent { background: var(--green-bg); color: var(--green); }
+.fn-ic-sai { background: var(--red-bg); color: var(--red); }
+.fn-ic-prev { background: var(--bg-3); border: 1px dashed var(--border); color: var(--text-2); }
+.fn-ic-atr { background: var(--red-bg); border: 1px dashed var(--red); color: var(--red); }
+.fn-ic-banco { position: absolute; right: -5px; bottom: -5px; width: 19px; height: 19px; border-radius: 6px; border: 2px solid var(--bg-2, var(--bg)); overflow: hidden; display: flex; background: var(--bg-2, var(--bg)); }
+.fn-st { font-weight: 600; }
+.fn-st-a { color: var(--red); }
+.fn-st-p { color: var(--yellow, #f59e0b); }
+.fn-st-r { color: var(--green); }
+.fn-baixa { font-size: 12.5px; font-weight: 700; color: var(--accent); }
 .fn-mov-texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.fn-mov-texto strong { font-size: 14px; color: var(--text-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fn-mov-texto strong { font-size: 14px; font-weight: 550; color: var(--text-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fn-mov-texto small { color: var(--text-3); font-size: 12px; }
 .fn-obs { font-style: italic; }
 .fn-mov-valor { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex-shrink: 0; }
@@ -102,14 +112,14 @@
 
 /* ---------- Cartões ---------- */
 .fn-cartoes, .fn-fatura { display: flex; flex-direction: column; gap: 14px; padding-top: 14px; }
-.fn-cartao { text-align: left; display: flex; flex-direction: column; gap: 10px; padding: 16px; color: var(--text-1); cursor: pointer; font: inherit; width: 100%; }
-.fn-cartao-topo { display: flex; justify-content: space-between; align-items: center; color: var(--text-3); }
-.fn-cartao-nome { display: flex; align-items: center; gap: 10px; font-weight: 700; color: var(--text-1); }
+.fn-cartao { text-align: left; display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 0; border-radius: 18px; box-shadow: 0 6px 18px rgba(0,0,0,.18); cursor: pointer; font: inherit; width: 100%; }
+.fn-cartao-topo { display: flex; justify-content: space-between; align-items: center; opacity: .85; }
+.fn-cartao-nome { display: flex; align-items: center; gap: 10px; font-weight: 700; }
 .fn-cartao-usado { font-size: 26px; font-weight: 800; }
-.fn-barra-limite { height: 8px; border-radius: 999px; background: var(--bg-3); overflow: hidden; }
-.fn-barra-limite span { display: block; height: 100%; border-radius: 999px; background: var(--accent); transition: width .4s ease; }
-.fn-barra-limite span.fn-limite-alto { background: var(--red); }
-.fn-cartao-rodape { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--text-3); }
+.fn-barra-limite { height: 8px; border-radius: 999px; background: rgba(128,128,128,.35); overflow: hidden; }
+.fn-barra-limite span { display: block; height: 100%; border-radius: 999px; background: currentColor; transition: width .4s ease; }
+.fn-barra-limite span.fn-limite-alto { background: #ef4444; }
+.fn-cartao-rodape { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12px; opacity: .85; }
 .fn-voltar { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; border: 0; background: transparent; color: var(--text-2); font: inherit; font-size: 14px; cursor: pointer; padding: 4px 0; }
 .fn-fatura-nome { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
 .fn-fatura-info { font-size: 12px; color: var(--text-3); margin: 0; }

@@ -3,6 +3,13 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NovoLancamentoSheet } from './NovoLancamentoSheet';
 
+vi.mock('../TransferirEntreContasModal', () => ({
+  TransferirEntreContasModal: ({ contas, aoFechar, aoTransferir }: { contas: { id: string }[]; aoFechar: () => void; aoTransferir: () => void }) => (
+    <div role="dialog" aria-label="Transferir" data-contas={contas.map(c => c.id).join(',')}>
+      <button onClick={aoFechar}>fechar-transf</button><button onClick={aoTransferir}>concluir-transf</button>
+    </div>
+  ),
+}));
 const get = vi.fn();
 const post = vi.fn();
 const sucesso = vi.fn();
@@ -170,5 +177,16 @@ describe('NovoLancamentoSheet', () => {
     r.unmount();
     await fluxo();
     expect(get).toHaveBeenCalled();
+  });
+
+  it('a aba Transferência abre a transferência entre contas e, ao concluir, avisa a tela', async () => {
+    await montar();
+    fireEvent.click(screen.getByRole('tab', { name: 'Transferência' }));
+    expect(screen.getByRole('dialog', { name: 'Transferir' }).getAttribute('data-contas')).toBe('c1,c3');
+    fireEvent.click(screen.getByText('fechar-transf'));
+    expect(screen.getByRole('dialog', { name: 'Novo lançamento' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: 'Transferência' }));
+    fireEvent.click(screen.getByText('concluir-transf'));
+    expect(aoCriar).toHaveBeenCalledTimes(1);
   });
 });

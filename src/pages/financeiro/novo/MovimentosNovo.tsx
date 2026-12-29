@@ -12,13 +12,13 @@ import {
 import { imprimirMovimentos } from '../../../utils/relatorioMovimentos';
 import { AcoesMovimentoSheet } from './AcoesMovimentoSheet';
 import { CalendarioMovimentos } from './CalendarioMovimentos';
+import { fmtSinal, ItemMovimentoNovo, type ApoioVisual } from './ItemMovimentoNovo';
 import {
-  agruparPorDia, deLinhaPagar, deLinhaReceber, diasDeAtraso, filtrarMovimentos, ROTULO_SITUACAO, rotuloDia, situacaoDe,
-  totaisMovimentos, valorComSinal, type FiltroSituacaoMov, type FiltroTipoMov, type Movimento,
+  agruparPorDia, deLinhaPagar, deLinhaReceber, filtrarMovimentos, ROTULO_SITUACAO, rotuloDia,
+  totaisMovimentos, type FiltroSituacaoMov, type FiltroTipoMov, type Movimento,
 } from '../../../utils/movimentosNovo';
 
 const fmt = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const fmtSinal = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${fmt(Math.abs(n))}`;
 
 const ABAS: ReadonlyArray<{ key: FiltroTipoMov; label: string }> = [
   { key: 'todas', label: 'Todas' }, { key: 'despesas', label: 'Despesas' }, { key: 'receitas', label: 'Receitas' },
@@ -49,9 +49,26 @@ export function MovimentosNovo({ mes, ano, tipoInicial = 'todas', situacaoInicia
   const [selecionando, setSelecionando] = useState(false);
   const [selecionadas, setSelecionadas] = useState<Set<string>>(new Set());
   const [pagamento, setPagamento] = useState<{ movs: Movimento[]; contas: { id: string; nome: string; ativa: boolean }[] } | null>(null);
+  const [apoio, setApoio] = useState<ApoioVisual>({ icones: {}, bancoDaConta: {} });
   const [versao, setVersao] = useState(0);   // sobe depois de dar baixa/editar/excluir, para buscar de novo
 
   useEffect(() => { setTipo(tipoInicial); setSituacao(situacaoInicial); }, [tipoInicial, situacaoInicial]);
+
+  // Ícone das categorias e banco de cada conta: só enfeite, se falhar a lista continua igual.
+  useEffect(() => {
+    let vivo = true;
+    Promise.all([
+      api.get<{ id: string; icone?: string | null }[]>('/api/financeiro/categorias'),
+      api.get<{ id: string; banco?: string | null }[]>('/api/financeiro/contas'),
+    ]).then(([cats, contas]) => {
+      if (!vivo) return;
+      setApoio({
+        icones: Object.fromEntries(cats.filter(c => c.icone).map(c => [c.id, c.icone as string])),
+        bancoDaConta: Object.fromEntries(contas.filter(c => c.banco).map(c => [c.id, c.banco as string])),
+      });
+    }).catch(() => undefined);
+    return () => { vivo = false; };
+  }, []);
 
   useEffect(() => {
     let vivo = true;
@@ -151,36 +168,19 @@ export function MovimentosNovo({ mes, ano, tipoInicial = 'todas', situacaoInicia
       ) : erro ? (
         <p className="fn-aviso-erro" role="alert">Não consegui carregar os movimentos deste mês.</p>
       ) : calendario ? (
-        <CalendarioMovimentos ano={ano} mes={mes} movimentos={lista} hoje={hoje} onAbrir={setAberto} />
+        <CalendarioMovimentos ano={ano} mes={mes} movimentos={lista} hoje={hoje} apoio={apoio} onAbrir={setAberto} />
       ) : grupos.length === 0 ? (
         <p className="fn-vazio">Nenhum movimento {busca || situacao !== 'tudo' || tipo !== 'todas' ? 'com esses filtros' : 'neste mês'}.</p>
       ) : (
         grupos.map(g => (
           <section key={g.data} className="fn-dia" aria-label={rotuloDia(g.data)}>
             <div className="fn-dia-cab"><span>{rotuloDia(g.data)}</span><span>{fmtSinal(g.saldo)}</span></div>
-            {g.itens.map(m => {
-              const s = situacaoDe(m, hoje);
-              return (
-                <button type="button" key={m.id} className={`card fn-mov fn-mov-${m.tipo}${selecionando && !podeSelecionar(m) ? ' fn-mov-apagada' : ''}`}
-                  aria-pressed={selecionando && podeSelecionar(m) ? selecionadas.has(m.id) : undefined}
-                  onClick={() => { if (!selecionando) setAberto(m); else if (podeSelecionar(m)) setSelecionadas(sel => alternarSelecao(sel, m.id)); }}>
-                  {selecionando && podeSelecionar(m) && (selecionadas.has(m.id) ? <CheckSquare size={20} className="fn-marca on" /> : <Square size={20} className="fn-marca" />)}
-                  <div className="fn-mov-texto">
-                    <strong>{m.descricao}{m.parcela ? ` (${m.parcela})` : ''}</strong>
-                    <small>{m.categoria ?? 'Sem categoria'}</small>
-                    {m.observacao && <small className="fn-obs">{m.observacao}</small>}
-                  </div>
-                  <div className="fn-mov-valor">
-                    <strong style={{ color: m.tipo === 'receita' ? 'var(--green)' : 'var(--red)' }}>{fmtSinal(valorComSinal(m))}</strong>
-                    <span className={`fn-selo fn-selo-${s}`}>
-                      {s === 'pago' ? (m.tipo === 'receita' ? 'Recebido' : 'Pago')
-                        : s === 'atrasado' ? `Atrasado ${diasDeAtraso(m, hoje)}d`
-                        : s === 'hoje' ? 'Vence hoje' : 'A vencer'}
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
+            {g.itens.map(m => (
+              <ItemMovimentoNovo key={m.id} m={m} hoje={hoje} apoio={apoio} apagada={selecionando && !podeSelecionar(m)}
+                ariaPressed={selecionando && podeSelecionar(m) ? selecionadas.has(m.id) : undefined}
+                marca={selecionando && podeSelecionar(m) ? (selecionadas.has(m.id) ? <CheckSquare size={20} className="fn-marca on" /> : <Square size={20} className="fn-marca" />) : undefined}
+                onClick={() => { if (!selecionando) setAberto(m); else if (podeSelecionar(m)) setSelecionadas(sel => alternarSelecao(sel, m.id)); }} />
+            ))}
           </section>
         ))
       )}

@@ -40,11 +40,11 @@ describe('CalendarioMovimentos', () => {
     montar();
     fireEvent.click(screen.getByLabelText('Dia 10'));
     expect(screen.getByLabelText('Dia 10').getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByText('Internet (2/6)')).toBeTruthy();
+    expect(screen.getByText('Internet')).toBeTruthy();
     expect(screen.getByText('Venda')).toBeTruthy();
-    expect(screen.getByText('Sem categoria')).toBeTruthy();
-    expect(screen.getByText('Atrasado 19d')).toBeTruthy();
-    expect(screen.getByText('Recebido')).toBeTruthy();
+    expect(screen.getByText(/Sem categoria/)).toBeTruthy();
+    expect(screen.getByText('Atrasado 19 dias')).toBeTruthy();
+    expect(screen.getByText('Realizado')).toBeTruthy();
     expect(screen.getByText(/\+R\$\s200,00/)).toBeTruthy();
     expect(screen.queryByText('Aluguel')).toBeNull();
   });
@@ -52,9 +52,9 @@ describe('CalendarioMovimentos', () => {
     montar();
     expect(screen.getByText('Vence hoje')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('Dia 30'));
-    expect(screen.getByText('A vencer')).toBeTruthy();
+    expect(screen.getByText('Previsto')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('Dia 31'));
-    expect(screen.getByText('A vencer')).toBeTruthy();
+    expect(screen.getByText('Previsto')).toBeTruthy();
   });
   it('dia sem nada', () => {
     montar();
