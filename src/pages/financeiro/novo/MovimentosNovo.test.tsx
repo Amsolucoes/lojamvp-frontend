@@ -38,7 +38,7 @@ function montar(props: Partial<React.ComponentProps<typeof MovimentosNovo>> = {}
 }
 beforeEach(() => {
   get.mockReset(); sucesso.mockReset(); erroToast.mockReset(); imprimir.mockReset();
-  get.mockImplementation((url: string) => Promise.resolve(url.includes('pagar-unificado') ? PAGAR : RECEBER));
+  get.mockImplementation((url: string) => Promise.resolve(url.includes('pagar-unificado') ? PAGAR : url.includes('receber-unificado') ? RECEBER : []));
   vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 11, 29, 10));
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
@@ -49,18 +49,19 @@ describe('MovimentosNovo', () => {
     expect(get).toHaveBeenCalledWith('/api/financeiro/pagar-unificado?ano=2026&mes=12&modo=agrupado');
     const dias = screen.getAllByRole('region').map(r => r.getAttribute('aria-label'));
     expect(dias).toEqual(['quarta-feira, 30 de dez', 'terça-feira, 29 de dez', 'domingo, 20 de dez', 'quinta-feira, 10 de dez', 'sábado, 5 de dez']);
-    expect(screen.getByText('Internet (2/6)')).toBeTruthy();
+    expect(screen.getByText('Internet')).toBeTruthy();
+    expect(screen.getByText(/Parcela 2\/6/)).toBeTruthy();
     expect(screen.getByText('fibra')).toBeTruthy();
-    expect(screen.getByText('Sem categoria')).toBeTruthy();
+    expect(screen.getByText(/Sem categoria/)).toBeTruthy();
   });
 
   it('mostra a situação de cada um', async () => {
     await montar();
-    expect(screen.getByText('Pago')).toBeTruthy();
-    expect(screen.getByText('Recebido')).toBeTruthy();
-    expect(screen.getByText('Atrasado 19d')).toBeTruthy();
+    expect(screen.getAllByText('Realizado')).toHaveLength(2);
+    expect(screen.getByText('Atrasado 19 dias')).toBeTruthy();
     expect(screen.getByText('Vence hoje')).toBeTruthy();
-    expect(screen.getByText('A vencer')).toBeTruthy();
+    expect(screen.getByText('Previsto')).toBeTruthy();
+    expect(screen.getAllByText('Dar baixa ›')).toHaveLength(3);
   });
 
   it('mostra o previsto do mês (entradas e saídas)', async () => {
@@ -88,7 +89,8 @@ describe('MovimentosNovo', () => {
     const menu = screen.getByRole('listbox', { name: 'Situação' });
     fireEvent.click(within(menu).getByText('Atrasadas'));
     expect(screen.queryByRole('listbox')).toBeNull();
-    expect(screen.getByText('Internet (2/6)')).toBeTruthy();
+    expect(screen.getByText('Internet')).toBeTruthy();
+    expect(screen.getByText(/Parcela 2\/6/)).toBeTruthy();
     expect(screen.queryByText('Aluguel')).toBeNull();
   });
 
@@ -130,7 +132,7 @@ describe('MovimentosNovo', () => {
     post.mockReset(); post.mockResolvedValue({});
     await montar();
     const antes = get.mock.calls.length;
-    fireEvent.click(screen.getByText('Internet (2/6)'));
+    fireEvent.click(screen.getByText('Internet'));
     expect(screen.getByRole('dialog')).toBeTruthy();
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Marcar como pago' })); for (let i = 0; i < 6; i++) await Promise.resolve(); });
     expect(post).toHaveBeenCalledWith('/api/financeiro/lancamentos/p2/pagamento', { pago: true });
@@ -165,7 +167,7 @@ describe('MovimentosNovo · pagar várias', () => {
     entrarNaSelecao();
     expect(screen.getByText('Toque nas contas')).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Pagar' }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByText('Internet (2/6)'));
+    fireEvent.click(screen.getByText('Internet'));
     fireEvent.click(screen.getByText('Luz'));
     expect(screen.getByText('2 contas')).toBeTruthy();
     expect(screen.getByLabelText('Pagar várias contas').textContent).toMatch(/210,00/);
@@ -252,7 +254,7 @@ describe('MovimentosNovo · pagar várias', () => {
     const PARC = [{ ...PAGAR[1], modo: 'parcelada' }];
     get.mockImplementation((url: string) => Promise.resolve(url.includes('pagar-unificado') ? PARC : url.includes('contas') ? [{ id: 'a', nome: 'Conta', ativa: true }] : []));
     await montar();
-    fireEvent.click(screen.getByText('Internet (2/6)'));
+    fireEvent.click(screen.getByText('Internet'));
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Pagar com juros, multa ou desconto' })); await Promise.resolve(); await Promise.resolve(); });
     expect(screen.getByRole('dialog', { name: 'Pagar em lote' }).getAttribute('data-cartao')).toBe('false');
   });
@@ -319,3 +321,23 @@ describe('MovimentosNovo · calendário e PDF', () => {
   });
 });
 
+
+describe('MovimentosNovo · visual', () => {
+  it('mostra o ícone da categoria e a logo do banco da conta', async () => {
+    get.mockImplementation((url: string) => Promise.resolve(
+      url.includes('pagar-unificado') ? [linha({ id: 'p9', descricao: 'Mercado', vencimento: '2026-12-29T00:00:00', categoriaId: 'k1', contaBancariaId: 'c1' })]
+        : url.includes('receber-unificado') ? []
+        : url.endsWith('/categorias') ? [{ id: 'k1', icone: '🛒' }, { id: 'k2', icone: null }]
+        : [{ id: 'c1', banco: 'nubank' }, { id: 'c2', banco: null }]));
+    await montar();
+    expect(screen.getByText('🛒')).toBeTruthy();
+    expect(screen.getByAltText('Nubank')).toBeTruthy();
+  });
+  it('sem categoria usa o ícone padrão e, se as categorias falharem, a lista continua', async () => {
+    get.mockImplementation((url: string) => url.endsWith('/categorias') || url.endsWith('/contas') ? Promise.reject(new Error('x'))
+      : Promise.resolve(url.includes('pagar-unificado') ? [linha({ id: 'p9', descricao: 'Mercado' })] : []));
+    await montar();
+    expect(screen.getByText('Mercado')).toBeTruthy();
+    expect(screen.getByText('🏷️')).toBeTruthy();
+  });
+});

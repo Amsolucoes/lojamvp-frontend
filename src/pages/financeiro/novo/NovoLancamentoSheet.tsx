@@ -8,8 +8,9 @@ import {
   categoriasDoTipo, erroDoLancamento, formVazio, montarEnvio, ROTULO_REPETICAO, type FormLancamento, type RepeticaoLancamento, type TipoLancamento,
 } from '../../../utils/lancamentoNovo';
 import { FORMAS_PAGAMENTO } from '../SeletorFormaPagamento';
+import { TransferirEntreContasModal } from '../TransferirEntreContasModal';
 
-interface Conta { id: string; nome: string; ativa: boolean }
+interface Conta { id: string; nome: string; saldoAtual: number; ativa: boolean }
 interface Categoria { id: string; nome: string; tipo: string; icone: string | null }
 interface Props { tipoInicial: TipoLancamento; onFechar: () => void; onCriado: () => void }
 
@@ -22,6 +23,7 @@ export function NovoLancamentoSheet({ tipoInicial, onFechar, onCriado }: Props) 
   const [form, setForm] = useState<FormLancamento>(() => formVazio(tipoInicial, '', hoje));
   const [salvando, setSalvando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [transferindo, setTransferindo] = useState(false);
 
   useEffect(() => {
     let vivo = true;
@@ -52,6 +54,10 @@ export function NovoLancamentoSheet({ tipoInicial, onFechar, onCriado }: Props) 
     } finally { setSalvando(false); }
   }
 
+  if (transferindo) {
+    return <TransferirEntreContasModal contas={contas} aoFechar={() => setTransferindo(false)} aoTransferir={onCriado} />;
+  }
+
   const doTipo = categoriasDoTipo(categorias, form.tipo);
   const pagar = form.tipo === 'pagar';
   return (
@@ -65,6 +71,7 @@ export function NovoLancamentoSheet({ tipoInicial, onFechar, onCriado }: Props) 
           <div className="fn-abas" role="tablist" aria-label="Tipo do lançamento">
             <button type="button" role="tab" aria-selected={pagar} className={`fn-aba fn-aba-despesas${pagar ? ' on' : ''}`} onClick={() => mudarTipo('pagar')}>Despesa</button>
             <button type="button" role="tab" aria-selected={!pagar} className={`fn-aba fn-aba-receitas${!pagar ? ' on' : ''}`} onClick={() => mudarTipo('receber')}>Receita</button>
+            <button type="button" role="tab" aria-selected={false} className="fn-aba" onClick={() => setTransferindo(true)}>Transferência</button>
           </div>
 
           <div className="form-group">

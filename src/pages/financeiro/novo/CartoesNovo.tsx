@@ -3,6 +3,7 @@ import { ChevronRight, Plus } from 'lucide-react';
 import { api } from '../../../services/api';
 import { NumeroAnimado } from '../../../components/NumeroAnimado';
 import { BandeiraBadge } from '../../../utils/bandeiras';
+import { corDoBanco, corDoTexto, fundoDoCartao } from '../../../utils/visualNovo';
 import { percentualUsado, type CartaoNovo, type ResumoCartao } from '../../../utils/cartoesNovo';
 import { CartaoFormSheet } from './CartaoFormSheet';
 import { FaturaCartaoNovo } from './FaturaCartaoNovo';
@@ -15,6 +16,7 @@ interface Props { mes: number; ano: number } // mes 0-11 (o mês do topo é o m�
 export function CartoesNovo({ mes, ano }: Props) {
   const [cartoes, setCartoes] = useState<CartaoNovo[] | null>(null);
   const [resumos, setResumos] = useState<Record<string, ResumoCartao>>({});
+  const [bancoDaConta, setBancoDaConta] = useState<Record<string, string>>({});
   const [erro, setErro] = useState(false);
   const [aberto, setAberto] = useState<CartaoNovo | null>(null);
   const [novo, setNovo] = useState(false);
@@ -27,6 +29,9 @@ export function CartoesNovo({ mes, ano }: Props) {
     api.get<(ResumoCartao & { id: string })[]>('/api/financeiro/cartoes-resumo')
       .then(l => { if (vivo) setResumos(Object.fromEntries(l.map(r => [r.id, r]))); })
       .catch(() => { /* sem resumo: mostra só o nome */ });
+    api.get<{ id: string; banco?: string | null }[]>('/api/financeiro/contas')
+      .then(l => { if (vivo) setBancoDaConta(Object.fromEntries(l.filter(c => c.banco).map(c => [c.id, c.banco as string]))); })
+      .catch(() => { /* sem conta: o cartão fica com a cor padrão */ });
     return () => { vivo = false; };
   }, []);
 
@@ -50,8 +55,10 @@ export function CartoesNovo({ mes, ano }: Props) {
         ativos.map(c => {
           const r = resumos[c.id];
           const pct = percentualUsado(r?.usado ?? 0, c.limite);
+          const cor = corDoBanco(bancoDaConta[c.contaBancariaId]);
           return (
-            <button key={c.id} type="button" className="card fn-cartao" onClick={() => setAberto(c)}>
+            <button key={c.id} type="button" className="fn-cartao" onClick={() => setAberto(c)}
+              style={{ background: fundoDoCartao(cor), color: corDoTexto(cor) }}>
               <div className="fn-cartao-topo">
                 <span className="fn-cartao-nome"><BandeiraBadge bandeira={c.bandeira} tamanho={26} />{c.nome}</span>
                 <ChevronRight size={18} />
