@@ -5,9 +5,10 @@ import { FaturaCartaoNovo } from './FaturaCartaoNovo';
 
 const get = vi.fn();
 const post = vi.fn();
+const del = vi.fn();
 const sucesso = vi.fn();
 const erro = vi.fn();
-vi.mock('../../../services/api', () => ({ api: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a) } }));
+vi.mock('../../../services/api', () => ({ api: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a), delete: (...a: unknown[]) => del(...a) } }));
 vi.mock('../../../context/ToastContext', () => ({ useToast: () => ({ sucesso: (m: string) => sucesso(m), erro: (m: string) => erro(m) }) }));
 
 const CARTAO = { id: 'c1', nome: 'Nubank', limite: 1000, diaFechamento: 5, diaVencimento: 12, contaBancariaId: 'a', ativo: true, bandeira: 'visa' };
@@ -30,7 +31,7 @@ const montar = async (mes = 11) => {
   await act(async () => { for (let i = 0; i < 4; i++) await Promise.resolve(); });
 };
 beforeEach(() => {
-  get.mockReset(); post.mockReset(); sucesso.mockReset(); erro.mockReset(); voltar.mockReset();
+  get.mockReset(); post.mockReset(); del.mockReset(); del.mockResolvedValue({}); sucesso.mockReset(); erro.mockReset(); voltar.mockReset();
   post.mockResolvedValue({});
   vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 11, 29, 10));
 });
@@ -150,3 +151,119 @@ describe('FaturaCartaoNovo', () => {
     expect(get).toHaveBeenCalled();
   });
 });
+
+describe('FaturaCartaoNovo · outros jeitos de pagar e adiantar', () => {
+  const tecla = (t: string) => fireEvent.click(screen.getByLabelText(t));
+  const confirmar = async (nome: string | RegExp) => { await act(async () => { fireEvent.click(screen.getByRole('button', { name: nome })); await Promise.resolve(); await Promise.resolve(); }); };
+
+  it('paga só uma parte; o resto vai para a próxima fatura', async () => {
+    respostas(FATURA);
+    await montar();
+    fireEvent.click(screen.getByText('Pagar fatura'));
+    fireEvent.click(screen.getByRole('tab', { name: 'Parcial' }));
+    fireEvent.click(screen.getByLabelText('Quanto vai pagar agora'));
+    tecla('1'); tecla('0'); tecla('0'); tecla('Confirmar');
+    await confirmar(/Pagar R\$\s100,00/);
+    expect(post).toHaveBeenCalledWith('/api/financeiro/cartoes/c1/fatura/pagamento?ano=2026&mes=12',
+      expect.objectContaining({ modo: 'parcial', valorPago: 100, contaBancariaId: 'a', naoAfetaSaldo: false }));
+    expect(sucesso).toHaveBeenCalledWith('Pagamento parcial registrado!');
+  });
+
+  it('parcial: pagar o valor todo pede para usar "Pagar tudo"', async () => {
+    respostas(FATURA);
+    await montar();
+    fireEvent.click(screen.getByText('Pagar fatura'));
+    fireEvent.click(screen.getByRole('tab', { name: 'Parcial' }));
+    await confirmar(/Pagar R\$/);
+    expect(screen.getByRole('alert').textContent).toMatch(/quanto/);
+    fireEvent.click(screen.getByLabelText('Quanto vai pagar agora'));
+    tecla('3'); tecla('0'); tecla('0'); tecla('Confirmar');
+    await confirmar(/Pagar R\$/);
+    expect(screen.getByRole('alert').textContent).toMatch(/Pagar tudo/);
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('parcela o saldo com entrada', async () => {
+    respostas(FATURA);
+    await montar();
+    fireEvent.click(screen.getByText('Pagar fatura'));
+    fireEvent.click(screen.getByRole('tab', { name: 'Parcelar' }));
+    fireEvent.click(screen.getByLabelText('Entrada (opcional)'));
+    tecla('5'); tecla('0'); tecla('Confirmar');
+    fireEvent.change(screen.getByLabelText('Em quantas parcelas'), { target: { value: '5' } });
+    expect(screen.getByText(/Sobram R\$\s250,00 · cerca de R\$\s50,00 por parcela/)).toBeTruthy();
+    await confirmar('Parcelar');
+    expect(post.mock.calls[0][1]).toMatchObject({ modo: 'parcelado', totalParcelas: 5, valorEntrada: 50, primeiraParcela: null });
+    expect(sucesso).toHaveBeenCalledWith('Fatura parcelada!');
+  });
+
+  it('sem conta, o pagamento não mexe no saldo de nenhuma conta', async () => {
+    respostas(FATURA);
+    await montar();
+    fireEvent.click(screen.getByText('Pagar fatura'));
+    fireEvent.change(screen.getByLabelText('Pagar com a conta'), { target: { value: '' } });
+    await confirmar(/Pagar R\$/);
+    expect(post.mock.calls[0][1]).toMatchObject({ contaBancariaId: null, naoAfetaSaldo: true });
+  });
+
+  it('adianta um pagamento antes da fatura fechar', async () => {
+    respostas(FATURA);
+    await montar();
+    fireEvent.click(screen.getByText('Adiantar pagamento'));
+    fireEvent.click(screen.getByLabelText('Valor'));
+    tecla('8'); tecla('0'); tecla('Confirmar');
+    fireEvent.change(screen.getByLabelText('Observação (opcional)'), { target: { value: 'sobrou' } });
+    await confirmar('Adiantar');
+    expect(post).toHaveBeenCalledWith('/api/financeiro/cartoes/c1/fatura/antecipado?ano=2026&mes=12', { valor: 80, data: '2026-12-29', contaBancariaId: 'a', observacao: 'sobrou' });
+    expect(sucesso).toHaveBeenCalledWith('Pagamento antecipado registrado!');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('adiantar: avisa o que falta e o erro do servidor', async () => {
+    respostas(FATURA);
+    post.mockRejectedValue(new Error('Saldo insuficiente'));
+    await montar();
+    fireEvent.click(screen.getByText('Adiantar pagamento'));
+    await confirmar('Adiantar');
+    expect(screen.getByRole('alert').textContent).toBe('Informe o valor.');
+    fireEvent.click(screen.getByLabelText('Valor'));
+    tecla('1'); tecla('Confirmar');
+    await confirmar('Adiantar');
+    expect(erro).toHaveBeenCalledWith('Saldo insuficiente');
+    fireEvent.click(screen.getByLabelText('Fechar'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('fatura ainda aberta também pode receber adiantamento', async () => {
+    respostas({ ...FATURA, vencimento: '2027-01-12T00:00:00' });
+    render(<FaturaCartaoNovo cartao={CARTAO} mes={0} ano={2027} onVoltar={voltar} />);
+    await act(async () => { for (let i = 0; i < 4; i++) await Promise.resolve(); });
+    expect(screen.getByText('Adiantar pagamento')).toBeTruthy();
+    expect(screen.queryByText('Pagar fatura')).toBeNull();
+  });
+
+  it('fatura paga não oferece adiantar', async () => {
+    respostas({ ...FATURA, status: 'pago' });
+    await montar();
+    expect(screen.queryByText('Adiantar pagamento')).toBeNull();
+  });
+
+  it('lista os adiantamentos e remove um', async () => {
+    respostas({ ...FATURA, status: 'parcial', antecipados: [{ id: 'x1', valor: 60, data: '2026-12-05T00:00:00', observacao: 'pix' }, { id: 'x2', valor: 40, data: '2026-12-06T00:00:00', observacao: null }] });
+    await montar();
+    expect(screen.getByText('Adiantados')).toBeTruthy();
+    expect(screen.getByText('05/12 · pix')).toBeTruthy();
+    await act(async () => { fireEvent.click(screen.getByLabelText(/Remover adiantamento de R\$\s60,00/)); await Promise.resolve(); await Promise.resolve(); });
+    expect(del).toHaveBeenCalledWith('/api/financeiro/cartoes/fatura/antecipado/x1');
+    expect(sucesso).toHaveBeenCalledWith('Adiantamento removido.');
+  });
+
+  it('se remover falhar, mostra o erro', async () => {
+    respostas({ ...FATURA, antecipados: [{ id: 'x1', valor: 60, data: '2026-12-05T00:00:00', observacao: null }] });
+    del.mockRejectedValue(new Error('Não encontrado'));
+    await montar();
+    await act(async () => { fireEvent.click(screen.getByLabelText(/Remover adiantamento/)); await Promise.resolve(); await Promise.resolve(); });
+    expect(erro).toHaveBeenCalledWith('Não encontrado');
+  });
+});
+

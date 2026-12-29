@@ -57,3 +57,59 @@ describe('linhasDaFatura', () => {
 describe('vencimentoCurto', () => {
   it('mostra dia/mês', () => { expect(vencimentoCurto('2026-12-10T00:00:00')).toBe('10/12'); expect(vencimentoCurto('')).toBe(''); });
 });
+
+import { erroDoAntecipado, erroDoPagamento, formAntecipadoVazio, formPagamentoVazio, montarAntecipado, montarPagamento, resumoParcelamento } from './cartoesNovo';
+
+describe('pagamento da fatura', () => {
+  const HOJE = '2026-12-29';
+  const f = (o = {}) => ({ ...formPagamentoVazio('c1', HOJE), ...o });
+  it('começa pagando tudo, hoje, na conta do cartão', () => {
+    expect(formPagamentoVazio('c1', HOJE)).toMatchObject({ modo: 'total', contaBancariaId: 'c1', dataPagamento: HOJE, totalParcelas: 3 });
+  });
+  it('valida a data', () => {
+    expect(erroDoPagamento(f(), 500, HOJE)).toBeNull();
+    expect(erroDoPagamento(f({ dataPagamento: '' }), 500, HOJE)).toMatch(/data/);
+    expect(erroDoPagamento(f({ dataPagamento: '2026-12-30' }), 500, HOJE)).toMatch(/futuro/);
+  });
+  it('parcial: valor maior que zero e menor que o que falta', () => {
+    expect(erroDoPagamento(f({ modo: 'parcial' }), 500, HOJE)).toMatch(/quanto/);
+    expect(erroDoPagamento(f({ modo: 'parcial', valorPago: 500 }), 500, HOJE)).toMatch(/Pagar tudo/);
+    expect(erroDoPagamento(f({ modo: 'parcial', valorPago: 200 }), 500, HOJE)).toBeNull();
+  });
+  it('parcelado: de 2 a 24 parcelas e entrada menor que a fatura', () => {
+    expect(erroDoPagamento(f({ modo: 'parcelado', totalParcelas: 1 }), 500, HOJE)).toMatch(/parcelas/);
+    expect(erroDoPagamento(f({ modo: 'parcelado', totalParcelas: 25 }), 500, HOJE)).toMatch(/parcelas/);
+    expect(erroDoPagamento(f({ modo: 'parcelado', valorEntrada: 500 }), 500, HOJE)).toMatch(/entrada/);
+    expect(erroDoPagamento(f({ modo: 'parcelado', valorEntrada: -1 }), 500, HOJE)).toMatch(/entrada/);
+    expect(erroDoPagamento(f({ modo: 'parcelado', valorEntrada: 100 }), 500, HOJE)).toBeNull();
+  });
+  it('monta o corpo de cada modo', () => {
+    expect(montarPagamento(f())).toEqual({ modo: 'total', contaBancariaId: 'c1', dataPagamento: HOJE, naoAfetaSaldo: false });
+    expect(montarPagamento(f({ modo: 'parcial', valorPago: 120, contaBancariaId: '' }))).toEqual({ modo: 'parcial', valorPago: 120, contaBancariaId: null, dataPagamento: HOJE, naoAfetaSaldo: true });
+    expect(montarPagamento(f({ modo: 'parcelado', valorEntrada: 50, primeiraParcela: '2027-02-10' }))).toMatchObject({ modo: 'parcelado', totalParcelas: 3, valorEntrada: 50, primeiraParcela: '2027-02-10' });
+    expect(montarPagamento(f({ modo: 'parcelado' })).primeiraParcela).toBeNull();
+  });
+  it('resumo do parcelamento', () => {
+    expect(resumoParcelamento(600, 0, 3)).toEqual({ saldo: 600, porParcela: 200 });
+    expect(resumoParcelamento(600, 100, 3)).toEqual({ saldo: 500, porParcela: 166.67 });
+    expect(resumoParcelamento(100, 500, 4)).toEqual({ saldo: 0, porParcela: 0 });
+    expect(resumoParcelamento(100, 0, 0).porParcela).toBe(0);
+  });
+});
+
+describe('adiantar', () => {
+  const HOJE = '2026-12-29';
+  const a = (o = {}) => ({ ...formAntecipadoVazio('c1', HOJE), valor: 50, ...o });
+  it('valida', () => {
+    expect(erroDoAntecipado(a(), 300, HOJE)).toBeNull();
+    expect(erroDoAntecipado(a({ valor: 0 }), 300, HOJE)).toMatch(/valor/);
+    expect(erroDoAntecipado(a({ valor: 301 }), 300, HOJE)).toMatch(/passa/);
+    expect(erroDoAntecipado(a({ contaBancariaId: '' }), 300, HOJE)).toMatch(/conta/);
+    expect(erroDoAntecipado(a({ data: '' }), 300, HOJE)).toMatch(/data/);
+    expect(erroDoAntecipado(a({ data: '2026-12-30' }), 300, HOJE)).toMatch(/futuro/);
+  });
+  it('monta o corpo', () => {
+    expect(montarAntecipado(a({ observacao: ' x ' }))).toEqual({ valor: 50, data: HOJE, contaBancariaId: 'c1', observacao: 'x' });
+    expect(montarAntecipado(a()).observacao).toBeNull();
+  });
+});

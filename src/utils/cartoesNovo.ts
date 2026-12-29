@@ -62,3 +62,65 @@ export function linhasDaFatura(f: Pick<FaturaNova, 'itens' | 'parcelasFinanciame
 export function vencimentoCurto(iso: string): string {
   return iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '';
 }
+
+// ---------- Pagar a fatura: tudo, parte ou parcelar o saldo ----------
+export type ModoPagamento = 'total' | 'parcial' | 'parcelado';
+
+export interface FormPagamentoFatura {
+  modo: ModoPagamento;
+  contaBancariaId: string;   // vazio = não afeta saldo de nenhuma conta
+  dataPagamento: string;
+  valorPago: number;         // parcial
+  valorEntrada: number;      // parcelado (opcional)
+  totalParcelas: number;     // parcelado
+  primeiraParcela: string;   // parcelado (opcional; vazio = mês seguinte ao vencimento)
+}
+
+export function formPagamentoVazio(contaBancariaId: string, hoje: string): FormPagamentoFatura {
+  return { modo: 'total', contaBancariaId, dataPagamento: hoje, valorPago: 0, valorEntrada: 0, totalParcelas: 3, primeiraParcela: '' };
+}
+
+/** Mensagem do que está errado, ou null. `restante` é o que falta pagar da fatura. */
+export function erroDoPagamento(f: FormPagamentoFatura, restante: number, hoje: string): string | null {
+  if (!f.dataPagamento) return 'Informe a data do pagamento.';
+  if (f.dataPagamento > hoje) return 'A data do pagamento não pode ser no futuro.';
+  if (f.modo === 'parcial') {
+    if (!(f.valorPago > 0)) return 'Informe quanto vai pagar agora.';
+    if (f.valorPago >= restante) return 'Para pagar tudo, use "Pagar tudo".';
+  }
+  if (f.modo === 'parcelado') {
+    if (!(f.totalParcelas >= 2 && f.totalParcelas <= 24)) return 'As parcelas vão de 2 a 24.';
+    if (f.valorEntrada < 0 || f.valorEntrada >= restante) return 'A entrada precisa ser menor que o valor da fatura.';
+  }
+  return null;
+}
+
+/** Corpo do POST de pagamento no formato que cada modo usa no servidor. */
+export function montarPagamento(f: FormPagamentoFatura): Record<string, unknown> {
+  const comum = { contaBancariaId: f.contaBancariaId || null, dataPagamento: f.dataPagamento, naoAfetaSaldo: !f.contaBancariaId };
+  if (f.modo === 'parcial') return { modo: 'parcial', valorPago: f.valorPago, ...comum };
+  if (f.modo === 'parcelado') return { modo: 'parcelado', totalParcelas: f.totalParcelas, valorEntrada: f.valorEntrada, primeiraParcela: f.primeiraParcela || null, ...comum };
+  return { modo: 'total', ...comum };
+}
+
+/** Quanto sobra para parcelar (fatura menos a entrada) e quanto fica cada parcela, sem juros (o banco informa o valor real). */
+export function resumoParcelamento(restante: number, entrada: number, parcelas: number) {
+  const saldo = Math.max(0, restante - Math.max(0, entrada));
+  return { saldo, porParcela: parcelas > 0 ? Math.round((saldo / parcelas) * 100) / 100 : 0 };
+}
+
+// ---------- Adiantar (pagar uma parte antes de fechar a fatura) ----------
+export interface FormAntecipado { valor: number; data: string; contaBancariaId: string; observacao: string }
+
+export const formAntecipadoVazio = (contaBancariaId: string, hoje: string): FormAntecipado => ({ valor: 0, data: hoje, contaBancariaId, observacao: '' });
+
+export function erroDoAntecipado(f: FormAntecipado, restante: number, hoje: string): string | null {
+  if (!(f.valor > 0)) return 'Informe o valor.';
+  if (f.valor > restante) return 'O valor passa do que falta pagar na fatura.';
+  if (!f.contaBancariaId) return 'Escolha a conta de onde sai o dinheiro.';
+  if (!f.data) return 'Informe a data.';
+  if (f.data > hoje) return 'A data não pode ser no futuro.';
+  return null;
+}
+
+export const montarAntecipado = (f: FormAntecipado) => ({ valor: f.valor, data: f.data, contaBancariaId: f.contaBancariaId, observacao: f.observacao.trim() || null });
