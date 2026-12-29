@@ -179,3 +179,6 @@ button.fn-mov { width: 100%; text-align: left; font: inherit; color: var(--text-
 .fn-barra-lote button { padding: 8px 12px; font-size: 13px; }
 .fn-mov .fn-mov-texto { flex: 1; }
 .fn-mov .fn-marca { margin-right: 2px; }
+
+/* ---------- Conciliação do extrato ---------- */
+.fn-conciliacao { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; }
