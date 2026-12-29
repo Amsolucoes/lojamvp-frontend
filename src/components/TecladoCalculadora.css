@@ -1,0 +1,27 @@
+.tec-calc {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 1200;
+  background: var(--bg-2); border-top: 1px solid var(--border-2, var(--border));
+  padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, .25);
+  max-width: 560px; margin: 0 auto;
+}
+.tec-visor {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
+  min-height: 56px; margin-bottom: 8px; padding: 10px 14px; border-radius: 14px; background: var(--bg-3);
+}
+.tec-conta { flex: 1; text-align: right; font-size: 24px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; overflow-x: auto; scrollbar-width: none; }
+.tec-resultado { font-size: 12.5px; color: var(--text-3); white-space: nowrap; }
+.tec-grade { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.tec-grade button {
+  height: 50px; border: 0; border-radius: 25px; background: var(--bg-3); color: var(--text-1);
+  font-size: 20px; font-weight: 650; cursor: pointer;
+}
+.tec-grade button:active { transform: scale(.96); }
+.tec-grade .tec-op { color: var(--accent); font-size: 22px; }
+.tec-grade .tec-ac { color: var(--text-2); }
+.tec-grade .tec-ok { background: var(--accent); color: var(--on-accent, #1b1305); }
+.campo-calc { cursor: pointer; }
+.campo-calc-ativo { border-color: var(--accent) !important; box-shadow: 0 0 0 2px var(--accent-border, rgba(232, 148, 90, .3)); }
+.num-animado.num-contando { color: var(--accent); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .tec-grade button:active { transform: none; } }
