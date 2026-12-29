@@ -16,12 +16,18 @@ export interface Movimento {
   pago: boolean;
   parcela: string | null; // "2/6"
   origem: string;
+  idOriginal: string;     // id do lançamento no servidor (o `id` acima leva o tipo na frente)
+  modo: string;           // avulsa | parcelada | fixa
+  contaBancariaId: string | null;
+  categoriaId: string | null;
+  formaPagamento: string | null;
 }
 
 interface LinhaApi {
   id: string; descricao: string; observacao?: string | null; categoriaNome: string | null;
   valor: number; vencimento: string; status: string; pagoEm: string | null;
   numeroParcela: number | null; totalParcelas: number | null; origem: string;
+  modo?: string | null; contaBancariaId?: string | null; categoriaId?: string | null; formaPagamento?: string | null;
 }
 
 const dia = (iso: string) => iso.slice(0, 10);
@@ -32,6 +38,8 @@ function deLinha(l: LinhaApi, tipo: TipoMov): Movimento {
     id: `${tipo}-${l.id}`, tipo, descricao: l.descricao, observacao: l.observacao ?? null,
     categoria: l.categoriaNome, valor: l.valor, data: dia(pago && l.pagoEm ? l.pagoEm : l.vencimento), pago,
     parcela: l.numeroParcela && l.totalParcelas ? `${l.numeroParcela}/${l.totalParcelas}` : null, origem: l.origem,
+    idOriginal: l.id, modo: l.modo ?? 'avulsa', contaBancariaId: l.contaBancariaId ?? null, categoriaId: l.categoriaId ?? null,
+    formaPagamento: l.formaPagamento ?? null,
   };
 }
 export const deLinhaPagar = (l: LinhaApi) => deLinha(l, 'despesa');
