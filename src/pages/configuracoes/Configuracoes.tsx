@@ -6,6 +6,7 @@ import { X, Save, Upload, ArrowLeft } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import { useApp } from '../../context/AppContext';
 import { AvisosPush } from '../../components/AvisosPush';
+import { useFinanceiroNovo } from '../../hooks/useFinanceiroNovo';
 import { ConfigFotoNoCaixa } from '../../components/ConfigFotoNoCaixa';
 import { ConfigImpressoraCupom } from '../../components/ConfigImpressoraCupom';
 import './Configuracoes.css';
@@ -65,6 +66,7 @@ export function Configuracoes() {
   const veioDoFinanceiro = searchParams.get('voltar') === 'financeiro';
   const irParaAvisos = searchParams.get('secao') === 'avisos';
   const [temaAtual, setTemaAtual] = useState<Tema>(carregarTemaSalvo());
+  const [financeiroNovo, definirFinanceiroNovo] = useFinanceiroNovo();
   const [modulosPreco, setModulosPreco] = useState<ModuloPreco[]>([]);
   const [modulosAtivos, setModulosAtivos] = useState<string[]>([]);
   const [cooldowns, setCooldowns] = useState<Record<string, number>>({});
@@ -433,6 +435,21 @@ export function Configuracoes() {
             </button>
           ))}
         </div>
+      </div>
+
+      {/* Recursos em teste */}
+      <div className="card">
+        <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 4 }}>Recursos em teste</div>
+        <p style={{ fontSize: 12, color: 'var(--text-3)', marginBottom: 14 }}>
+          Só neste aparelho. Dá para voltar ao normal quando quiser.
+        </p>
+        <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 13, cursor: 'pointer' }}>
+          <input type="checkbox" checked={financeiroNovo} onChange={e => definirFinanceiroNovo(e.target.checked)} style={{ marginTop: 2 }} />
+          <span>
+            <strong>Novo financeiro no celular</strong>
+            <span style={{ display: 'block', color: 'var(--text-3)', marginTop: 2 }}>Menu e topo novos (Início, Movimentos, Planejar, Cartões e Contas). Em construção: as telas chegam aos poucos.</span>
+          </span>
+        </label>
       </div>
 
       {/* Avisos de vencimento no celular */}

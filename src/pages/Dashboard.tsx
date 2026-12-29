@@ -6,6 +6,8 @@ import { useState, useEffect } from 'react';
 import { api } from '../services/api';
 import { DashboardFinanceiro } from './DashboardFinanceiro';
 import { FinanceiroMobile } from './financeiro/FinanceiroMobile';
+import { FinanceiroNovoMobile } from './financeiro/novo/FinanceiroNovoMobile';
+import { useFinanceiroNovo } from '../hooks/useFinanceiroNovo';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { DashboardCorretora } from './DashboardCorretora';
 import { DashboardTurmas } from './DashboardTurmas';
@@ -34,6 +36,7 @@ function parseFormas(fp: any): any[] {
 export function Dashboard() {
   const { temProdutos, temServicos, temTurmas, temFinanceiro, temCorretora, temChacaraReservas } = useApp();
   const isMobile = useIsMobile();
+  const [financeiroNovo] = useFinanceiroNovo();
 
   const abasDisponiveis = [
     ...(temProdutos || temServicos ? [{ chave: 'loja' as const, label: 'Loja', Icon: Store }] : []),
@@ -54,7 +57,7 @@ export function Dashboard() {
   // Só existe 1 dashboard aplicável — renderiza direto, sem abas
   if (abasDisponiveis.length <= 1) {
     const unica = abasDisponiveis[0]?.chave ?? 'loja';
-    if (unica === 'financeiro') return isMobile ? <FinanceiroMobile /> : <DashboardFinanceiro />;
+    if (unica === 'financeiro') return isMobile ? (financeiroNovo ? <FinanceiroNovoMobile /> : <FinanceiroMobile />) : <DashboardFinanceiro />;
     if (unica === 'corretora') return <DashboardCorretora />;
     if (unica === 'turmas') return <DashboardTurmas />;
     if (unica === 'chacara') return <DashboardChacara />;

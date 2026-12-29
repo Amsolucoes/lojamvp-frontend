@@ -1,0 +1,23 @@
+.fn-shell { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.fn-conteudo {
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: none;
+  padding: 0 16px calc(var(--bottom-nav-h) + 16px);
+}
+/* Topo fixo: tema · mês (sempre no centro) · engrenagem */
+.fn-topo {
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px;
+  padding: 12px 16px 8px; background: var(--bg); border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; z-index: 4;
+}
+.fn-topo-lado { display: flex; align-items: center; min-width: 0; }
+.fn-topo-direita { justify-content: flex-end; }
+.fn-topo-botao {
+  width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--border); background: var(--bg-3);
+  color: var(--text-2); display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.fn-mes {
+  display: flex; align-items: center; gap: 2px; padding: 2px; border-radius: 999px;
+  background: var(--bg-3); border: 1px solid var(--border);
+}
+.fn-mes button { width: 32px; height: 32px; border-radius: 50%; border: 0; background: transparent; color: var(--text-2); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.fn-mes span { min-width: 112px; text-align: center; font-size: 13px; font-weight: 600; white-space: nowrap; padding: 0 2px; color: var(--text-1); }
