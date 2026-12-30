@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../../../services/api';
 import { useToast } from '../../../context/ToastContext';
 import { CampoValorCalculadora } from '../../../components/CampoValorCalculadora';
+import { CampoTagsNovo } from './CampoTagsNovo';
 import { rotuloDaBandeira } from '../../../utils/cartaoVisualNovo';
 import { dataLocalISO } from '../../../utils/data';
 import { erroDaCompra, formCompraVazio, montarCompra, ROTULO_REPETICAO_COMPRA, type FormCompra, type RepeticaoCompra } from '../../../utils/comprasCartaoNovo';
@@ -89,6 +90,7 @@ export function CompraCartaoSheet({ cartaoId, cartaoNome, bandeira, visual, onFe
             <label className="fn-campo-rotulo" htmlFor="fn-cp-obs">Observação <span>(opcional)</span></label>
             <textarea id="fn-cp-obs" rows={2} maxLength={200} placeholder="Ex.: combinado por WhatsApp, nota fiscal 1234" value={form.observacao} onChange={e => mudar('observacao', e.target.value)} />
           </div>
+          <CampoTagsNovo value={form.tags} onChange={t => mudar('tags', t)} />
           <div className="fn-campo">
             <span className="fn-campo-rotulo" id="fn-cp-rep">Repetição</span>
             <div className="fn-seg" role="group" aria-labelledby="fn-cp-rep">

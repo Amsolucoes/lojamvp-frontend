@@ -21,82 +21,93 @@ const aoMudar = vi.fn();
 const fluxo = async () => { await act(async () => { for (let i = 0; i < 4; i++) await Promise.resolve(); }); };
 const montar = async (c = compra()) => { render(<AcoesCompraCartaoSheet compra={c} onFechar={aoFechar} onMudou={aoMudar} />); await fluxo(); };
 const clicar = async (nome: string | RegExp) => { await act(async () => { fireEvent.click(screen.getByRole('button', { name: nome })); await Promise.resolve(); await Promise.resolve(); }); };
-const editar = async (c = compra()) => { await montar(c); await clicar('Editar'); await fluxo(); };
+const editar = montar;
 
 beforeEach(() => {
   [get, put, del, sucesso, erro, aoFechar, aoMudar].forEach(f => f.mockReset());
-  get.mockResolvedValue(CATS); put.mockResolvedValue({}); del.mockResolvedValue({});
+  get.mockImplementation((url: string) => Promise.resolve(url.endsWith('/tags') ? ['casa', 'obra'] : CATS)); put.mockResolvedValue({}); del.mockResolvedValue({});
 });
 afterEach(cleanup);
 
 describe('AcoesCompraCartaoSheet', () => {
-  it('mostra a compra', async () => {
+  it('abre direto na edição, com a descrição da parcela e o que já tem', async () => {
     await montar();
-    expect(screen.getByText('TV (2/10)')).toBeTruthy();
-    expect(screen.getByText('Casa · 03/12/2026')).toBeTruthy();
-    expect(screen.getByText('obs')).toBeTruthy();
-  });
-  it('compra sem categoria nem observação', async () => {
-    await montar(compra({ categoria: null, observacao: null }));
-    expect(screen.getByText('Sem categoria · 03/12/2026')).toBeTruthy();
-  });
-  it('compra parcelada pergunta se a mudança vale só para esta ou para todas', async () => {
-    await editar();
+    expect(screen.getByText('Editar compra')).toBeTruthy();
+    expect(screen.getByText(/Parcela 2\/10\. R\$\s300,00 em 03\/12\/2026\./)).toBeTruthy();
     expect((screen.getByLabelText('Descrição') as HTMLInputElement).value).toBe('TV');
     expect(screen.getByLabelText('Valor da parcela')).toBeTruthy();
-    await clicar('Todas as parcelas');
-    expect(put).toHaveBeenCalledWith('/api/financeiro/cartoes/lancamentos/i1?modo=todas', expect.objectContaining({ descricao: 'TV', valor: 300, categoriaId: 'k1' }));
+    expect((screen.getByLabelText(/^Observação/) as HTMLTextAreaElement).value).toBe('obs');
+  });
+  it('compra parcelada: "Aplicar a" escolhe só esta ou todas as parcelas', async () => {
+    await montar();
+    fireEvent.click(screen.getByRole('button', { name: 'Todas as parcelas' }));
+    await clicar('Salvar alterações');
+    expect(put).toHaveBeenCalledWith('/api/financeiro/cartoes/lancamentos/i1?modo=todas', expect.objectContaining({ descricao: 'TV', valor: 300, categoriaId: 'k1', tags: [] }));
     expect(sucesso).toHaveBeenCalledWith('Compra atualizada.');
     expect(aoMudar).toHaveBeenCalled();
-    await clicar('Só esta');
+    fireEvent.click(screen.getByRole('button', { name: 'Só esta' }));
+    await clicar('Salvar alterações');
     expect(put).toHaveBeenLastCalledWith('/api/financeiro/cartoes/lancamentos/i1?modo=unica', expect.any(Object));
   });
-  it('compra fixa usa os rótulos de mês', async () => {
-    await editar(compra({ modo: 'fixa' }));
+  it('compra fixa usa os rótulos de mês e avisa que é fixa', async () => {
+    await montar(compra({ modo: 'fixa', parcela: null }));
     expect(screen.getByRole('button', { name: 'Este e os próximos' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Só este mês' })).toBeTruthy();
+    expect(screen.getByText(/Compra fixa todo mês\./)).toBeTruthy();
   });
-  it('compra única salva direto', async () => {
-    await editar(compra({ modo: 'avulsa' }));
-    expect(screen.getByLabelText('Valor')).toBeTruthy();
+  it('compra única não pergunta o escopo e salva direto', async () => {
+    await montar(compra({ modo: 'avulsa', parcela: null }));
+    expect(screen.getByLabelText('Valor (R$)')).toBeTruthy();
+    expect(screen.queryByText('Aplicar a')).toBeNull();
     fireEvent.change(screen.getByLabelText('Descrição'), { target: { value: 'Pão' } });
-    await clicar('Salvar');
+    await clicar('Salvar alterações');
     expect(put).toHaveBeenCalledWith('/api/financeiro/cartoes/lancamentos/i1?modo=unica', expect.objectContaining({ descricao: 'Pão' }));
   });
-  it('avisa o que falta; voltar sai da edição', async () => {
-    await editar(compra({ modo: 'avulsa' }));
+  it('tags: mostra as da compra, adiciona das já usadas e manda no envio', async () => {
+    await montar(compra({ modo: 'avulsa', tags: ['viagem'] }));
+    expect(screen.getByText('#viagem')).toBeTruthy();
+    fireEvent.click(screen.getByText('#casa'));
+    await clicar('Salvar alterações');
+    expect(put.mock.calls[0][1]).toMatchObject({ tags: ['viagem', 'casa'] });
+  });
+  it('avisa o que falta e não envia', async () => {
+    await montar(compra({ modo: 'avulsa' }));
     fireEvent.change(screen.getByLabelText('Descrição'), { target: { value: ' ' } });
-    await clicar('Salvar');
+    await clicar('Salvar alterações');
     expect(screen.getByRole('alert').textContent).toBe('Escreva uma descrição.');
     fireEvent.change(screen.getByLabelText('Descrição'), { target: { value: 'x' } });
     expect(screen.queryByRole('alert')).toBeNull();
-    await clicar('Voltar');
-    expect(screen.getByRole('button', { name: 'Editar' })).toBeTruthy();
     expect(put).not.toHaveBeenCalled();
   });
   it('erro do servidor aparece e a janela continua', async () => {
     put.mockRejectedValue(new Error('Fatura paga'));
-    await editar(compra({ modo: 'avulsa' }));
-    await clicar('Salvar');
+    await montar(compra({ modo: 'avulsa' }));
+    await clicar('Salvar alterações');
     expect(erro).toHaveBeenCalledWith('Fatura paga');
     expect(aoMudar).not.toHaveBeenCalled();
   });
   it('se as categorias falharem a edição abre mesmo assim; sair no meio não atualiza nada', async () => {
     get.mockRejectedValue(new Error('x'));
-    await editar();
+    await montar();
     expect(screen.getByLabelText('Categoria')).toBeTruthy();
     cleanup();
     const r = render(<AcoesCompraCartaoSheet compra={compra()} onFechar={aoFechar} onMudou={aoMudar} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
     r.unmount();
     await fluxo();
   });
-  it('excluir: confirmação e escopo', async () => {
+  it('cancelar fecha sem salvar', async () => {
     await montar();
-    await clicar('Excluir');
     await clicar('Cancelar');
+    expect(aoFechar).toHaveBeenCalled();
+    expect(put).not.toHaveBeenCalled();
+  });
+  it('excluir compra: confirmação, voltar e escopo', async () => {
+    await montar();
+    await clicar('Excluir compra');
+    await clicar('Voltar');
+    expect(screen.getByText('Editar compra')).toBeTruthy();
     expect(del).not.toHaveBeenCalled();
-    await clicar('Excluir');
+    await clicar('Excluir compra');
     await clicar('Todas as parcelas');
     expect(del).toHaveBeenCalledWith('/api/financeiro/cartoes/lancamentos/i1?modo=todas');
     expect(sucesso).toHaveBeenCalledWith('Compra excluída.');
@@ -105,13 +116,8 @@ describe('AcoesCompraCartaoSheet', () => {
   });
   it('compra única exclui com um botão', async () => {
     await montar(compra({ modo: 'avulsa' }));
-    await clicar('Excluir');
+    await clicar('Excluir compra');
     await clicar('Excluir');
     expect(del).toHaveBeenCalledWith('/api/financeiro/cartoes/lancamentos/i1?modo=unica');
-  });
-  it('fechar', async () => {
-    await montar();
-    fireEvent.click(screen.getByLabelText('Fechar'));
-    expect(aoFechar).toHaveBeenCalled();
   });
 });

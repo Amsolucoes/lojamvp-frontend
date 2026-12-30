@@ -310,8 +310,8 @@ describe('FaturaCartaoNovo · compras e cartão', () => {
     fireEvent.click(screen.getByRole('button', { name: /Mercado/ }));
     expect(screen.getByRole('dialog', { name: /Compra: Mercado/ })).toBeTruthy();
     const antes = get.mock.calls.filter(c => String(c[0]).includes('/fatura?')).length;
-    await clicar('Excluir');
-    await clicar('Excluir');
+    await clicar('Excluir compra');
+    await clicar(/^(Excluir|Só esta)$/);
     expect(del).toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(get.mock.calls.filter(c => String(c[0]).includes('/fatura?')).length).toBe(antes + 1);
@@ -338,7 +338,7 @@ describe('FaturaCartaoNovo · compras e cartão', () => {
     fireEvent.click(screen.getByText('+ Compra'));
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
     fireEvent.click(screen.getByRole('button', { name: /Mercado/ }));
-    fireEvent.click(screen.getByLabelText('Fechar'));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(post).not.toHaveBeenCalled();
     expect(mudou).not.toHaveBeenCalled();
@@ -397,5 +397,12 @@ describe('FaturaCartaoNovo · visual do protótipo', () => {
     await montar();
     fireEvent.click(screen.getByText('✎ Editar'));
     expect(screen.getByRole('dialog')).toBeTruthy();
+  });
+
+  it('mostra as tags de cada compra', async () => {
+    respostas({ ...FATURA, itens: [{ ...FATURA.itens[0], tags: ['casa', 'obra'] }] });
+    await montar();
+    expect(screen.getByText('#casa')).toBeTruthy();
+    expect(screen.getByText('#obra')).toBeTruthy();
   });
 });

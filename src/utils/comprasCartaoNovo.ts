@@ -5,10 +5,10 @@ export type RepeticaoCompra = 'avulsa' | 'parcelada' | 'fixa';
 export const ROTULO_REPETICAO_COMPRA: Record<RepeticaoCompra, string> = { avulsa: 'À vista', parcelada: 'Parcelada', fixa: 'Assinatura' };
 
 export interface FormCompra {
-  modo: RepeticaoCompra; valor: number; descricao: string; categoriaId: string; data: string; totalParcelas: number; observacao: string;
+  modo: RepeticaoCompra; valor: number; descricao: string; categoriaId: string; data: string; totalParcelas: number; observacao: string; tags: string[];
 }
 
-export const formCompraVazio = (hoje: string): FormCompra => ({ modo: 'avulsa', valor: 0, descricao: '', categoriaId: '', data: hoje, totalParcelas: 2, observacao: '' });
+export const formCompraVazio = (hoje: string): FormCompra => ({ modo: 'avulsa', valor: 0, descricao: '', categoriaId: '', data: hoje, totalParcelas: 2, observacao: '', tags: [] });
 
 export function erroDaCompra(f: FormCompra): string | null {
   if (!(f.valor > 0)) return 'Informe o valor.';
@@ -22,7 +22,7 @@ export function erroDaCompra(f: FormCompra): string | null {
 /** Endereço e corpo do envio de uma compra nova, no formato de cada modo (única, parcelada, fixa). */
 export function montarCompra(cartaoId: string, f: FormCompra): { url: string; corpo: Record<string, unknown> } {
   const base = `/api/financeiro/cartoes/${cartaoId}`;
-  const comum = { descricao: f.descricao.trim(), categoriaId: f.categoriaId || null, observacao: f.observacao.trim() || null };
+  const comum = { descricao: f.descricao.trim(), categoriaId: f.categoriaId || null, observacao: f.observacao.trim() || null, tags: f.tags };
   if (f.modo === 'parcelada') return { url: `${base}/lancamentos/parcelado`, corpo: { ...comum, valorParcela: f.valor, totalParcelas: f.totalParcelas, dataCompra: f.data } };
   if (f.modo === 'fixa') return { url: `${base}/fixos`, corpo: { ...comum, valor: f.valor, diaCompra: Number(f.data.slice(8, 10)) || 1 } };
   return { url: `${base}/lancamentos`, corpo: { ...comum, valor: f.valor, dataCompra: f.data } };
@@ -38,10 +38,10 @@ export function rotulosEscopoCompra(modo: string): Record<EscopoCompra, string> 
   return modo === 'fixa' ? { unica: 'Só este mês', todas: 'Este e os próximos' } : { unica: 'Só esta', todas: 'Todas as parcelas' };
 }
 
-export interface FormEdicaoCompra { valor: number; descricao: string; categoriaId: string; data: string; observacao: string }
+export interface FormEdicaoCompra { valor: number; descricao: string; categoriaId: string; data: string; observacao: string; tags: string[] }
 
 export const formDaCompra = (l: LinhaFatura): FormEdicaoCompra => ({
-  valor: l.valor, descricao: semSufixoDeParcela(l.descricao), categoriaId: l.categoriaId ?? '', data: l.data, observacao: l.observacao ?? '',
+  valor: l.valor, descricao: semSufixoDeParcela(l.descricao), categoriaId: l.categoriaId ?? '', data: l.data, observacao: l.observacao ?? '', tags: l.tags ?? [],
 });
 
 export function erroDaEdicaoCompra(f: FormEdicaoCompra): string | null {
@@ -54,7 +54,7 @@ export function erroDaEdicaoCompra(f: FormEdicaoCompra): string | null {
 
 export const montarEdicaoCompra = (id: string, f: FormEdicaoCompra, escopo: EscopoCompra) => ({
   url: `/api/financeiro/cartoes/lancamentos/${id}?modo=${escopo}`,
-  corpo: { descricao: f.descricao.trim(), valor: f.valor, dataCompra: f.data, categoriaId: f.categoriaId || null, observacao: f.observacao.trim() || null },
+  corpo: { descricao: f.descricao.trim(), valor: f.valor, dataCompra: f.data, categoriaId: f.categoriaId || null, observacao: f.observacao.trim() || null, tags: f.tags },
 });
 export const urlExcluirCompra = (id: string, escopo: EscopoCompra) => `/api/financeiro/cartoes/lancamentos/${id}?modo=${escopo}`;
 

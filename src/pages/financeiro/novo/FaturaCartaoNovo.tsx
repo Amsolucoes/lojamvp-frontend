@@ -176,6 +176,7 @@ export function FaturaCartaoNovo({ cartao, mes, ano, resumo, bancoDaConta, onVol
                         <strong>{l.descricao}{l.parcela ? ` (${l.parcela})` : ''}</strong>
                         <small>{l.juros ? 'Juros do rotativo' : l.categoria ?? 'Sem categoria'}</small>
                         {l.observacao && <small className="fn-obs">📝 {l.observacao}</small>}
+                        {l.tags && l.tags.length > 0 && <div className="fn-tgl">{l.tags.map(t => <span key={t} className="fn-tgc">#{t}</span>)}</div>}
                       </div>
                       <div className="fn-mov-valor"><strong style={{ color: 'var(--red)' }}>−{fmt(l.valor)}</strong></div>
                     </>
