@@ -27,3 +27,26 @@ export function usoDoChequeEspecial(saldo: number, limite: number): number {
   if (!(limite > 0) || saldo >= 0) return 0;
   return Math.min(-saldo, limite);
 }
+
+export interface LinhaPrevisto { contaBancariaId?: string | null; valor: number; status: string; tipo: 'pagar' | 'receber' }
+
+/** Saldo previsto de cada conta no fim do mês: o saldo de hoje mais o que ainda vai entrar menos o que ainda vai sair (contas lançadas nela). */
+export function previstoPorConta(contas: Pick<ContaNova, 'id' | 'saldoAtual'>[], linhas: LinhaPrevisto[]): Record<string, number> {
+  const resultado: Record<string, number> = Object.fromEntries(contas.map(c => [c.id, c.saldoAtual]));
+  for (const l of linhas) {
+    if (l.status === 'pago' || !l.contaBancariaId || !(l.contaBancariaId in resultado)) continue;
+    resultado[l.contaBancariaId] += l.tipo === 'receber' ? l.valor : -l.valor;
+  }
+  for (const id of Object.keys(resultado)) resultado[id] = Math.round(resultado[id] * 100) / 100;
+  return resultado;
+}
+
+export interface CategoriaLista { id: string; nome: string; tipo: string; icone?: string | null }
+/** Categorias de despesa e de receita para a lista da aba Contas (as "ambas" entram nas duas), em ordem alfabética. */
+export function categoriasPorTipo(cats: CategoriaLista[]): { despesas: CategoriaLista[]; receitas: CategoriaLista[] } {
+  const ordenar = (l: CategoriaLista[]) => [...l].sort((a, b) => a.nome.localeCompare(b.nome));
+  return {
+    despesas: ordenar(cats.filter(c => c.tipo === 'pagar' || c.tipo === 'ambos')),
+    receitas: ordenar(cats.filter(c => c.tipo === 'receber' || c.tipo === 'ambos')),
+  };
+}

@@ -18,3 +18,12 @@ export const formDaCategoria = (c: { nome: string; tipo: string; icone?: string 
 
 // Corpo do POST/PUT de categoria: nunca sem ícone
 export const payloadDaCategoria = (f: FormCategoria) => ({ nome: f.nome.trim(), tipo: f.tipo, icone: iconeDaCategoria(f.icone) });
+
+/** Os ícones que aparecem logo de cara na janela de nova categoria (celular); os demais ficam em "Mais ícones". */
+export const ICONES_PRINCIPAIS = ['🏠','🛒','💊','💡','🚗','🎬','🍽️','📚','🐶','✈️','👕','🎁','💼','💻','🏷️','🏥'];
+
+export const SUBTITULO_CATEGORIA: Record<string, string> = {
+  pagar: 'Aparece na lista de categorias de despesas.',
+  receber: 'Aparece na lista de categorias de receitas.',
+  ambos: 'Aparece nas listas de receitas e de despesas (ex.: empréstimo, reembolso).',
+};
