@@ -368,3 +368,4 @@ button.fn-mov { width: 100%; text-align: left; font: inherit; color: var(--text-
 .fn-caixa-fatura p { margin: 0; }
 .fn-cartao-chip-form { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-radius: 12px; font-weight: 700; font-size: 14px; margin-top: 8px; }
 .fn-fatura-datas .fn-editar-link { white-space: nowrap; flex: none; }
+.fn-grow-btn { width: 100%; border: 0; border-bottom: 1px solid var(--border); background: transparent; color: var(--text-1); font: inherit; text-align: left; cursor: pointer; }

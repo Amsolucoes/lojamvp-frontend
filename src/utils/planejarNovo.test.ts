@@ -111,3 +111,19 @@ describe('detalhe por categoria', () => {
     expect(ondeDoItem({ origem: 'cartao_item' })).toBe('💳 Cartão');
   });
 });
+
+
+import { itemAbrivel, mesesDaFaturaDaCompra } from './planejarNovo';
+describe('abrir um lançamento da categoria', () => {
+  it('só contas avulsas e compras de cartão com id são abríveis', () => {
+    expect(itemAbrivel({ origem: 'avulso', id: 'a' })).toBe(true);
+    expect(itemAbrivel({ origem: 'cartao_item', id: 'b' })).toBe(true);
+    expect(itemAbrivel({ origem: 'cartao_parcela', id: 'c' })).toBe(false);
+    expect(itemAbrivel({ origem: 'cartao_fatura', id: 'd' })).toBe(false);
+    expect(itemAbrivel({ origem: 'avulso', id: null })).toBe(false);
+  });
+  it('a compra pode estar na fatura do próprio mês ou na do seguinte (virando o ano)', () => {
+    expect(mesesDaFaturaDaCompra('2026-11-28T00:00:00')).toEqual([{ ano: 2026, mes: 11 }, { ano: 2026, mes: 12 }]);
+    expect(mesesDaFaturaDaCompra('2026-12-20')).toEqual([{ ano: 2026, mes: 12 }, { ano: 2027, mes: 1 }]);
+  });
+});

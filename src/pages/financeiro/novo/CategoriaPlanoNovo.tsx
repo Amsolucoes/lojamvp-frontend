@@ -1,4 +1,4 @@
-import { diaEMes, estadoDoLimite, medidasDaBarra, ondeDoItem, ordenarItens, itemRealizado, percentual, type ItemDetalhe, type LinhaCategoriaPlano } from '../../../utils/planejarNovo';
+import { diaEMes, estadoDoLimite, itemAbrivel, medidasDaBarra, ondeDoItem, ordenarItens, itemRealizado, percentual, type ItemDetalhe, type LinhaCategoriaPlano } from '../../../utils/planejarNovo';
 
 const fmt = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -24,10 +24,11 @@ interface Props {
   hoje: string;
   onAlternar: () => void;
   onEditar: () => void;
+  onAbrirItem?: (item: ItemDetalhe) => void;   // tocar num lançamento da lista abre para editar
 }
 
 // Cartão de uma categoria de despesa no Planejar: ícone redondo, quanto gastou do limite e, ao tocar, os lançamentos que formam o gasto.
-export function CategoriaPlanoNovo({ c, comLimite, previsto, aberto, itens, hoje, onAlternar, onEditar }: Props) {
+export function CategoriaPlanoNovo({ c, comLimite, previsto, aberto, itens, hoje, onAlternar, onEditar, onAbrirItem }: Props) {
   const real = Math.max(0, c.gasto - previsto);
   const pct = percentual(c.gasto, c.valor);
   const estado = estadoDoLimite(c.gasto, c.valor);
@@ -65,13 +66,16 @@ export function CategoriaPlanoNovo({ c, comLimite, previsto, aberto, itens, hoje
           {lista.map((g, k) => {
             const d = diaEMes(g.data);
             const feito = itemRealizado(g, hoje);
-            return (
-              <div key={`${g.id ?? k}-${g.data}`} className="fn-grow">
+            const conteudo = (
+              <>
                 <span className="fn-dt">{d.dia}<br />{d.mes}</span>
                 <span className="fn-tx"><b>{g.descricao}</b><span>{ondeDoItem(g)} · <span className={`fn-st ${feito ? 'fn-st-r' : 'fn-st-p'}`}>{feito ? 'Realizado' : 'Previsto'}</span></span></span>
                 <span className="fn-vl">{fmt(g.valor)}</span>
-              </div>
+              </>
             );
+            return onAbrirItem && itemAbrivel(g)
+              ? <button key={`${g.id ?? k}-${g.data}`} type="button" className="fn-grow fn-grow-btn" aria-label={`Editar ${g.descricao}`} onClick={() => onAbrirItem(g)}>{conteudo}</button>
+              : <div key={`${g.id ?? k}-${g.data}`} className="fn-grow">{conteudo}</div>;
           })}
           <div className="fn-gfim">
             <span>{Array.isArray(itens) ? `${lista.length} ${lista.length === 1 ? 'lançamento' : 'lançamentos'}` : ''}</span>

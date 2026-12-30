@@ -9,7 +9,7 @@ const del = vi.fn();
 const post = vi.fn();
 const sucesso = vi.fn();
 const erro = vi.fn();
-vi.mock('../../../services/api', () => ({ api: { get: (...a: unknown[]) => get(...a), put: (...a: unknown[]) => put(...a), delete: (...a: unknown[]) => del(...a), post: (...a: unknown[]) => post(...a) } }));
+vi.mock('../../../services/api', () => ({ api: { get: (...a: unknown[]) => get(...a), put: (...a: unknown[]) => put(...a), delete: (...a: unknown[]) => del(...a), post: (...a: unknown[]) => post(...a), patch: vi.fn() } }));
 vi.mock('../../../context/ToastContext', () => ({ useToast: () => ({ sucesso: (m: string) => sucesso(m), erro: (m: string) => erro(m) }) }));
 
 const cat = (id: string, o: object = {}) => ({ categoriaId: id, nome: id, icone: '🛒', ativo: true, valor: 100, gastoAvulso: 0, gastoCartao: 0, gasto: 0, ...o });
@@ -335,5 +335,80 @@ describe('PlanejarNovo · visual do protótipo', () => {
     await montar();
     fireEvent.click(screen.getByText('Pets'));
     expect(screen.getByRole('dialog', { name: 'Planejar Pets' })).toBeTruthy();
+  });
+});
+
+
+describe('PlanejarNovo · abrir um lançamento da categoria', () => {
+  const linhaPagar = { id: 'a', descricao: 'Feira', categoriaNome: 'Mercado', categoriaId: 'k1', contaBancariaId: 'c1', modo: 'avulsa', valor: 40, vencimento: '2026-12-02T00:00:00', status: 'pago', pagoEm: '2026-12-02T10:00:00', numeroParcela: null, totalParcelas: null, origem: 'avulso', observacao: null };
+  const compra = { id: 'b', descricao: 'Padaria', valor: 30, dataCompra: '2026-12-20T00:00:00', categoriaNome: 'Mercado', categoriaId: 'k1', observacao: 'pão', numeroParcela: null, totalParcelas: null };
+  const DET = { itens: [
+    { origem: 'avulso', descricao: 'Feira', valor: 40, data: '2026-12-02T00:00:00', status: 'pago', contaNome: 'Santander', id: 'a' },
+    { origem: 'cartao_item', descricao: 'Padaria', valor: 30, data: '2026-12-20T00:00:00', status: 'cartao', cartaoNome: 'Nubank', id: 'b' },
+    { origem: 'cartao_parcela', descricao: 'Parcela do cartão', valor: 5, data: '2026-12-21T00:00:00', status: 'pendente', cartaoNome: 'Nubank', id: 'p' },
+  ] };
+  function responder(extra: Record<string, unknown> = {}) {
+    get.mockImplementation((url: string) => {
+      const k = Object.keys(extra).find(x => url.includes(x));
+      if (k) { const v = extra[k]; return v instanceof Error ? Promise.reject(v) : Promise.resolve(v); }
+      if (url.includes('balanco-detalhe')) return Promise.resolve(url.includes('categoria=Mercado') ? DET : { itens: [] });
+      if (url.includes('pagar-unificado')) return Promise.resolve([linhaPagar]);
+      if (url.endsWith('/cartoes')) return Promise.resolve([{ id: 'cc1', nome: 'Nubank' }]);
+      if (url.includes('/fatura?')) return Promise.resolve({ vencimento: '2027-01-12T00:00:00', total: 30, status: 'pendente', itens: url.includes('mes=1&') || url.includes('ano=2027') ? [compra] : [] });
+      if (url.includes('/contas') || url.includes('categorias')) return Promise.resolve([{ id: 'c1', nome: 'Santander', ativa: true }, { id: 'k1', nome: 'Mercado', tipo: 'pagar', icone: '🛒' }]);
+      return Promise.resolve(PLANO);
+    });
+  }
+  const abrirLista = () => fireEvent.click(screen.getByLabelText('Mercado, ver lançamentos'));
+
+  it('tocar numa conta da lista abre a edição e salvar atualiza o plano e a lista aberta', async () => {
+    responder();
+    await montar();
+    abrirLista();
+    await fluxo();
+    expect(screen.queryByRole('button', { name: 'Editar Parcela do cartão' })).toBeNull();   // parcela de cartão não abre
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Editar Feira' })); for (let i = 0; i < 6; i++) await Promise.resolve(); });
+    expect(screen.getByText('Editar lançamento')).toBeTruthy();
+    expect((screen.getByLabelText('Descrição') as HTMLInputElement).value).toBe('Feira');
+    const antes = get.mock.calls.filter(c => String(c[0]).includes('planejamento?')).length;
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Salvar alterações' })); for (let i = 0; i < 8; i++) await Promise.resolve(); });
+    expect(put).toHaveBeenCalledWith('/api/financeiro/lancamentos/a?modo=unica', expect.objectContaining({ descricao: 'Feira' }));
+    expect(screen.queryByText('Editar lançamento')).toBeNull();
+    expect(get.mock.calls.filter(c => String(c[0]).includes('planejamento?')).length).toBe(antes + 1);
+  });
+
+  it('tocar numa compra de cartão acha a compra na fatura (no mês seguinte) e abre as ações dela', async () => {
+    responder();
+    await montar();
+    abrirLista();
+    await fluxo();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Editar Padaria' })); for (let i = 0; i < 10; i++) await Promise.resolve(); });
+    expect(get).toHaveBeenCalledWith('/api/financeiro/cartoes/cc1/fatura?ano=2026&mes=12');
+    expect(get).toHaveBeenCalledWith('/api/financeiro/cartoes/cc1/fatura?ano=2027&mes=1');
+    expect(screen.getByRole('dialog', { name: /Padaria/ })).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Fechar'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('se não achar o lançamento, avisa', async () => {
+    responder({ 'pagar-unificado': [] });
+    await montar();
+    abrirLista();
+    await fluxo();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Editar Feira' })); for (let i = 0; i < 6; i++) await Promise.resolve(); });
+    expect(erro).toHaveBeenCalledWith('Não consegui abrir este lançamento.');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('se o cartão ou a compra não forem achados, avisa', async () => {
+    responder({ '/cartoes': [] });
+    await montar();
+    abrirLista();
+    await fluxo();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Editar Padaria' })); for (let i = 0; i < 6; i++) await Promise.resolve(); });
+    expect(erro).toHaveBeenCalledTimes(1);
+    responder({ '/fatura?': { vencimento: '', total: 0, status: 'pendente', itens: [] } });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Editar Padaria' })); for (let i = 0; i < 10; i++) await Promise.resolve(); });
+    expect(erro).toHaveBeenCalledTimes(2);
   });
 });
