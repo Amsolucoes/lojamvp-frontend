@@ -154,4 +154,15 @@ describe('FinanceiroNovoMobile', () => {
     expect(screen.getByRole('tab', { name: 'Despesas' }).getAttribute('aria-selected')).toBe('true');
     expect(screen.getByText('Pendentes')).toBeTruthy();
   });
+
+  it('os atalhos de contas e cartões do Início trocam de aba e "Pagar várias contas" abre a seleção', async () => {
+    get.mockImplementation((url: string) => Promise.resolve(url.includes('resumo-mensal') ? { pagar: {}, receber: {} }
+      : url.endsWith('/contas') ? [{ id: 'c1', nome: 'Nubank', saldoAtual: 1, ativa: true }] : url.includes('cartoes-resumo') ? [{ id: 'k', usado: 5 }] : []));
+    await montar();
+    await act(async () => { fireEvent.click(screen.getByText('Ver todas ›')); await Promise.resolve(); });
+    expect(screen.getByText('Nova conta')).toBeTruthy();
+    await act(async () => { fireEvent.click(within(screen.getByRole('navigation')).getByText('Início')); await Promise.resolve(); await Promise.resolve(); });
+    await act(async () => { fireEvent.click(screen.getByText('Pagar várias contas')); await Promise.resolve(); await Promise.resolve(); });
+    expect(screen.getByText('Toque nas contas')).toBeTruthy();
+  });
 });

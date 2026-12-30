@@ -44,7 +44,8 @@ export function FaturaCartaoNovo({ cartao, mes, ano, onVoltar, onCartaoMudou }: 
     } catch { setFatura(null); setFalhou(true); }
   }, [cartao.id, ano, mes]);
 
-  useEffect(() => { setFatura(null); void carregar(); }, [carregar]);
+  // Ao trocar de mês a fatura antiga fica na tela até a nova chegar: o valor "conta" até o novo total.
+  useEffect(() => { void carregar(); }, [carregar]);
 
   useEffect(() => {
     let vivo = true;

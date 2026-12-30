@@ -360,3 +360,20 @@ describe('MovimentosNovo · tags', () => {
     expect(screen.queryByText('Cinema')).toBeNull();
   });
 });
+
+describe('MovimentosNovo · atualização de fora', () => {
+  it('abrir já escolhendo contas liga o modo de seleção', async () => {
+    await montar({ selecionarInicial: true });
+    expect(screen.getByText('Toque nas contas')).toBeTruthy();
+  });
+  it('subir a versão busca de novo sem trocar a lista por um spinner', async () => {
+    const r = render(<MovimentosNovo mes={11} ano={2026} versao={0} />);
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    const antes = get.mock.calls.filter(c => String(c[0]).includes('unificado')).length;
+    r.rerender(<MovimentosNovo mes={11} ano={2026} versao={1} />);
+    expect(document.querySelector('.layout-spinner')).toBeNull();
+    expect(screen.getByText('Luz')).toBeTruthy();
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    expect(get.mock.calls.filter(c => String(c[0]).includes('unificado')).length).toBe(antes + 2);
+  });
+});

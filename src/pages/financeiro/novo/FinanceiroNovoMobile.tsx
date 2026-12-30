@@ -23,7 +23,7 @@ export function FinanceiroNovoMobile() {
   const [aba, setAba] = useState<AbaNova>('inicio');
   const [mes, setMes] = useState(hoje.getMonth());
   const [ano, setAno] = useState(hoje.getFullYear());
-  const [filtroInicial, setFiltroInicial] = useState<{ tipo: FiltroTipoMov; situacao: FiltroSituacaoMov; n: number }>({ tipo: 'todas', situacao: 'tudo', n: 0 });
+  const [filtroInicial, setFiltroInicial] = useState<{ tipo: FiltroTipoMov; situacao: FiltroSituacaoMov; selecionar: boolean; n: number }>({ tipo: 'todas', situacao: 'tudo', selecionar: false, n: 0 });
   const [lancando, setLancando] = useState(false);
   const [versao, setVersao] = useState(0);   // muda quando algo foi lançado: as listas abertas buscam de novo
   const [escuro, setEscuro] = useState(estaEscuro);
@@ -42,8 +42,8 @@ export function FinanceiroNovoMobile() {
     setAba(a);
     conteudo.current?.scrollTo?.({ top: 0 });
   }
-  function abrirMovimentos(tipo: FiltroTipoMov, situacao: FiltroSituacaoMov) {
-    setFiltroInicial(f => ({ tipo, situacao, n: f.n + 1 }));
+  function abrirMovimentos(tipo: FiltroTipoMov, situacao: FiltroSituacaoMov, selecionar = false) {
+    setFiltroInicial(f => ({ tipo, situacao, selecionar, n: f.n + 1 }));
     mudarAba('movimentos');
   }
   function alternarTema() { alternarClaroEscuro(); setEscuro(estaEscuro()); }
@@ -53,9 +53,9 @@ export function FinanceiroNovoMobile() {
       <TopoFinanceiroNovo mes={mes} ano={ano} escuro={escuro} onMudarMes={mudarMes}
         soMes={aba === 'planejar'} onAlternarTema={alternarTema} onConfig={() => navigate('/configuracoes')} />
       <div className="fn-conteudo" ref={conteudo}>
-        {aba === 'inicio' && <InicioNovo key={`i${versao}`} mes={mes} ano={ano} onAbrirMovimentos={abrirMovimentos} />}
+        {aba === 'inicio' && <InicioNovo mes={mes} ano={ano} versao={versao} onAbrirMovimentos={abrirMovimentos} onIrParaAba={mudarAba} />}
         {aba === 'movimentos' && (
-          <MovimentosNovo key={`${filtroInicial.n}-${versao}`} mes={mes} ano={ano} tipoInicial={filtroInicial.tipo} situacaoInicial={filtroInicial.situacao}
+          <MovimentosNovo key={filtroInicial.n} mes={mes} ano={ano} versao={versao} tipoInicial={filtroInicial.tipo} situacaoInicial={filtroInicial.situacao} selecionarInicial={filtroInicial.selecionar}
             onTipo={tipo => setFiltroInicial(f => ({ ...f, tipo }))} />
         )}
         {aba === 'cartoes' && <CartoesNovo mes={mes} ano={ano} />}

@@ -299,3 +299,45 @@ button.fn-mov { width: 100%; text-align: left; font: inherit; color: var(--text-
 .fn-tgl { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 4px; }
 .fn-tgl .fn-tgc { padding: 2px 8px; font-size: 11.5px; cursor: default; }
 .fn-link-linha { display: block; margin-top: 10px; }
+
+/* ---------- Início (como no protótipo) ---------- */
+.fn-hero-inicio { text-align: left; gap: 0; padding: 16px; }
+.fn-topo-saldo { text-align: center; padding: 2px 0 0; display: flex; flex-direction: column; gap: 2px; }
+.fn-legenda-saldo { font-size: 12.5px; color: var(--text-3); }
+.fn-hero-inicio .fn-duo { margin-top: 14px; gap: 8px; }
+.fn-hero-inicio .fn-bloco { flex-direction: row; align-items: center; gap: 10px; padding: 11px 10px; border-radius: 14px; border: 0; text-align: left; cursor: pointer; font: inherit; color: var(--text-1); min-width: 0; }
+.fn-hero-inicio .fn-bloco-receber { background: var(--green-bg); }
+.fn-hero-inicio .fn-bloco-pagar { background: var(--red-bg); }
+.fn-bloco-icone { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex: none; background: var(--bg-2, var(--bg)); }
+.fn-bloco-receber .fn-bloco-icone { color: var(--green); }
+.fn-bloco-pagar .fn-bloco-icone { color: var(--red); }
+.fn-bloco-texto { display: flex; flex-direction: column; min-width: 0; }
+.fn-bloco-texto strong { font-size: 15.5px; white-space: nowrap; margin-top: 1px; }
+.fn-saldo-contas { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 8px; padding: 11px 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--bg-2, var(--bg)); }
+.fn-saldo-contas-texto { font-weight: 650; }
+.fn-saldo-contas-texto small { display: block; font-weight: 500; font-size: 11.5px; color: var(--text-3); margin-top: 1px; }
+.fn-saldo-contas strong { font-size: 19px; white-space: nowrap; }
+.fn-barra-mes { height: 6px; border-radius: 4px; background: var(--bg-3); overflow: hidden; margin-top: 10px; display: flex; }
+.fn-barra-mes i { display: block; height: 100%; background: var(--green); transition: width .5s ease; }
+.fn-barra-mes-leg { display: flex; justify-content: space-between; margin-top: 6px; font-size: 11.5px; color: var(--text-3); }
+.fn-alerta-atraso { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--bg-3); border: 1px solid var(--border); color: var(--text-1); font: inherit; font-weight: 650; font-size: 13px; text-align: left; cursor: pointer; }
+.fn-alerta-titulo { color: var(--red); display: block; }
+.fn-alerta-vals { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 4px; font-weight: 600; font-size: 12.5px; }
+.fn-alerta-vals span { color: var(--text-2); }
+.fn-alerta-vals b { display: block; font-size: 14px; }
+.fn-secao-cab { display: flex; justify-content: space-between; align-items: center; margin: 6px 0 0; font-size: 13px; font-weight: 700; color: var(--text-2); }
+.fn-alertas { display: flex; gap: 10px; margin: 0 -16px; padding: 2px 16px 6px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 16px; scrollbar-width: none; }
+.fn-alertas::-webkit-scrollbar { display: none; }
+.fn-acard { position: relative; flex: 0 0 160px; scroll-snap-align: start; text-align: left; padding: 12px; border-radius: 16px; background: var(--bg-2, var(--bg)); border: 1px solid var(--border); min-height: 132px; display: flex; flex-direction: column; gap: 3px; min-width: 0; color: var(--text-1); font: inherit; cursor: pointer; }
+.fn-ai { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+.fn-abadge { position: absolute; top: 10px; right: 10px; min-width: 24px; height: 24px; border-radius: 999px; font-size: 12px; font-weight: 800; color: #fff; display: flex; align-items: center; justify-content: center; padding: 0 6px; }
+.fn-at { font-size: 12.5px; color: var(--text-2); margin-top: 8px; line-height: 1.25; }
+.fn-av { font-size: 17.5px; white-space: nowrap; }
+.fn-acard small { font-size: 11.5px; color: var(--text-3); line-height: 1.25; }
+.fn-clist { padding: 2px 14px; margin-top: 8px; }
+.fn-crow { border-radius: 0; display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 12px 0; border: 0; border-bottom: 1px solid var(--border); background: transparent; color: var(--text-1); font: inherit; cursor: pointer; }
+.fn-crow-nome { flex: 1; min-width: 0; }
+.fn-crow-nome b { font-weight: 600; }
+.fn-crow-logo { flex: none; display: inline-flex; }
+.fn-crow-inicial { width: 36px; height: 36px; border-radius: 10px; background: var(--bg-3); color: var(--text-2); font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.fn-crow-nova { border-bottom: 0; color: var(--accent); font-weight: 700; justify-content: center; }

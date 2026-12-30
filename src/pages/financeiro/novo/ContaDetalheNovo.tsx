@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, Pencil } from 'lucide-react';
+import { NumeroAnimado } from '../../../components/NumeroAnimado';
 import { api } from '../../../services/api';
 import { useToast } from '../../../context/ToastContext';
 import { AjusteSaldoSheet } from './AjusteSaldoSheet';
@@ -74,13 +75,13 @@ export function ContaDetalheNovo({ conta, mes, ano, onVoltar, onContaMudou }: Pr
       </div>
       <section className="card fn-hero" aria-label="Saldo da conta">
         <div className="fn-rotulo">Saldo agora</div>
-        <div className="fn-saldo" style={{ color: corDaMovimentacao(conta.saldoAtual) }}>{fmt(conta.saldoAtual)}</div>
+        <div className="fn-saldo" style={{ color: corDaMovimentacao(conta.saldoAtual) }}><NumeroAnimado valor={conta.saldoAtual} /></div>
         <button type="button" className="btn-secondary" onClick={() => setAjustando(true)}>Ajustar saldo</button>
       </section>
 
       <div className="fn-previsto" aria-label="Totais do mês">
-        <span>Entradas <strong className="fn-verde">{fmt(totais.entradas)}</strong></span>
-        <span>Saídas <strong className="fn-verm">{fmt(totais.saidas)}</strong></span>
+        <span>Entradas <strong className="fn-verde"><NumeroAnimado valor={totais.entradas} /></strong></span>
+        <span>Saídas <strong className="fn-verm"><NumeroAnimado valor={totais.saidas} /></strong></span>
       </div>
 
       <div className="fn-abas" role="tablist" aria-label="Tipo de movimentação">
