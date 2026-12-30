@@ -116,3 +116,17 @@ describe('adiantar', () => {
     expect(montarAntecipado(a()).observacao).toBeNull();
   });
 });
+
+
+describe('tags nas linhas da fatura', () => {
+  it('a compra leva as tags do servidor e a parcela de financiamento vem sem', () => {
+    const l = linhasDaFatura({
+      itens: [{ id: 'a', descricao: 'Mercado', valor: 1, dataCompra: '2026-12-02T00:00:00', categoriaNome: null, observacao: null, numeroParcela: null, totalParcelas: null, tags: ['casa'] },
+        { id: 'b', descricao: 'Sem tags', valor: 1, dataCompra: '2026-12-01T00:00:00', categoriaNome: null, observacao: null, numeroParcela: null, totalParcelas: null }],
+      parcelasFinanciamento: [{ id: 'p', descricao: 'Parc', valor: 1, vencimento: '2026-12-03T00:00:00', observacao: null, numeroParcela: 1, totalParcelas: 2 }],
+    });
+    expect(l.find(x => x.id === 'a')?.tags).toEqual(['casa']);
+    expect(l.find(x => x.id === 'b')?.tags).toEqual([]);
+    expect(l.find(x => x.id === 'p')?.tags).toEqual([]);
+  });
+});

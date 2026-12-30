@@ -9,7 +9,7 @@ export interface ResumoCartao { usado: number; disponivel: number; qtdCompras: n
 export interface ItemFatura {
   id: string; descricao: string; valor: number; dataCompra: string; categoriaNome: string | null;
   observacao: string | null; numeroParcela: number | null; totalParcelas: number | null; ehJurosRotativo?: boolean;
-  categoriaId?: string | null; modo?: string | null;
+  categoriaId?: string | null; modo?: string | null; tags?: string[] | null;
 }
 export interface ParcelaFinanciamento {
   id: string; descricao: string; valor: number; vencimento: string; observacao: string | null;
@@ -49,7 +49,7 @@ export const semSufixoDeParcela = (descricao: string) => descricao.replace(/\s\(
 /** Linha única da fatura (compras e parcelas de financiamento), da mais recente para a mais antiga. */
 export interface LinhaFatura {
   id: string; descricao: string; valor: number; data: string; parcela: string | null; categoria: string | null; observacao: string | null; juros: boolean;
-  categoriaId: string | null; modo: string; financiamento: boolean;
+  categoriaId: string | null; modo: string; financiamento: boolean; tags?: string[];
 }
 
 export function linhasDaFatura(f: Pick<FaturaNova, 'itens' | 'parcelasFinanciamento'>): LinhaFatura[] {
@@ -57,12 +57,12 @@ export function linhasDaFatura(f: Pick<FaturaNova, 'itens' | 'parcelasFinanciame
   const compras = f.itens.map(i => ({
     id: i.id, descricao: semSufixoDeParcela(i.descricao), valor: i.valor, data: i.dataCompra.slice(0, 10), parcela: parcela(i.numeroParcela, i.totalParcelas),
     categoria: i.categoriaNome, observacao: i.observacao, juros: !!i.ehJurosRotativo,
-    categoriaId: i.categoriaId ?? null, modo: i.modo ?? 'avulsa', financiamento: false,
+    categoriaId: i.categoriaId ?? null, modo: i.modo ?? 'avulsa', financiamento: false, tags: i.tags ?? [],
   }));
   const financ = (f.parcelasFinanciamento ?? []).map(p => ({
     id: p.id, descricao: p.descricao, valor: p.valor, data: p.vencimento.slice(0, 10), parcela: parcela(p.numeroParcela, p.totalParcelas),
     categoria: 'Parcelamento da fatura', observacao: p.observacao, juros: false,
-    categoriaId: null, modo: 'avulsa', financiamento: true,
+    categoriaId: null, modo: 'avulsa', financiamento: true, tags: [],
   }));
   return [...compras, ...financ].sort((a, b) => b.data.localeCompare(a.data));
 }

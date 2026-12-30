@@ -39,7 +39,7 @@ describe('CompraCartaoSheet', () => {
     await montar();
     valor('4', '5'); base();
     await lancar();
-    expect(post).toHaveBeenCalledWith('/api/financeiro/cartoes/c1/lancamentos', { descricao: 'Mercado', categoriaId: 'k1', observacao: null, valor: 45, dataCompra: '2026-12-29' });
+    expect(post).toHaveBeenCalledWith('/api/financeiro/cartoes/c1/lancamentos', { descricao: 'Mercado', categoriaId: 'k1', observacao: null, tags: [], valor: 45, dataCompra: '2026-12-29' });
     expect(sucesso).toHaveBeenCalledWith('Compra lançada!');
     expect(aoCriar).toHaveBeenCalled();
   });
@@ -79,6 +79,14 @@ describe('CompraCartaoSheet', () => {
     await lancar();
     expect(erro).toHaveBeenCalledWith('Limite estourado');
     expect(aoCriar).not.toHaveBeenCalled();
+  });
+  it('tags: adiciona e manda junto', async () => {
+    get.mockImplementation((url: string) => Promise.resolve(url.endsWith('/tags') ? ['casa'] : url.endsWith('/cartoes') ? CARTOES : CATS));
+    await montar();
+    fireEvent.click(screen.getByText('#casa'));
+    valor('4'); base();
+    await lancar();
+    expect(post.mock.calls[0][1]).toMatchObject({ tags: ['casa'] });
   });
   it('mostra o cartão escolhido com a bandeira e deixa trocar de cartão (só os ativos)', async () => {
     await montar();

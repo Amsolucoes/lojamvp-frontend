@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
 import { api } from '../../../services/api';
 import { useToast } from '../../../context/ToastContext';
 import { CampoValorCalculadora } from '../../../components/CampoValorCalculadora';
@@ -7,19 +6,21 @@ import type { LinhaFatura } from '../../../utils/cartoesNovo';
 import {
   compraTemSerie, erroDaEdicaoCompra, formDaCompra, montarEdicaoCompra, rotulosEscopoCompra, urlExcluirCompra, type EscopoCompra, type FormEdicaoCompra,
 } from '../../../utils/comprasCartaoNovo';
+import { CampoTagsNovo } from './CampoTagsNovo';
 import { categoriasDoTipo } from '../../../utils/lancamentoNovo';
 
 const fmt = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const dataBr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 
 interface Categoria { id: string; nome: string; tipo: string; icone: string | null }
-type Passo = 'detalhe' | 'editar' | 'excluir';
+type Passo = 'editar' | 'excluir';
 interface Props { compra: LinhaFatura; onFechar: () => void; onMudou: () => void }
 
 // Janela de uma compra da fatura: ver, editar e excluir (em compra parcelada ou fixa pergunta se vale só para esta).
 export function AcoesCompraCartaoSheet({ compra, onFechar, onMudou }: Props) {
   const { sucesso, erro } = useToast();
-  const [passo, setPasso] = useState<Passo>('detalhe');
+  const [passo, setPasso] = useState<Passo>('editar');
+  const [escopo, setEscopo] = useState<EscopoCompra>('unica');
   const [form, setForm] = useState<FormEdicaoCompra>(() => formDaCompra(compra));
   const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [trabalhando, setTrabalhando] = useState(false);
@@ -50,69 +51,64 @@ export function AcoesCompraCartaoSheet({ compra, onFechar, onMudou }: Props) {
   const excluir = (escopo: EscopoCompra) => executar(() => api.delete(urlExcluirCompra(compra.id, escopo)), 'Compra excluída.');
   function mudar<K extends keyof FormEdicaoCompra>(campo: K, valor: FormEdicaoCompra[K]) { setForm(f => ({ ...f, [campo]: valor })); setAviso(null); }
 
+  const titulo = passo === 'excluir' ? 'Excluir compra' : 'Editar compra';
   return (
     <div className="modal-overlay fn-sheet-calc" onClick={e => { if (e.target === e.currentTarget) onFechar(); }}>
       <div className="modal" role="dialog" aria-label={`Compra: ${compra.descricao}`} style={{ maxWidth: 440 }}>
-        <div className="modal-header">
-          <h2 style={{ fontSize: 16, fontWeight: 600 }}>{passo === 'editar' ? 'Editar compra' : passo === 'excluir' ? 'Excluir compra' : 'Compra'}</h2>
-          <button type="button" className="btn-ghost" aria-label="Fechar" onClick={onFechar}><X size={16} /></button>
-        </div>
-        <div className="modal-body fn-form">
-          {passo === 'detalhe' && (
-            <>
-              <div className="fn-acao-resumo">
-                <strong>{compra.descricao}{compra.parcela ? ` (${compra.parcela})` : ''}</strong>
-                <span style={{ color: 'var(--red)', fontSize: 22, fontWeight: 800 }}>{fmt(compra.valor)}</span>
-                <small>{compra.categoria ?? 'Sem categoria'} · {dataBr(compra.data)}</small>
-                {compra.observacao && <small className="fn-obs">{compra.observacao}</small>}
-              </div>
-              <button type="button" className="btn-secondary" onClick={() => setPasso('editar')}>Editar</button>
-              <button type="button" className="btn-ghost fn-excluir" onClick={() => setPasso('excluir')}>Excluir</button>
-            </>
-          )}
-
+        <div className="modal-body fn-form fn-form-p">
           {passo === 'editar' && (
             <>
-              <div className="form-group">
-                <label className="form-label" htmlFor="fn-ec-valor">{compra.modo === 'parcelada' ? 'Valor da parcela' : 'Valor'}</label>
-                <CampoValorCalculadora id="fn-ec-valor" value={form.valor} onChange={v => mudar('valor', v)} />
-              </div>
-              <div className="form-group">
-                <label className="form-label" htmlFor="fn-ec-desc">Descrição</label>
+              <h2 className="fn-form-titulo">{titulo}</h2>
+              <p className="fn-form-sub">{compra.parcela ? `Parcela ${compra.parcela}. ` : ''}{compra.modo === 'fixa' ? 'Compra fixa todo mês. ' : ''}{fmt(compra.valor)} em {dataBr(compra.data)}.</p>
+              <div className="fn-campo">
+                <label className="fn-campo-rotulo" htmlFor="fn-ec-desc">Descrição</label>
                 <input id="fn-ec-desc" value={form.descricao} onChange={e => mudar('descricao', e.target.value)} />
               </div>
-              <div className="form-group">
-                <label className="form-label" htmlFor="fn-ec-cat">Categoria</label>
+              <div className="fn-dois">
+                <div className="fn-campo">
+                  <label className="fn-campo-rotulo" htmlFor="fn-ec-valor">{compra.modo === 'parcelada' ? 'Valor da parcela' : 'Valor (R$)'}</label>
+                  <CampoValorCalculadora id="fn-ec-valor" value={form.valor} onChange={v => mudar('valor', v)} />
+                </div>
+                <div className="fn-campo">
+                  <label className="fn-campo-rotulo" htmlFor="fn-ec-data">Data da compra</label>
+                  <input id="fn-ec-data" type="date" value={form.data} onChange={e => mudar('data', e.target.value)} />
+                </div>
+              </div>
+              <div className="fn-campo">
+                <label className="fn-campo-rotulo" htmlFor="fn-ec-cat">Categoria</label>
                 <select id="fn-ec-cat" value={form.categoriaId} onChange={e => mudar('categoriaId', e.target.value)}>
                   <option value="">Escolha…</option>
                   {categoriasDoTipo(categorias, 'pagar').map(c => <option key={c.id} value={c.id}>{c.icone ? `${c.icone} ` : ''}{c.nome}</option>)}
                 </select>
               </div>
-              <div className="form-group">
-                <label className="form-label" htmlFor="fn-ec-data">Data da compra</label>
-                <input id="fn-ec-data" type="date" value={form.data} onChange={e => mudar('data', e.target.value)} />
+              <div className="fn-campo">
+                <label className="fn-campo-rotulo" htmlFor="fn-ec-obs">Observação <span>(opcional)</span></label>
+                <textarea id="fn-ec-obs" rows={2} maxLength={200} placeholder="Ex.: combinado por WhatsApp, nota fiscal 1234" value={form.observacao} onChange={e => mudar('observacao', e.target.value)} />
               </div>
-              <div className="form-group">
-                <label className="form-label" htmlFor="fn-ec-obs">Observação (opcional)</label>
-                <input id="fn-ec-obs" value={form.observacao} onChange={e => mudar('observacao', e.target.value)} />
-              </div>
-              {aviso && <p className="fn-aviso-erro" role="alert">{aviso}</p>}
-              {serie ? (
-                <>
-                  <p className="fn-fatura-info">Esta compra se repete. A mudança vale para:</p>
-                  <button type="button" className="btn-primary" disabled={trabalhando} onClick={() => salvar('unica')}>{rotulos.unica}</button>
-                  <button type="button" className="btn-secondary" disabled={trabalhando} onClick={() => salvar('todas')}>{rotulos.todas}</button>
-                </>
-              ) : (
-                <button type="button" className="btn-primary" disabled={trabalhando} onClick={() => salvar('unica')}>{trabalhando ? 'Salvando…' : 'Salvar'}</button>
+              <CampoTagsNovo value={form.tags} onChange={t => mudar('tags', t)} />
+              {serie && (
+                <div className="fn-campo">
+                  <span className="fn-campo-rotulo" id="fn-ec-escopo">Aplicar a</span>
+                  <div className="fn-seg" role="group" aria-labelledby="fn-ec-escopo">
+                    {(['unica', 'todas'] as EscopoCompra[]).map(e => (
+                      <button key={e} type="button" aria-pressed={escopo === e} className={escopo === e ? 'on' : ''} onClick={() => setEscopo(e)}>{rotulos[e]}</button>
+                    ))}
+                  </div>
+                </div>
               )}
-              <button type="button" className="btn-ghost" onClick={() => { setPasso('detalhe'); setAviso(null); }}>Voltar</button>
+              {aviso && <p className="fn-aviso-erro" role="alert">{aviso}</p>}
+              <div className="fn-acoes">
+                <button type="button" className="btn-secondary" onClick={onFechar}>Cancelar</button>
+                <button type="button" className="btn-primary" disabled={trabalhando} onClick={() => salvar(escopo)}>{trabalhando ? 'Salvando…' : 'Salvar alterações'}</button>
+              </div>
+              <button type="button" className="fn-perigo" onClick={() => setPasso('excluir')}>Excluir compra</button>
             </>
           )}
 
           {passo === 'excluir' && (
             <>
-              <p>Excluir “{compra.descricao}”? Não dá para desfazer.</p>
+              <h2 className="fn-form-titulo">{titulo}</h2>
+              <p className="fn-form-sub">“{compra.descricao}” · {fmt(compra.valor)} em {dataBr(compra.data)}. A fatura é recalculada.</p>
               {serie ? (
                 <>
                   <button type="button" className="btn-primary fn-excluir-confirma" disabled={trabalhando} onClick={() => void excluir('unica')}>{rotulos.unica}</button>
@@ -121,7 +117,7 @@ export function AcoesCompraCartaoSheet({ compra, onFechar, onMudou }: Props) {
               ) : (
                 <button type="button" className="btn-primary fn-excluir-confirma" disabled={trabalhando} onClick={() => void excluir('unica')}>Excluir</button>
               )}
-              <button type="button" className="btn-ghost" onClick={() => setPasso('detalhe')}>Cancelar</button>
+              <button type="button" className="btn-ghost" onClick={() => setPasso('editar')}>Voltar</button>
             </>
           )}
         </div>

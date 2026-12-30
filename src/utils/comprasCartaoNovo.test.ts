@@ -25,7 +25,7 @@ describe('compra nova', () => {
     expect(erroDaCompra(ok({ modo: 'parcelada', totalParcelas: 10 }))).toBeNull();
   });
   it('monta o envio de cada modo', () => {
-    expect(montarCompra('c1', ok({ observacao: ' x ' }))).toEqual({ url: '/api/financeiro/cartoes/c1/lancamentos', corpo: { descricao: 'Mercado', categoriaId: 'k1', observacao: 'x', valor: 80, dataCompra: HOJE } });
+    expect(montarCompra('c1', ok({ observacao: ' x ', tags: ['casa'] }))).toEqual({ url: '/api/financeiro/cartoes/c1/lancamentos', corpo: { descricao: 'Mercado', categoriaId: 'k1', observacao: 'x', tags: ['casa'], valor: 80, dataCompra: HOJE } });
     const p = montarCompra('c1', ok({ modo: 'parcelada', totalParcelas: 6 }));
     expect(p.url).toBe('/api/financeiro/cartoes/c1/lancamentos/parcelado');
     expect(p.corpo).toMatchObject({ valorParcela: 80, totalParcelas: 6, dataCompra: HOJE, observacao: null });
@@ -50,7 +50,7 @@ describe('editar e excluir compra', () => {
     expect(rotulosEscopoCompra('parcelada')).toEqual({ unica: 'Só esta', todas: 'Todas as parcelas' });
   });
   it('o formulário tira o "(2/10)" da descrição', () => {
-    expect(formDaCompra(linha())).toEqual({ valor: 300, descricao: 'TV', categoriaId: 'k1', data: '2026-12-03', observacao: '' });
+    expect(formDaCompra(linha())).toEqual({ valor: 300, descricao: 'TV', categoriaId: 'k1', data: '2026-12-03', observacao: '', tags: [] });
     expect(formDaCompra(linha({ categoriaId: null, observacao: 'x', descricao: 'Pão' }))).toMatchObject({ categoriaId: '', observacao: 'x', descricao: 'Pão' });
   });
   it('valida a edição', () => {
@@ -62,8 +62,8 @@ describe('editar e excluir compra', () => {
     expect(erroDaEdicaoCompra({ ...f, data: '' })).toBe('Informe a data da compra.');
   });
   it('endereços e corpo', () => {
-    expect(montarEdicaoCompra('i1', { valor: 10, descricao: ' A ', categoriaId: 'k', data: HOJE, observacao: ' ' }, 'todas')).toEqual({
-      url: '/api/financeiro/cartoes/lancamentos/i1?modo=todas', corpo: { descricao: 'A', valor: 10, dataCompra: HOJE, categoriaId: 'k', observacao: null },
+    expect(montarEdicaoCompra('i1', { valor: 10, descricao: ' A ', categoriaId: 'k', data: HOJE, observacao: ' ', tags: ['obra'] }, 'todas')).toEqual({
+      url: '/api/financeiro/cartoes/lancamentos/i1?modo=todas', corpo: { descricao: 'A', valor: 10, dataCompra: HOJE, categoriaId: 'k', observacao: null, tags: ['obra'] },
     });
     expect(urlExcluirCompra('i1', 'unica')).toBe('/api/financeiro/cartoes/lancamentos/i1?modo=unica');
   });

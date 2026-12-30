@@ -386,7 +386,7 @@ describe('PlanejarNovo · abrir um lançamento da categoria', () => {
     expect(get).toHaveBeenCalledWith('/api/financeiro/cartoes/cc1/fatura?ano=2026&mes=12');
     expect(get).toHaveBeenCalledWith('/api/financeiro/cartoes/cc1/fatura?ano=2027&mes=1');
     expect(screen.getByRole('dialog', { name: /Padaria/ })).toBeTruthy();
-    fireEvent.click(screen.getByLabelText('Fechar'));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
