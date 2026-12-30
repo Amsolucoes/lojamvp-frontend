@@ -122,6 +122,20 @@ describe('FinanceiroNovoMobile', () => {
     expect(get.mock.calls.filter(c => String(c[0]).includes('resumo-mensal')).length).toBe(antes + 1);
   });
 
+  it('o fundo fica avermelhado em Despesas, esverdeado em Receitas e normal nas outras telas', async () => {
+    const { container } = await montar().then(() => ({ container: document.body }));
+    const shell = () => container.querySelector('.fn-shell') as HTMLElement;
+    expect(shell().className).toBe('fn-shell');
+    fireEvent.click(within(screen.getByRole('navigation')).getByText('Movimentos'));
+    expect(shell().className).toBe('fn-shell');
+    fireEvent.click(screen.getByRole('tab', { name: 'Despesas' }));
+    expect(shell().className).toContain('fn-tela-despesas');
+    fireEvent.click(screen.getByRole('tab', { name: 'Receitas' }));
+    expect(shell().className).toContain('fn-tela-receitas');
+    fireEvent.click(within(screen.getByRole('navigation')).getByText('Cartões'));
+    expect(shell().className).toBe('fn-shell');
+  });
+
   it('o + abre como receita quando os Movimentos estão filtrados nas receitas, e fechar volta à tela', async () => {
     await montar();
     fireEvent.click(within(screen.getByRole('navigation')).getByText('Movimentos'));

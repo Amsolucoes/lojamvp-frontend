@@ -1,4 +1,10 @@
-.fn-shell { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+/* Fundo muda com a aba de Movimentos: avermelhado em Despesas, esverdeado em Receitas (como no protótipo) */
+.fn-shell { --tint-desp: #251315; --tint-rec: #0f2118; display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--bg); transition: background-color .25s; }
+html[class*="theme-light"] .fn-shell { --tint-desp: #fbe8e8; --tint-rec: #e3f3e8; }
+.fn-shell.fn-tela-despesas { --bg: var(--tint-desp); }
+.fn-shell.fn-tela-receitas { --bg: var(--tint-rec); }
+.fn-shell.fn-tela-despesas .fn-topo { border-bottom-color: var(--red); }
+.fn-shell.fn-tela-receitas .fn-topo { border-bottom-color: var(--green); }
 .fn-conteudo {
   flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: none;
   padding: 0 16px calc(var(--bottom-nav-h) + 16px);
