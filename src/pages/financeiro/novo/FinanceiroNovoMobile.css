@@ -269,3 +269,33 @@ button.fn-mov { width: 100%; text-align: left; font: inherit; color: var(--text-
 .fn-gfim { display: flex; justify-content: space-between; align-items: center; padding-top: 10px; font-size: 12.5px; color: var(--text-3); }
 .fn-plano-nome { display: flex; align-items: center; gap: 12px; }
 .fn-plano-rodape { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--text-3); }
+
+/* ---------- Janelas de lançamento (criar e editar), no layout do protótipo ---------- */
+.fn-form-p { gap: 0; }
+.fn-form-titulo { font-size: 17px; font-weight: 650; margin: 0 0 4px; }
+.fn-form-sub { color: var(--text-3); font-size: 13px; margin: 0 0 4px; }
+.fn-campo { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; min-width: 0; }
+.fn-campo-rotulo { font-size: 11.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--text-3); }
+.fn-campo-rotulo span { text-transform: none; letter-spacing: 0; font-weight: 500; }
+.fn-campo input:not([type=checkbox]), .fn-campo select, .fn-campo textarea { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg-3); min-width: 0; font: inherit; color: var(--text-1); }
+.fn-campo textarea { resize: none; line-height: 1.35; }
+.fn-dois { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fn-seg { display: flex; gap: 4px; background: var(--bg-3); border: 1px solid var(--border); border-radius: 12px; padding: 3px; margin-top: 10px; }
+.fn-campo .fn-seg { margin: 0; }
+.fn-seg button { flex: 1; padding: 9px 6px; border: 0; background: transparent; border-radius: 9px; font: inherit; font-weight: 600; color: var(--text-2); cursor: pointer; }
+.fn-seg button.on { background: var(--bg-2, var(--bg)); color: var(--text-1); box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+.fn-seg-sit button.on { color: var(--accent); }
+.fn-check-caixa { margin-top: 12px; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg-3); font-weight: 600; }
+.fn-acoes { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; margin-top: 18px; }
+.fn-perigo { display: block; width: 100%; color: var(--red); font-weight: 700; padding: 12px; margin-top: 6px; border: 0; background: transparent; border-radius: 12px; font: inherit; cursor: pointer; }
+.fn-tchips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 2px; }
+.fn-tchips small { color: var(--text-3); font-size: 11.5px; }
+.fn-tgc { display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--bg-3); color: var(--text-2); border: 1px solid var(--border); cursor: pointer; font-family: inherit; }
+.fn-tgc.on { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+.fn-tgc button { font-size: 11px; color: inherit; padding: 0 0 0 2px; border: 0; background: transparent; cursor: pointer; }
+.fn-tagin { display: flex; gap: 8px; }
+.fn-tagin input { flex: 1; min-width: 0; }
+.fn-tagin button { padding: 0 18px; font-size: 20px; }
+.fn-tgl { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 4px; }
+.fn-tgl .fn-tgc { padding: 2px 8px; font-size: 11.5px; cursor: default; }
+.fn-link-linha { display: block; margin-top: 10px; }

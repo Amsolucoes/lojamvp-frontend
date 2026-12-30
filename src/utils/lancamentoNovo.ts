@@ -17,12 +17,14 @@ export interface FormLancamento {
   jaPago: boolean;
   formaPagamento: string;
   observacao: string;
+  tags: string[];
+  avisar: boolean;          // só vale para conta ainda prevista
 }
 
 export function formVazio(tipo: TipoLancamento, contaBancariaId: string, hoje: string): FormLancamento {
   return {
     tipo, valor: 0, descricao: '', categoriaId: '', contaBancariaId, data: hoje, repeticao: 'unica',
-    totalParcelas: 2, diaVencimento: Number(hoje.slice(8, 10)) || 1, jaPago: false, formaPagamento: '', observacao: '',
+    totalParcelas: 2, diaVencimento: Number(hoje.slice(8, 10)) || 1, jaPago: true, formaPagamento: '', observacao: '', tags: [], avisar: true,
   };
 }
 
@@ -44,7 +46,7 @@ export function erroDoLancamento(f: FormLancamento, hoje: string): string | null
 export function montarEnvio(f: FormLancamento): { url: string; corpo: Record<string, unknown> } {
   const base = {
     contaBancariaId: f.contaBancariaId, tipo: f.tipo, descricao: f.descricao.trim(), categoriaId: f.categoriaId || null,
-    observacao: f.observacao.trim() || null, jaPago: f.jaPago, formaPagamento: formaDoLancamento(f.jaPago, f.formaPagamento), avisar: true,
+    observacao: f.observacao.trim() || null, jaPago: f.jaPago, formaPagamento: formaDoLancamento(f.jaPago, f.formaPagamento), avisar: f.avisar && !f.jaPago, tags: f.tags,
   };
   if (f.repeticao === 'parcelada') {
     return { url: '/api/financeiro/lancamentos/parcelado', corpo: { ...base, valorParcela: f.valor, totalParcelas: f.totalParcelas, dataFim: null, primeiroVencimento: f.data } };

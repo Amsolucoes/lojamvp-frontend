@@ -27,12 +27,13 @@ const fluxo = async () => { await act(async () => { for (let i = 0; i < 4; i++) 
 const montar = async (tipo: 'pagar' | 'receber' = 'pagar') => { render(<NovoLancamentoSheet tipoInicial={tipo} onFechar={aoFechar} onCriado={aoCriar} />); await fluxo(); };
 const tecla = (t: string) => fireEvent.click(screen.getByLabelText(t));
 const digitarValor = (...ts: string[]) => { fireEvent.click(screen.getByLabelText(/^Valor/)); ts.forEach(tecla); tecla('Confirmar'); };
-const lancar = async () => { await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Lançar' })); await Promise.resolve(); await Promise.resolve(); }); };
+const lancar = async () => { await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Salvar' })); await Promise.resolve(); await Promise.resolve(); }); };
+const previsto = () => fireEvent.click(screen.getByRole('button', { name: 'Previsto' }));
 const preencher = (desc = 'Luz') => { fireEvent.change(screen.getByLabelText('Descrição'), { target: { value: desc } }); };
 
 beforeEach(() => {
   get.mockReset(); post.mockReset(); sucesso.mockReset(); erro.mockReset(); aoFechar.mockReset(); aoCriar.mockReset();
-  get.mockImplementation((url: string) => Promise.resolve(url.includes('contas') ? CONTAS : CATS));
+  get.mockImplementation((url: string) => (url.endsWith('/tags') ? Promise.resolve(['casa', 'viagem']) : Promise.resolve(url.includes('contas') ? CONTAS : CATS)));
   post.mockResolvedValue({});
   vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 11, 29, 10));
 });
@@ -54,9 +55,10 @@ describe('NovoLancamentoSheet', () => {
     digitarValor('1', '2', '0');
     preencher('Conta de luz');
     fireEvent.change(screen.getByLabelText('Categoria'), { target: { value: 'k1' } });
+    previsto();
     await lancar();
     expect(post).toHaveBeenCalledWith('/api/financeiro/lancamentos/avulso', expect.objectContaining({
-      tipo: 'pagar', descricao: 'Conta de luz', valor: 120, categoriaId: 'k1', contaBancariaId: 'c1', vencimento: '2026-12-29', jaPago: false, avisar: true,
+      tipo: 'pagar', descricao: 'Conta de luz', valor: 120, categoriaId: 'k1', contaBancariaId: 'c1', vencimento: '2026-12-29', jaPago: false, avisar: true, tags: [],
     }));
     expect(sucesso).toHaveBeenCalledWith('Despesa lançada!');
     expect(aoCriar).toHaveBeenCalled();
@@ -84,20 +86,22 @@ describe('NovoLancamentoSheet', () => {
 
   it('parcelada mostra o valor da parcela e quantas são', async () => {
     await montar();
-    fireEvent.click(screen.getByRole('tab', { name: 'Parcelada' }));
-    expect(screen.getByLabelText('Valor de cada parcela')).toBeTruthy();
+    previsto();
+    fireEvent.click(screen.getByRole('button', { name: 'Parcelada' }));
+    expect(screen.getByLabelText('Valor da parcela')).toBeTruthy();
     digitarValor('9', '0');
     preencher('TV');
     fireEvent.change(screen.getByLabelText('Categoria'), { target: { value: 'k1' } });
-    fireEvent.change(screen.getByLabelText('Quantas parcelas'), { target: { value: '6' } });
-    fireEvent.change(screen.getByLabelText('Vencimento da 1ª parcela'), { target: { value: '2027-01-10' } });
+    fireEvent.change(screen.getByLabelText('Número de parcelas'), { target: { value: '6' } });
+    fireEvent.change(screen.getByLabelText('1º vencimento'), { target: { value: '2027-01-10' } });
     await lancar();
     expect(post).toHaveBeenCalledWith('/api/financeiro/lancamentos/parcelado', expect.objectContaining({ valorParcela: 90, totalParcelas: 6, primeiroVencimento: '2027-01-10' }));
   });
 
   it('fixa pede o dia do vencimento', async () => {
     await montar();
-    fireEvent.click(screen.getByRole('tab', { name: 'Fixa' }));
+    previsto();
+    fireEvent.click(screen.getByRole('button', { name: 'Fixa' }));
     expect(screen.queryByLabelText('Data')).toBeNull();
     fireEvent.change(screen.getByLabelText('Dia do vencimento'), { target: { value: '5' } });
     digitarValor('8', '0');
@@ -112,16 +116,55 @@ describe('NovoLancamentoSheet', () => {
     digitarValor('1', '0');
     preencher();
     fireEvent.change(screen.getByLabelText('Categoria'), { target: { value: 'k1' } });
-    fireEvent.click(screen.getByLabelText('Já está paga'));
-    fireEvent.change(screen.getByLabelText('Forma de pagamento (opcional)'), { target: { value: 'pix' } });
-    fireEvent.change(screen.getByLabelText('Observação (opcional)'), { target: { value: 'sem juros' } });
+    expect(screen.getByRole('button', { name: 'Já aconteceu' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.change(screen.getByLabelText(/Forma de pagamento/), { target: { value: 'pix' } });
+    fireEvent.change(screen.getByLabelText(/Observação/), { target: { value: 'sem juros' } });
     await lancar();
     expect(post.mock.calls[0][1]).toMatchObject({ jaPago: true, formaPagamento: 'pix', observacao: 'sem juros' });
   });
 
-  it('em receita o texto é "Já foi recebida"', async () => {
-    await montar('receber');
-    expect(screen.getByLabelText('Já foi recebida')).toBeTruthy();
+  it('Previsto mostra a repetição e o aviso por e-mail; Já aconteceu esconde e volta para única', async () => {
+    await montar();
+    expect(screen.queryByText('Repetição')).toBeNull();
+    previsto();
+    expect(screen.getByText('Repetição')).toBeTruthy();
+    expect((screen.getByLabelText('Avisar por e-mail') as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Fixa' }));
+    expect(screen.getByLabelText('Dia do vencimento')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Já aconteceu' }));
+    expect(screen.queryByText('Repetição')).toBeNull();
+    expect(screen.getByLabelText('Data')).toBeTruthy();
+  });
+
+  it('desmarcar o aviso manda avisar falso', async () => {
+    await montar();
+    digitarValor('1');
+    preencher();
+    fireEvent.change(screen.getByLabelText('Categoria'), { target: { value: 'k1' } });
+    previsto();
+    fireEvent.click(screen.getByLabelText('Avisar por e-mail'));
+    await lancar();
+    expect(post.mock.calls[0][1]).toMatchObject({ jaPago: false, avisar: false });
+  });
+
+  it('tags: aparece com as já usadas, adiciona digitando e pelas sugestões, remove e manda no envio', async () => {
+    await montar();
+    expect(screen.getByText('Já usadas:')).toBeTruthy();
+    fireEvent.click(screen.getByText('#casa'));
+    fireEvent.change(screen.getByLabelText(/^Tags/), { target: { value: 'Reforma, obra' } });
+    fireEvent.click(screen.getByLabelText('Adicionar tag'));
+    fireEvent.click(screen.getByLabelText('Remover a tag obra'));
+    digitarValor('1');
+    preencher();
+    fireEvent.change(screen.getByLabelText('Categoria'), { target: { value: 'k1' } });
+    await lancar();
+    expect(post.mock.calls[0][1]).toMatchObject({ tags: ['casa', 'reforma'] });
+  });
+
+  it('sem suporte a tags no servidor, o campo não aparece', async () => {
+    get.mockImplementation((url: string) => (url.endsWith('/tags') ? Promise.reject(new Error('404')) : Promise.resolve(url.includes('contas') ? CONTAS : CATS)));
+    await montar();
+    expect(screen.queryByLabelText(/^Tags/)).toBeNull();
   });
 
   it('mostra o que falta preencher e não envia', async () => {
@@ -165,9 +208,9 @@ describe('NovoLancamentoSheet', () => {
     expect(screen.getByLabelText('Conta')).toBeTruthy();
   });
 
-  it('fechar não envia nada', async () => {
+  it('cancelar não envia nada', async () => {
     await montar();
-    fireEvent.click(screen.getByLabelText('Fechar'));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
     expect(aoFechar).toHaveBeenCalled();
     expect(post).not.toHaveBeenCalled();
   });
