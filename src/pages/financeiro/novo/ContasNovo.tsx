@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowLeftRight, ArrowUpDown, ChevronLeft, Plus } from 'lucide-react';
+import { ArrowLeftRight, ArrowUpDown, Plus } from 'lucide-react';
 import { api } from '../../../services/api';
 import { useToast } from '../../../context/ToastContext';
 import { NumeroAnimado } from '../../../components/NumeroAnimado';
@@ -61,15 +61,6 @@ export function ContasNovo({ mes, ano }: Props) {
 
   if (aberta) {
     return <ContaDetalheNovo conta={aberta} mes={mes} ano={ano} onVoltar={() => { setAberta(null); carregar(); }} onContaMudou={carregar} />;
-  }
-
-  if (conciliando) {
-    return (
-      <div className="fn-conciliacao">
-        <button type="button" className="fn-voltar" onClick={() => { setConciliando(false); carregar(); }}><ChevronLeft size={16} /> Contas</button>
-        <ConciliacaoBancaria compacto />
-      </div>
-    );
   }
 
   async function reativar(c: ContaNova) {
@@ -144,6 +135,16 @@ export function ContasNovo({ mes, ano }: Props) {
       )}
 
       {contas !== null && !erro && <CategoriasContasNovo categorias={categorias} onMudou={carregarCategorias} />}
+
+      {conciliando && (
+        <div className="modal-overlay fn-sheet-calc" onClick={e => { if (e.target === e.currentTarget) { setConciliando(false); carregar(); } }}>
+          <div className="modal" role="dialog" aria-label="Conciliação bancária" style={{ maxWidth: 440 }}>
+            <div className="modal-body fn-form fn-form-p fn-sheet-conc">
+              <ConciliacaoBancaria compacto onFechar={() => { setConciliando(false); carregar(); }} />
+            </div>
+          </div>
+        </div>
+      )}
 
       {nova && <ContaFormSheet conta={null} onFechar={() => setNova(false)} onSalva={() => { setNova(false); carregar(); }} />}
 

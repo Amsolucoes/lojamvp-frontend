@@ -261,3 +261,34 @@ export function erroDaDataDoLancamento(data: string, hoje: string = dataLocalISO
   if (data > hoje) return 'A data não pode ser no futuro.';
   return null;
 }
+
+// ── Visual do celular (novo financeiro) ──────────────────────────────────────
+
+const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+/** "1 dez" (o dia é lido do texto, sem fuso). */
+export function dataExtenso(iso?: string | null): string {
+  const m = DIA.exec(iso ?? '');
+  return m ? `${Number(m[3])} ${MESES_CURTOS[Number(m[2]) - 1] ?? ''}`.trim() : '';
+}
+
+export type AcaoDaLinha = 'm' | 'n' | 't' | 'i';
+/** O que a linha parece ser: conciliar com um lançamento (m), criar um novo (n), transferência (t) ou ignorada (i). */
+export function acaoDaLinha(l: LinhaExtrato, escolhas: Record<string, string>): AcaoDaLinha {
+  if (l.status === 'ignorada') return 'i';
+  if (l.status === 'conciliada') return 'm';
+  if (l.status === 'criada') return 'n';
+  if (escolhaDaLinha(l, escolhas)) return 'm';
+  return l.sugestao?.transferenciaExistente ? 't' : 'n';
+}
+
+/** Os "chips" do alto da conciliação no celular e o total do extrato (só das linhas que estão na tela). */
+export function resumoDasLinhas(linhas: LinhaExtrato[], escolhas: Record<string, string>, ignoradasNoTotal = 0) {
+  const r = { conciliar: 0, novos: 0, transferencias: 0, ignorar: ignoradasNoTotal, entradas: 0, saidas: 0 };
+  for (const l of linhas) {
+    if (l.valor > 0) r.entradas += l.valor; else r.saidas += -l.valor;
+    if (l.status !== 'pendente') continue;
+    const a = acaoDaLinha(l, escolhas);
+    if (a === 'm') r.conciliar++; else if (a === 't') r.transferencias++; else r.novos++;
+  }
+  return r;
+}
