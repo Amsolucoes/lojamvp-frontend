@@ -378,3 +378,79 @@ describe('MovimentosNovo · atualização de fora', () => {
     expect(get.mock.calls.filter(c => String(c[0]).includes('unificado')).length).toBe(antes + 2);
   });
 });
+
+describe('MovimentosNovo · pagar a fatura do cartão pela lista', () => {
+  const FATURA = linha({ id: 'cartao-1', descricao: 'Fatura Nubank', valor: 409.7, vencimento: '2026-12-25T00:00:00', categoriaNome: null, origem: 'cartao_fatura', cartaoId: 'cartao-1', cartaoNome: 'Nubank' });
+  const CONTAS = [{ id: 'a', nome: 'Santander', ativa: true }, { id: 'b', nome: 'Antiga', ativa: false }];
+  const CARTOES = [{ id: 'cartao-1', contaBancariaId: 'a' }];
+  function rotas(extra: Partial<Record<string, unknown>> = {}) {
+    get.mockImplementation((url: string) => {
+      if (url in extra) return extra[url] instanceof Error ? Promise.reject(extra[url]) : Promise.resolve(extra[url]);
+      if (url.includes('pagar-unificado')) return Promise.resolve([...PAGAR, FATURA]);
+      if (url.includes('receber-unificado')) return Promise.resolve(RECEBER);
+      if (url === '/api/financeiro/contas') return Promise.resolve(CONTAS);
+      if (url === '/api/financeiro/cartoes') return Promise.resolve(CARTOES);
+      return Promise.resolve([]);
+    });
+  }
+  const abrirFatura = async () => { fireEvent.click(screen.getByText('Fatura Nubank')); await act(async () => { await Promise.resolve(); await Promise.resolve(); }); };
+
+  it('tocar na fatura abre "Pagar fatura" (e não os detalhes da despesa), já com a conta do cartão', async () => {
+    rotas();
+    await montar();
+    await abrirFatura();
+    const janela = screen.getByRole('dialog', { name: 'Pagar fatura' });
+    expect(within(janela).getByText('Nubank · dez 2026 · venceu em 25 dez.')).toBeTruthy();
+    expect(within(janela).getByLabelText('Valor da fatura').textContent).toMatch(/R\$\s409,70/);
+    expect((within(janela).getByLabelText('Pagar com a conta') as HTMLSelectElement).value).toBe('a');
+    expect(within(janela).queryByText('Antiga')).toBeNull();   // conta inativa não aparece
+    expect(screen.queryByRole('dialog', { name: /Despesa/ })).toBeNull();
+  });
+
+  it('confirmar paga a fatura do mês do vencimento, avisa e busca a lista de novo', async () => {
+    rotas(); post.mockReset().mockResolvedValue({});
+    await montar();
+    await abrirFatura();
+    const antes = get.mock.calls.filter(c => String(c[0]).includes('pagar-unificado')).length;
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Confirmar pagamento' })); await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); });
+    expect(post).toHaveBeenCalledWith('/api/financeiro/cartoes/cartao-1/fatura/pagamento?ano=2026&mes=12',
+      { modo: 'total', contaBancariaId: 'a', dataPagamento: '2026-12-29', naoAfetaSaldo: false });
+    expect(sucesso).toHaveBeenCalledWith('Fatura paga!');
+    expect(screen.queryByRole('dialog', { name: 'Pagar fatura' })).toBeNull();
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    expect(get.mock.calls.filter(c => String(c[0]).includes('pagar-unificado')).length).toBe(antes + 1);
+  });
+
+  it('se o servidor recusar, mostra o motivo e mantém a janela aberta', async () => {
+    rotas(); post.mockReset().mockRejectedValue(new Error('Conta sem saldo'));
+    await montar();
+    await abrirFatura();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Confirmar pagamento' })); await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); });
+    expect(erroToast).toHaveBeenCalledWith('Conta sem saldo');
+    expect(screen.getByRole('dialog', { name: 'Pagar fatura' })).toBeTruthy();
+  });
+
+  it('cancelar fecha sem pagar nada', async () => {
+    rotas(); post.mockReset();
+    await montar();
+    await abrirFatura();
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Pagar fatura' })).getByText('Cancelar'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('se não conseguir carregar contas ou cartões, avisa e não abre a janela', async () => {
+    rotas({ '/api/financeiro/contas': new Error('x') });
+    await montar();
+    await abrirFatura();
+    expect(erroToast).toHaveBeenCalledWith('Não consegui abrir o pagamento da fatura.');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('compra solta do cartão continua abrindo os detalhes (não é a fatura)', async () => {
+    get.mockImplementation((url: string) => Promise.resolve(url.includes('pagar-unificado') ? [linha({ id: 'i9', descricao: 'Nubank — Mercado', origem: 'cartao_item', cartaoId: 'cartao-1' })] : []));
+    await montar();
+    fireEvent.click(screen.getByText('Nubank — Mercado'));
+    expect(screen.getByRole('dialog', { name: /Despesa/ })).toBeTruthy();
+  });
+});
