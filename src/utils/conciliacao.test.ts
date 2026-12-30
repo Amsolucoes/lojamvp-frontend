@@ -311,7 +311,7 @@ describe('data do lançamento criado pelo extrato', () => {
   });
 });
 
-import { acaoDaLinha, dataExtenso, resumoDasLinhas } from './conciliacao';
+import { acaoDaLinha, dataExtenso, montarPlano, planoPadraoDaLinha, resumoDasLinhas } from './conciliacao';
 describe('visual do celular', () => {
   it('data por extenso, lida do texto', () => {
     expect(dataExtenso('2026-12-01T12:00:00Z')).toBe('1 dez');
@@ -319,22 +319,40 @@ describe('visual do celular', () => {
     expect(dataExtenso('')).toBe('');
     expect(dataExtenso('2026-13-01')).toBe('1');
   });
-  it('ação da linha: conciliar, novo, transferência e ignorada', () => {
-    expect(acaoDaLinha(linha(), {})).toBe('m');
-    expect(acaoDaLinha(linha({ sugestao: null }), {})).toBe('n');
-    expect(acaoDaLinha(linha({ sugestao: null }), { x1: 'l9' })).toBe('m');
-    expect(acaoDaLinha(linha({ sugestao: { candidatos: [], jaLancado: null, dica: null, textoDica: null, ambigua: false, transferenciaExistente: { grupoId: 'g', valor: 1, data: '2026-12-03', observacao: null } } }), {})).toBe('t');
-    expect(acaoDaLinha(linha({ status: 'ignorada' }), {})).toBe('i');
-    expect(acaoDaLinha(linha({ status: 'conciliada' }), {})).toBe('m');
-    expect(acaoDaLinha(linha({ status: 'criada' }), {})).toBe('n');
+  it('ação da linha pelo status ou pelo que está escolhido', () => {
+    expect(acaoDaLinha(linha(), 'm')).toBe('m');
+    expect(acaoDaLinha(linha(), 'n')).toBe('n');
+    expect(acaoDaLinha(linha(), 't:c2')).toBe('t');
+    expect(acaoDaLinha(linha(), 'i')).toBe('i');
+    expect(acaoDaLinha(linha(), 'qualquer')).toBe('n');
+    expect(acaoDaLinha(linha({ status: 'ignorada' }), 'm')).toBe('i');
+    expect(acaoDaLinha(linha({ status: 'conciliada' }), 'n')).toBe('m');
+    expect(acaoDaLinha(linha({ status: 'criada' }), 'm')).toBe('n');
   });
-  it('resumo: chips e totais do extrato', () => {
-    const r = resumoDasLinhas([
-      linha({ id: 'a', valor: -350 }),
-      linha({ id: 'b', valor: 3500, sugestao: null }),
-      linha({ id: 'c', valor: -23.5, sugestao: { candidatos: [], jaLancado: null, dica: null, textoDica: null, ambigua: false, transferenciaExistente: { grupoId: 'g', valor: 1, data: '2026-12-03', observacao: null } } }),
-      linha({ id: 'd', valor: -10, status: 'conciliada' }),
-    ], {}, 2);
-    expect(r).toEqual({ conciliar: 1, novos: 1, transferencias: 1, ignorar: 2, entradas: 3500, saidas: 383.5 });
+  const comTransf = () => linha({ sugestao: { candidatos: [], jaLancado: null, dica: null, textoDica: null, ambigua: false, transferenciaExistente: { grupoId: 'g', valor: 1, data: '2026-12-03', observacao: null } } });
+  it('plano padrão: conciliar, transferência (só com uma outra conta) ou criar', () => {
+    expect(planoPadraoDaLinha(linha(), {}, [])).toBe('m');
+    expect(planoPadraoDaLinha(linha({ sugestao: null }), { x1: 'l9' }, [])).toBe('m');
+    expect(planoPadraoDaLinha(linha({ sugestao: null }), {}, ['c2'])).toBe('n');
+    expect(planoPadraoDaLinha(comTransf(), {}, ['c2'])).toBe('t:c2');
+    expect(planoPadraoDaLinha(comTransf(), {}, ['c2', 'c3'])).toBe('n');
+    expect(planoPadraoDaLinha(comTransf(), {}, [])).toBe('n');
+  });
+  it('resumo: chips pelo que está escolhido e totais do extrato', () => {
+    const linhas = [linha({ id: 'a', valor: -350 }), linha({ id: 'b', valor: 3500 }), linha({ id: 'c', valor: -23.5 }), linha({ id: 'd', valor: -10 }), linha({ id: 'e', valor: -5, status: 'conciliada' })];
+    const plano = (l: { id: string }) => ({ a: 'm', b: 'n', c: 't:c2', d: 'i' }[l.id] ?? 'n');
+    expect(resumoDasLinhas(linhas, plano, 2)).toEqual({ conciliar: 1, novos: 1, transferencias: 1, ignorar: 3, entradas: 3500, saidas: 388.5 });
+  });
+  it('plano a aplicar: separa conciliar, criar, transferir e ignorar e conta as despesas sem categoria', () => {
+    const linhas = [linha({ id: 'a' }), linha({ id: 'b', valor: 50 }), linha({ id: 'c' }), linha({ id: 'd' }), linha({ id: 'e' }), linha({ id: 'f', status: 'ignorada' })];
+    const planos: Record<string, string> = { a: 'm', b: 'n', c: 'n', d: 't:c2', e: 'i' };
+    const r = montarPlano(linhas, l => planos[l.id] ?? 'n', { x1: 'l9' }, { c: 'cat-1' });
+    expect(r.conciliar).toEqual([{ linhaId: 'a', lancamentoId: expect.any(String) }]);
+    expect(r.criar.map(c => [c.linha.id, c.categoriaId])).toEqual([['b', null], ['c', 'cat-1']]);
+    expect(r.transferir).toEqual([{ linha: expect.objectContaining({ id: 'd' }), contaOutraId: 'c2' }]);
+    expect(r.ignorar.map(l => l.id)).toEqual(['e']);
+    expect(r.semCategoria).toBe(0);
+    const sem = montarPlano([linha({ id: 'z' })], () => 'n', {}, {});
+    expect(sem.semCategoria).toBe(1);
   });
 });

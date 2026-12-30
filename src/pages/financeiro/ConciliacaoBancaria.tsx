@@ -6,7 +6,8 @@ import { SkeletonLista } from '../../components/Skeleton';
 import { useToast } from '../../context/ToastContext';
 import { useRolarAoTrocarPagina } from '../../hooks/useRolarAoTrocarPagina';
 import {
-  acaoDaLinha, contagemDasAbas, escolhaDaLinha, montarPedidoDoLote, montarQueryLinhas, periodoAtual, periodoRapido, resumoDasLinhas, resumoDoLote, valorBr, type PeriodoRapido,
+  acaoDaLinha, contagemDasAbas, contasParaTransferencia, diaDaLinha, escolhaDaLinha, montarPedidoDoLote, montarPlano, montarQueryLinhas, pedidoDeTransferencia, periodoAtual, periodoRapido,
+  planoPadraoDaLinha, resumoDasLinhas, resumoDoLote, valorBr, type PeriodoRapido,
   type Candidato, type CartaoSimples, type CategoriaSimples, type FiltrosLinhas, type LancamentoResumo, type LinhaExtrato, type ResultadoLote, type SituacaoLinha,
 } from '../../utils/conciliacao';
 import { ConfirmarLoteExtratoModal } from './ConfirmarLoteExtratoModal';
@@ -16,6 +17,7 @@ import { ImportadorExtrato, type ContaDoExtrato } from './ImportadorExtrato';
 import { PagarFaturaExtratoModal } from './PagarFaturaExtratoModal';
 import { TransferenciaExtratoModal } from './TransferenciaExtratoModal';
 import { LinhaExtratoItem, type EscolhaMostrada } from './LinhaExtratoItem';
+import { LinhaExtratoCompacta } from './LinhaExtratoCompacta';
 import './ConciliacaoBancaria.css';
 
 interface Dados { itens: LinhaExtrato[]; total: number; totaisPorSituacao: Partial<Record<SituacaoLinha, number>> }
@@ -44,6 +46,8 @@ export function ConciliacaoBancaria({ compacto = false, onFechar }: Readonly<{ c
   const [modal, setModal] = useState<Modal>(null);
   const [recarregar, setRecarregar] = useState(0);
   const [filtrosAbertos, setFiltrosAbertos] = useState(false);   // só faz diferença no celular, onde a barra presa precisa ser baixa
+  const [planos, setPlanos] = useState<Record<string, string>>({});          // celular: o que fazer com cada linha (escolhido na lista)
+  const [categoriaDaLinha, setCategoriaDaLinha] = useState<Record<string, string>>({});
   const [importadorAberto, setImportadorAberto] = useState(false);   // celular: o importador só aparece quando não há linhas ou ao tocar em "Outro arquivo"
   const listaRef = useRef<HTMLDivElement>(null);
   useRolarAoTrocarPagina(filtros.pagina, listaRef);
@@ -51,6 +55,11 @@ export function ConciliacaoBancaria({ compacto = false, onFechar }: Readonly<{ c
   useEffect(() => {
     api.get<(ContaDoExtrato & { banco?: string | null })[]>('/api/financeiro/contas').then(setContas).catch(() => {});
   }, []);
+
+  // No celular a categoria de cada lançamento novo é escolhida na própria linha: já traz a lista.
+  useEffect(() => {
+    if (compacto) api.get<CategoriaSimples[]>('/api/financeiro/categorias').then(setCategorias).catch(() => setCategorias([]));
+  }, [compacto]);
 
   // A busca por texto espera o usuário parar de digitar
   useEffect(() => {
@@ -126,6 +135,7 @@ export function ConciliacaoBancaria({ compacto = false, onFechar }: Readonly<{ c
 
   function escolherOutra(l: LinhaExtrato, lanc: LancamentoResumo) {
     setEscolhas(e => ({ ...e, [l.id]: lanc.id }));
+    setPlanos(p => ({ ...p, [l.id]: 'm' }));
     setDetalhes(d => ({ ...d, [lanc.id]: { descricao: lanc.descricao, valor: lanc.valor, vencimento: lanc.vencimento } }));
     setModal(null);
   }
@@ -165,12 +175,50 @@ export function ConciliacaoBancaria({ compacto = false, onFechar }: Readonly<{ c
     }
   }
 
-  // "Aplicar conciliação" (celular): marca todas as linhas que já têm uma conta escolhida e abre a confirmação em lote.
-  function aplicarConciliacao() {
-    const marcaveis = linhas.filter(l => escolhaDaLinha(l, escolhas) !== null).map(l => l.id);
-    if (marcaveis.length === 0) { aviso('Nenhuma linha com conta parecida para conciliar. Escolha a conta de cada linha ou crie o lançamento.'); return; }
-    setSelecionadas(new Set(marcaveis));
-    setModal({ tipo: 'lote' });
+  const ativasContas = contas.filter(c => c.ativa);
+  const outrasContasDa = (l: LinhaExtrato) => contasParaTransferencia(ativasContas, l.contaBancariaId).map(c => ({ id: c.id, nome: c.nome }));
+  const planoDa = (l: LinhaExtrato) => planos[l.id] ?? planoPadraoDaLinha(l, escolhas, outrasContasDa(l).map(c => c.id));
+
+  // Celular: a lista de cada linha só marca o que fazer; o que vale é o "Aplicar conciliação", que faz tudo de uma vez.
+  function mudarPlano(l: LinhaExtrato, valor: string) {
+    if (valor === 'x:outra') { setModal({ tipo: 'outra', linha: l }); return; }
+    if (valor === 'x:fatura') { void abrirFatura(l); return; }
+    if (valor === 'x:ja') { if (l.sugestao?.jaLancado) void jaLancado(l, l.sugestao.jaLancado.lancamentoId); else setModal({ tipo: 'ja', linha: l }); return; }
+    if (valor.startsWith('m:')) { setEscolhas(e => ({ ...e, [l.id]: valor.slice(2) })); setPlanos(p => ({ ...p, [l.id]: 'm' })); return; }
+    setPlanos(p => ({ ...p, [l.id]: valor }));
+  }
+
+  async function aplicarConciliacao() {
+    if (ocupada) return;
+    const plano = montarPlano(linhas, planoDa, escolhas, categoriaDaLinha);
+    const quantas = plano.conciliar.length + plano.criar.length + plano.transferir.length + plano.ignorar.length;
+    if (quantas === 0) { aviso('Nada para aplicar: escolha o que fazer com cada linha pendente.'); return; }
+    if (plano.semCategoria > 0) { aviso(`${plano.semCategoria} ${plano.semCategoria === 1 ? 'despesa nova está' : 'despesas novas estão'} sem categoria. Escolha a categoria de cada uma.`); return; }
+    setOcupada('lote');
+    let feitas = 0, falhas = 0;
+    let primeiroErro: string | null = null;
+    const tentar = async (chamada: () => Promise<unknown>) => {
+      try { await chamada(); feitas++; } catch (e) { falhas++; primeiroErro ??= (e as Error).message; }
+    };
+    if (plano.conciliar.length > 0) {
+      try {
+        const r = await api.post<ResultadoLote>('/api/financeiro/extrato/linhas/conciliar-lote', { itens: plano.conciliar });
+        feitas += r.conciliadas; falhas += r.falhas;
+      } catch (e) { falhas += plano.conciliar.length; primeiroErro ??= (e as Error).message; }
+    }
+    for (const c of plano.criar) await tentar(() => api.post(rota(c.linha, 'criar-lancamento'), { categoriaId: c.categoriaId, descricao: c.linha.descricao.trim(), data: diaDaLinha(c.linha) }));
+    for (const t of plano.transferir) {
+      const existente = t.linha.sugestao?.transferenciaExistente;
+      await tentar(() => api.post(rota(t.linha, 'transferencia'), pedidoDeTransferencia(t.contaOutraId, existente, !!existente)));
+    }
+    for (const l of plano.ignorar) await tentar(() => api.post(rota(l, 'ignorar'), {}));
+    if (falhas === 0) sucesso(`${feitas} ${feitas === 1 ? 'linha aplicada' : 'linhas aplicadas'}.`);
+    else if (feitas > 0) aviso(`${feitas} ${feitas === 1 ? 'linha aplicada' : 'linhas aplicadas'}, mas ${falhas} não ${falhas === 1 ? 'deu' : 'deram'} certo: ${primeiroErro}`);
+    else erro(primeiroErro ?? 'Não foi possível aplicar a conciliação.');
+    setOcupada(null);
+    setPlanos({});
+    setCategoriaDaLinha({});
+    atualizar();
   }
 
   const itensDoLote = pedido.itens.flatMap(i => {
@@ -180,7 +228,7 @@ export function ConciliacaoBancaria({ compacto = false, onFechar }: Readonly<{ c
   });
 
   const abas = contagemDasAbas(dados?.totaisPorSituacao);
-  const resumo = resumoDasLinhas(linhas, escolhas, dados?.totaisPorSituacao?.ignorada ?? 0);
+  const resumo = resumoDasLinhas(linhas, planoDa, dados?.totaisPorSituacao?.ignorada ?? 0);
   const totalGeral = abas.reduce((soma, a) => soma + a.qtd, 0);
   const semExtrato = dados !== null && totalGeral === 0;   // nada importado ainda
   const mostrarImportador = !compacto || importadorAberto || semExtrato;
@@ -288,13 +336,18 @@ export function ConciliacaoBancaria({ compacto = false, onFechar }: Readonly<{ c
           </div>
         ) : (
           <div className={carregando ? 'conc-carregando' : undefined} aria-busy={carregando}>
-            {linhas.map(l => (
+            {linhas.map(l => compacto ? (
+              <LinhaExtratoCompacta key={l.id} linha={l} plano={planoDa(l)} acao={acaoDaLinha(l, planoDa(l))} escolha={escolhaMostrada(l)}
+                alternativas={(l.sugestao?.candidatos ?? []).filter(c => c.lancamentoId !== escolhaDaLinha(l, escolhas))} outrasContas={outrasContasDa(l)}
+                categorias={categorias ?? []} categoriaId={categoriaDaLinha[l.id] ?? ''} ocupada={!!ocupada}
+                onPlano={v => mudarPlano(l, v)} onCategoria={id => setCategoriaDaLinha(c => ({ ...c, [l.id]: id }))} onDesfazer={() => desfazer(l)} />
+            ) : (
               <LinhaExtratoItem key={l.id} linha={l} escolha={escolhaMostrada(l)} selecionada={selecionadas.has(l.id)} ocupada={!!ocupada}
                 onSelecionar={m => setSelecionadas(s => { const n = new Set(s); if (m) n.add(l.id); else n.delete(l.id); return n; })}
                 onConfirmar={() => confirmar(l)} onUsarCandidato={c => usarCandidato(l, c)} onOutra={() => setModal({ tipo: 'outra', linha: l })}
                 onCriar={() => abrirCriar(l)} onFatura={() => abrirFatura(l)} onTransferencia={() => setModal({ tipo: 'transferencia', linha: l })}
                 onJaLancado={() => (l.sugestao?.jaLancado ? jaLancado(l, l.sugestao.jaLancado.lancamentoId) : setModal({ tipo: 'ja', linha: l }))}
-                onIgnorar={() => ignorar(l)} onDesfazer={() => desfazer(l)} compacto={compacto} acao={acaoDaLinha(l, escolhas)} />
+                onIgnorar={() => ignorar(l)} onDesfazer={() => desfazer(l)} />
             ))}
           </div>
         )}
