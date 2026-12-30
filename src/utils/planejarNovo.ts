@@ -113,3 +113,12 @@ export function ondeDoItem(i: Pick<ItemDetalhe, 'origem' | 'cartaoNome' | 'conta
   if (i.origem === 'cartao_item' || i.origem === 'cartao_parcela' || i.origem === 'cartao_fatura') return `💳 ${i.cartaoNome ?? 'Cartão'}`;
   return i.contaNome ?? 'Sem conta';
 }
+
+/** Só dá para abrir pela lista da categoria o que é conta lançada à mão ou compra de cartão; parcelas e faturas têm tela própria. */
+export const itemAbrivel = (i: Pick<ItemDetalhe, 'origem' | 'id'>) => !!i.id && (i.origem === 'avulso' || i.origem === 'cartao_item');
+
+/** Meses de fatura onde uma compra pode estar: o da própria data e o seguinte (depois do fechamento ela vai para a fatura seguinte). */
+export function mesesDaFaturaDaCompra(dataISO: string): Array<{ ano: number; mes: number }> {
+  const ano = Number(dataISO.slice(0, 4)), mes = Number(dataISO.slice(5, 7));
+  return [{ ano, mes }, mes === 12 ? { ano: ano + 1, mes: 1 } : { ano, mes: mes + 1 }];
+}

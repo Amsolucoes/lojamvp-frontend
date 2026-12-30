@@ -4,11 +4,15 @@ import { api } from '../../../services/api';
 import { useToast } from '../../../context/ToastContext';
 import { NumeroAnimado } from '../../../components/NumeroAnimado';
 import { dataLocalISO } from '../../../utils/data';
+import { linhasDaFatura, type CartaoNovo, type FaturaNova, type LinhaFatura } from '../../../utils/cartoesNovo';
+import { deLinhaPagar, type Movimento } from '../../../utils/movimentosNovo';
 import {
-  categoriasComLimite, categoriasSemLimite, dividirGasto, itensParaSalvar, mesAnoDaMeta, percentual, progressoMeta, receitasComMeta, receitasSemMeta,
+  categoriasComLimite, categoriasSemLimite, dividirGasto, itensParaSalvar, mesesDaFaturaDaCompra, mesAnoDaMeta, percentual, progressoMeta, receitasComMeta, receitasSemMeta,
   resumoDespesas, resumoReceitas, type ItemDetalhe, type PlanoMes, type TipoPlano,
 } from '../../../utils/planejarNovo';
 import { MESES_NOME } from '../../../utils/resumoMes';
+import { AcoesCompraCartaoSheet } from './AcoesCompraCartaoSheet';
+import { AcoesMovimentoSheet } from './AcoesMovimentoSheet';
 import { BarraPlano, CategoriaPlanoNovo } from './CategoriaPlanoNovo';
 import { MetaFormSheet } from './MetaFormSheet';
 import { AportarMetaSheet, EditarLimiteSheet } from './SheetsPlanejarNovo';
@@ -39,6 +43,8 @@ export function PlanejarNovo({ mes, ano }: Props) {
   const [salvando, setSalvando] = useState(false);
   const [detalhes, setDetalhes] = useState<Record<string, ItemDetalhe[] | 'erro'>>({});
   const [abertas, setAbertas] = useState<Set<string>>(new Set());
+  const [movimentoAberto, setMovimentoAberto] = useState<Movimento | null>(null);
+  const [compraAberta, setCompraAberta] = useState<LinhaFatura | null>(null);
   const [metaForm, setMetaForm] = useState<{ meta: PlanoMes['metas'][number] | null } | null>(null);
 
   const carregar = useCallback(async () => {
@@ -75,6 +81,33 @@ export function PlanejarNovo({ mes, ano }: Props) {
       await carregar();
     } catch (e) { erro((e as Error).message || 'Não foi possível salvar.'); }
     finally { setSalvando(false); }
+  }
+
+  // Abre para editar o lançamento tocado na lista de uma categoria: a conta avulsa pela lista do mês e a compra de cartão pela fatura dela.
+  async function abrirItem(item: ItemDetalhe) {
+    try {
+      if (item.origem === 'avulso') {
+        const linhas = await api.get<Parameters<typeof deLinhaPagar>[0][]>(`/api/financeiro/pagar-unificado?ano=${ano}&mes=${mes + 1}&modo=agrupado`);
+        const linha = linhas.find(l => l.id === item.id);
+        if (!linha) throw new Error('não achou');
+        setMovimentoAberto(deLinhaPagar(linha));
+        return;
+      }
+      const cartao = (await api.get<CartaoNovo[]>('/api/financeiro/cartoes')).find(c => c.nome === item.cartaoNome);
+      if (!cartao) throw new Error('não achou o cartão');
+      for (const m of mesesDaFaturaDaCompra(item.data)) {
+        const fatura = await api.get<FaturaNova>(`/api/financeiro/cartoes/${cartao.id}/fatura?ano=${m.ano}&mes=${m.mes}`);
+        const compra = linhasDaFatura(fatura).find(l => l.id === item.id);
+        if (compra) { setCompraAberta(compra); return; }
+      }
+      throw new Error('não achou a compra');
+    } catch { erro('Não consegui abrir este lançamento.'); }
+  }
+
+  function depoisDeEditar() {
+    setMovimentoAberto(null); setCompraAberta(null);
+    abertas.forEach(nome => buscarDetalhe(nome));   // as listas abertas mostram o valor novo
+    void carregar();
   }
 
   async function guardar(valorComSinal: number) {
@@ -154,13 +187,13 @@ export function PlanejarNovo({ mes, ano }: Props) {
           {comLimite.length === 0 && <p className="fn-vazio">Nenhuma categoria com limite ainda.</p>}
           {comLimite.map(c => (
             <CategoriaPlanoNovo key={c.categoriaId} c={c} comLimite previsto={previstoDe(c.nome)} aberto={abertas.has(c.nome)} itens={detalhes[c.nome] ?? null} hoje={hoje}
-              onAlternar={() => alternar(c.nome)}
+              onAlternar={() => alternar(c.nome)} onAbrirItem={i => void abrirItem(i)}
               onEditar={() => setEditando({ tipo: 'pagar', categoriaId: c.categoriaId, nome: c.nome, icone: c.icone, valor: c.valor })} />
           ))}
           {semLimite.length > 0 && <div className="fn-rotulo fn-titulo-lista">Sem limite</div>}
           {semLimite.map(c => c.gasto > 0 ? (
             <CategoriaPlanoNovo key={c.categoriaId} c={c} comLimite={false} previsto={0} aberto={abertas.has(c.nome)} itens={detalhes[c.nome] ?? null} hoje={hoje}
-              onAlternar={() => alternar(c.nome)}
+              onAlternar={() => alternar(c.nome)} onAbrirItem={i => void abrirItem(i)}
               onEditar={() => setEditando({ tipo: 'pagar', categoriaId: c.categoriaId, nome: c.nome, icone: c.icone, valor: 0 })} />
           ) : (
             <button key={c.categoriaId} type="button" className="card fn-plano-linha fn-plano-sem"
@@ -239,6 +272,8 @@ export function PlanejarNovo({ mes, ano }: Props) {
           valorInicial={editando.valor} salvando={salvando} onSalvar={(a, v) => void salvarLimite(a, v)} onFechar={() => setEditando(null)} />
       )}
       {metaForm && <MetaFormSheet key={metaForm.meta?.id ?? 'nova'} meta={metaForm.meta} onFechar={() => setMetaForm(null)} onSalva={() => { setMetaForm(null); void carregar(); }} />}
+      {movimentoAberto && <AcoesMovimentoSheet movimento={movimentoAberto} onFechar={() => setMovimentoAberto(null)} onMudou={depoisDeEditar} />}
+      {compraAberta && <AcoesCompraCartaoSheet compra={compraAberta} onFechar={() => setCompraAberta(null)} onMudou={depoisDeEditar} />}
       {aportando && <AportarMetaSheet key={aportando.id} meta={aportando} salvando={salvando} onConfirmar={v => void guardar(v)} onFechar={() => setAportando(null)} />}
     </div>
   );
