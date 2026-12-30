@@ -272,23 +272,51 @@ export function dataExtenso(iso?: string | null): string {
 }
 
 export type AcaoDaLinha = 'm' | 'n' | 't' | 'i';
-/** O que a linha parece ser: conciliar com um lançamento (m), criar um novo (n), transferência (t) ou ignorada (i). */
-export function acaoDaLinha(l: LinhaExtrato, escolhas: Record<string, string>): AcaoDaLinha {
+
+/** A cor/tipo da linha: as decididas pelo status; as pendentes pelo que está escolhido no seletor ("m", "n", "t:<conta>" ou "i"). */
+export function acaoDaLinha(l: Pick<LinhaExtrato, 'status'>, plano: string): AcaoDaLinha {
   if (l.status === 'ignorada') return 'i';
   if (l.status === 'conciliada') return 'm';
   if (l.status === 'criada') return 'n';
+  const c = plano.charAt(0);
+  return c === 'm' || c === 't' || c === 'i' ? c : 'n';
+}
+
+/** O que a linha pendente faz por padrão: conciliar se já tem conta parecida; transferência se parece uma e só há uma outra conta; senão criar lançamento. */
+export function planoPadraoDaLinha(l: LinhaExtrato, escolhas: Record<string, string>, outrasContas: string[]): string {
   if (escolhaDaLinha(l, escolhas)) return 'm';
-  return l.sugestao?.transferenciaExistente ? 't' : 'n';
+  if (l.sugestao?.transferenciaExistente && outrasContas.length === 1) return `t:${outrasContas[0]}`;
+  return 'n';
 }
 
 /** Os "chips" do alto da conciliação no celular e o total do extrato (só das linhas que estão na tela). */
-export function resumoDasLinhas(linhas: LinhaExtrato[], escolhas: Record<string, string>, ignoradasNoTotal = 0) {
+export function resumoDasLinhas(linhas: LinhaExtrato[], planoDa: (l: LinhaExtrato) => string, ignoradasNoTotal = 0) {
   const r = { conciliar: 0, novos: 0, transferencias: 0, ignorar: ignoradasNoTotal, entradas: 0, saidas: 0 };
   for (const l of linhas) {
     if (l.valor > 0) r.entradas += l.valor; else r.saidas += -l.valor;
     if (l.status !== 'pendente') continue;
-    const a = acaoDaLinha(l, escolhas);
-    if (a === 'm') r.conciliar++; else if (a === 't') r.transferencias++; else r.novos++;
+    const a = acaoDaLinha(l, planoDa(l));
+    if (a === 'm') r.conciliar++; else if (a === 't') r.transferencias++; else if (a === 'i') r.ignorar++; else r.novos++;
+  }
+  return r;
+}
+
+export interface PlanoAplicado { conciliar: { linhaId: string; lancamentoId: string }[]; criar: { linha: LinhaExtrato; categoriaId: string | null }[]; transferir: { linha: LinhaExtrato; contaOutraId: string }[]; ignorar: LinhaExtrato[]; semCategoria: number }
+
+/** Separa o que o "Aplicar conciliação" vai fazer: conciliar (em lote), criar lançamentos, registrar transferências e ignorar. */
+export function montarPlano(linhas: LinhaExtrato[], planoDa: (l: LinhaExtrato) => string, escolhas: Record<string, string>, categorias: Record<string, string>): PlanoAplicado {
+  const r: PlanoAplicado = { conciliar: [], criar: [], transferir: [], ignorar: [], semCategoria: 0 };
+  for (const l of linhas) {
+    if (l.status !== 'pendente') continue;
+    const plano = planoDa(l);
+    if (plano === 'm') { const id = escolhaDaLinha(l, escolhas); if (id) r.conciliar.push({ linhaId: l.id, lancamentoId: id }); }
+    else if (plano.startsWith('t:')) r.transferir.push({ linha: l, contaOutraId: plano.slice(2) });
+    else if (plano === 'i') r.ignorar.push(l);
+    else {
+      const cat = categorias[l.id] || null;
+      if (!cat && l.valor < 0) r.semCategoria++;   // despesa precisa de categoria; receita pode ficar sem
+      r.criar.push({ linha: l, categoriaId: cat });
+    }
   }
   return r;
 }

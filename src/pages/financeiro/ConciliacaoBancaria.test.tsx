@@ -370,30 +370,162 @@ describe('ConciliacaoBancaria — modo celular (Financeiro puro)', () => {
     expect(aoFechar).toHaveBeenCalled();
   });
 
-  it('cada linha mostra a data por extenso, a barra colorida e "Conciliar com:"', async () => {
+  it('cada linha mostra a data por extenso, a barra colorida e a lista com "Conciliar com:" já escolhido', async () => {
     render(<ConciliacaoBancaria compacto />);
     await screen.findByText('ALUGUEL LOJA IMOBILIÁRIA');
     const linha = screen.getByTestId(`linha-${aluguel.id}`);
     expect(linha.getAttribute('data-ac')).toBe('m');
     expect(linha.textContent).toMatch(/3 dez/);
-    expect(linha.textContent).toMatch(/✓ Conciliar com:/);
+    const lista = within(linha).getByLabelText(/O que fazer com ALUGUEL/) as HTMLSelectElement;
+    expect(lista.value).toBe('m');
+    expect(lista.selectedOptions[0].textContent).toMatch(/✓ Conciliar com: Aluguel da loja · 2 dez · previsto/);
+    expect(Array.from(lista.options).map(o => o.value)).toEqual(['m', 'n', 't:conta-2', 'i', 'x:outra', 'x:fatura', 'x:ja']);
     expect(screen.getByTestId('linha-linha-3').getAttribute('data-ac')).toBe('n');
+    expect(within(screen.getByTestId('linha-linha-2')).queryByText(/Pagar fatura/)).toBeNull();   // entrada não paga fatura
   });
 
-  it('"Aplicar conciliação" marca as linhas com conta parecida e abre a confirmação em lote', async () => {
+  it('mudar a lista troca a cor da linha e os chips, e criar novo pede a categoria', async () => {
+    render(<ConciliacaoBancaria compacto />);
+    await screen.findByText('ALUGUEL LOJA IMOBILIÁRIA');
+    const lista = within(screen.getByTestId(`linha-${aluguel.id}`)).getByLabelText(/O que fazer com ALUGUEL/);
+    fireEvent.change(lista, { target: { value: 'i' } });
+    expect(screen.getByTestId(`linha-${aluguel.id}`).getAttribute('data-ac')).toBe('i');
+    expect(screen.getByLabelText('Resumo das linhas').textContent).toMatch(/✓ 1 conciliar.*＋ 1 novos.*⊘ 1 ignorar/);
+    fireEvent.change(lista, { target: { value: 't:conta-2' } });
+    expect(screen.getByTestId(`linha-${aluguel.id}`).getAttribute('data-ac')).toBe('t');
+    fireEvent.change(lista, { target: { value: 'n' } });
+    const categoria = within(screen.getByTestId(`linha-${aluguel.id}`)).getByLabelText('Categoria') as HTMLSelectElement;
+    expect(categoria.options[0].textContent).toBe('Escolha a categoria…');
+    expect(Array.from(categoria.options).map(o => o.textContent)).toContain('🏦 Tarifas');
+    expect(Array.from(categoria.options).map(o => o.textContent)).not.toContain('Vendas');   // despesa não oferece categoria de receita
+  });
+
+  it('"Aplicar conciliação" faz tudo de uma vez: concilia em lote, cria, transfere e ignora', async () => {
+    post.mockImplementation((u: string) => Promise.resolve(u.endsWith('/conciliar-lote') ? { conciliadas: 1, falhas: 0, resultados: [] } : {}));
+    render(<ConciliacaoBancaria compacto />);
+    await screen.findByText('ALUGUEL LOJA IMOBILIÁRIA');
+    fireEvent.change(within(screen.getByTestId('linha-linha-2')).getByLabelText(/O que fazer com PIX/), { target: { value: 'n' } });
+    fireEvent.change(within(screen.getByTestId('linha-linha-3')).getByLabelText('Categoria'), { target: { value: 'cat-1' } });
+    fireEvent.change(within(screen.getByTestId('linha-linha-3')).getByLabelText(/O que fazer com TARIFA/), { target: { value: 'i' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar conciliação' }));
+    await waitFor(() => expect(sucesso).toHaveBeenCalledWith('3 linhas aplicadas.'));
+    expect(post).toHaveBeenCalledWith('/api/financeiro/extrato/linhas/conciliar-lote', { itens: [{ linhaId: 'linha-1', lancamentoId: 'lanc-1' }] });
+    expect(post).toHaveBeenCalledWith('/api/financeiro/extrato/linhas/linha-2/criar-lancamento', { categoriaId: null, descricao: 'PIX RECEBIDO MARIA', data: '2026-12-04' });
+    expect(post).toHaveBeenCalledWith('/api/financeiro/extrato/linhas/linha-3/ignorar', {});
+  });
+
+  it('transferência vai com a conta escolhida', async () => {
+    render(<ConciliacaoBancaria compacto />);
+    await screen.findByText('ALUGUEL LOJA IMOBILIÁRIA');
+    fireEvent.change(within(screen.getByTestId(`linha-${aluguel.id}`)).getByLabelText(/O que fazer com ALUGUEL/), { target: { value: 't:conta-2' } });
+    fireEvent.change(within(screen.getByTestId('linha-linha-2')).getByLabelText(/O que fazer com PIX/), { target: { value: 'i' } });
+    fireEvent.change(within(screen.getByTestId('linha-linha-3')).getByLabelText(/O que fazer com TARIFA/), { target: { value: 'i' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar conciliação' }));
+    await waitFor(() => expect(sucesso).toHaveBeenCalled());
+    expect(post).toHaveBeenCalledWith('/api/financeiro/extrato/linhas/linha-1/transferencia', { contaOutraId: 'conta-2' });
+  });
+
+  it('despesa nova sem categoria bloqueia o Aplicar com um aviso', async () => {
     render(<ConciliacaoBancaria compacto />);
     await screen.findByText('ALUGUEL LOJA IMOBILIÁRIA');
     fireEvent.click(screen.getByRole('button', { name: 'Aplicar conciliação' }));
-    const janela = await screen.findByRole('dialog', { name: 'Confirmar linhas selecionadas' });
-    expect(within(janela).getByRole('heading', { name: 'Confirmar 2 linhas' })).toBeTruthy();
+    expect(aviso).toHaveBeenCalledWith('1 despesa nova está sem categoria. Escolha a categoria de cada uma.');
+    expect(post).not.toHaveBeenCalled();
   });
 
-  it('sem nenhuma linha com conta parecida, "Aplicar conciliação" avisa', async () => {
-    respostaLinhas = { itens: [tarifa], total: 1, totaisPorSituacao: totais({ pendente: 1 }) };
+  it('sem nada pendente avisa que não há o que aplicar', async () => {
+    respostaLinhas = { itens: [linhaExtrato({ id: 'c1', status: 'conciliada', decisao: 'pagou', descricao: 'JA CONCILIADA', sugestao: null })], total: 1, totaisPorSituacao: totais({ conciliada: 1 }) };
     render(<ConciliacaoBancaria compacto />);
-    await screen.findByText('TARIFA PACOTE');
+    await screen.findByText('JA CONCILIADA');
     fireEvent.click(screen.getByRole('button', { name: 'Aplicar conciliação' }));
-    expect(aviso).toHaveBeenCalledWith(expect.stringMatching(/Nenhuma linha com conta parecida/));
+    expect(aviso).toHaveBeenCalledWith('Nada para aplicar: escolha o que fazer com cada linha pendente.');
+  });
+
+  it('se algumas falharem, mostra quantas deram certo e o motivo', async () => {
+    post.mockImplementation((u: string) => (u.endsWith('/ignorar') ? Promise.reject(new Error('Linha já decidida')) : Promise.resolve({ conciliadas: 2, falhas: 0, resultados: [] })));
+    render(<ConciliacaoBancaria compacto />);
+    await screen.findByText('ALUGUEL LOJA IMOBILIÁRIA');
+    fireEvent.change(within(screen.getByTestId('linha-linha-3')).getByLabelText(/O que fazer com TARIFA/), { target: { value: 'i' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar conciliação' }));
+    await waitFor(() => expect(aviso).toHaveBeenCalledWith('2 linhas aplicadas, mas 1 não deu certo: Linha já decidida'));
+  });
+
+  it('se tudo falhar, mostra o erro do servidor', async () => {
+    post.mockRejectedValue(new Error('Sem permissão'));
+    render(<ConciliacaoBancaria compacto />);
+    await screen.findByText('ALUGUEL LOJA IMOBILIÁRIA');
+    fireEvent.change(within(screen.getByTestId('linha-linha-3')).getByLabelText(/O que fazer com TARIFA/), { target: { value: 'i' } });
+    fireEvent.change(within(screen.getByTestId('linha-linha-2')).getByLabelText(/O que fazer com PIX/), { target: { value: 'i' } });
+    fireEvent.change(within(screen.getByTestId(`linha-${aluguel.id}`)).getByLabelText(/O que fazer com ALUGUEL/), { target: { value: 'i' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar conciliação' }));
+    await waitFor(() => expect(erro).toHaveBeenCalledWith('Sem permissão'));
+  });
+
+  it('as opções "escolher outro lançamento", "pagar fatura" e "já lançado" abrem as janelas de sempre', async () => {
+    render(<ConciliacaoBancaria compacto />);
+    await screen.findByText('ALUGUEL LOJA IMOBILIÁRIA');
+    const lista = within(screen.getByTestId(`linha-${aluguel.id}`)).getByLabelText(/O que fazer com ALUGUEL/);
+    fireEvent.change(lista, { target: { value: 'x:outra' } });
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+    cleanup();
+    render(<ConciliacaoBancaria compacto />);
+    await screen.findByText('ALUGUEL LOJA IMOBILIÁRIA');
+    fireEvent.change(within(screen.getByTestId(`linha-${aluguel.id}`)).getByLabelText(/O que fazer com ALUGUEL/), { target: { value: 'x:ja' } });
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+    cleanup();
+    render(<ConciliacaoBancaria compacto />);
+    await screen.findByText('ALUGUEL LOJA IMOBILIÁRIA');
+    fireEvent.change(within(screen.getByTestId(`linha-${aluguel.id}`)).getByLabelText(/O que fazer com ALUGUEL/), { target: { value: 'x:fatura' } });
+    await waitFor(() => expect(get).toHaveBeenCalledWith('/api/financeiro/cartoes'));
+  });
+
+  it('"já lançado" com um lançamento sugerido liga direto a ele', async () => {
+    const comJa = linhaExtrato({ id: 'j1', descricao: 'PAGTO JA LANCADO', sugestao: { candidatos: [], jaLancado: candidato({ lancamentoId: 'lanc-7', descricao: 'Luz' }), dica: null, textoDica: null, ambigua: false } });
+    respostaLinhas = { itens: [comJa], total: 1, totaisPorSituacao: totais({ pendente: 1 }) };
+    render(<ConciliacaoBancaria compacto />);
+    await screen.findByText('PAGTO JA LANCADO');
+    expect(screen.getByText(/Já lançado\? Luz/)).toBeTruthy();
+    fireEvent.change(within(screen.getByTestId('linha-j1')).getByLabelText(/O que fazer com PAGTO/), { target: { value: 'x:ja' } });
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/api/financeiro/extrato/linhas/j1/ja-lancado', { lancamentoId: 'lanc-7' }));
+  });
+
+  it('outra conta parecida na lista: escolher conciliar com ela', async () => {
+    const duas = linhaExtrato({ id: 'd1', descricao: 'DUAS OPCOES', sugestao: { candidatos: [candidato({ lancamentoId: 'p1', descricao: 'Primeiro', valor: 1200 }), candidato({ lancamentoId: 'p2', descricao: 'Segundo', valor: 1200 })], jaLancado: null, dica: null, textoDica: null, ambigua: true } });
+    respostaLinhas = { itens: [duas], total: 1, totaisPorSituacao: totais({ pendente: 1 }) };
+    post.mockResolvedValue({ conciliadas: 1, falhas: 0, resultados: [] });
+    render(<ConciliacaoBancaria compacto />);
+    await screen.findByText('DUAS OPCOES');
+    const lista = within(screen.getByTestId('linha-d1')).getByLabelText(/O que fazer com DUAS/) as HTMLSelectElement;
+    expect(lista.value).toBe('n');   // ambígua: nada vem escolhido sozinho
+    fireEvent.change(lista, { target: { value: 'm:p2' } });
+    expect(lista.value).toBe('m');
+    expect(lista.selectedOptions[0].textContent).toMatch(/Segundo/);
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar conciliação' }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/api/financeiro/extrato/linhas/conciliar-lote', { itens: [{ linhaId: 'd1', lancamentoId: 'p2' }] }));
+  });
+
+  it('dicas da linha: transferência existente, cartão e valor diferente; com uma só outra conta já vem como transferência', async () => {
+    const t = linhaExtrato({ id: 't1', descricao: 'SAQUE CAIXA', valor: -300, sugestao: { candidatos: [], jaLancado: null, dica: 'saque', textoDica: 'Parece um saque', ambigua: false, cartaoSugeridoNome: 'Nubank', transferenciaExistente: { grupoId: 'g', valor: 300, data: '2026-12-24T12:00:00Z', observacao: null } } });
+    const diferente = linhaExtrato({ id: 'v1', descricao: 'VALOR DIFERENTE', sugestao: { candidatos: [candidato({ lancamentoId: 'q1', valor: 1199, valorDiferente: true })], jaLancado: null, dica: null, textoDica: null, ambigua: false } });
+    respostaLinhas = { itens: [t, diferente], total: 2, totaisPorSituacao: totais({ pendente: 2 }) };
+    render(<ConciliacaoBancaria compacto />);
+    await screen.findByText('SAQUE CAIXA');
+    expect(screen.getByTestId('linha-t1').getAttribute('data-ac')).toBe('t');
+    expect(screen.getByText(/Parece uma transferência: já existe R\$\s300,00 em 24 dez/)).toBeTruthy();
+    expect(screen.getByText(/Parece pagamento do cartão Nubank/)).toBeTruthy();
+    expect(screen.getByText(/Parece um saque/)).toBeTruthy();
+    fireEvent.change(within(screen.getByTestId('linha-v1')).getByLabelText(/O que fazer com VALOR/), { target: { value: 'm:q1' } });
+    expect(screen.getByText(/um pouco diferente do extrato/)).toBeTruthy();
+  });
+
+  it('linhas decididas mostram o que foi feito e o botão Desfazer', async () => {
+    respostaLinhas = { itens: [linhaExtrato({ id: 'c1', status: 'conciliada', decisao: 'pagou', descricao: 'JA CONCILIADA', sugestao: null, decididoPorNome: 'André', lancamento: { id: 'l', tipo: 'pagar', status: 'pago', descricao: 'Aluguel', valor: 1200, vencimento: '2026-12-02T12:00:00Z', contaBancariaId: 'conta-1', contaNome: 'Santander' } })], total: 1, totaisPorSituacao: totais({ conciliada: 1 }) };
+    render(<ConciliacaoBancaria compacto />);
+    await screen.findByText('JA CONCILIADA');
+    expect(screen.getByText(/Confirmada com um lançamento/)).toBeTruthy();
+    expect(screen.getByText(/por André/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Desfazer' }));
+    await waitFor(() => expect(post).toHaveBeenCalledWith('/api/financeiro/extrato/linhas/c1/desfazer', {}));
   });
 
   it('"Outro arquivo" mostra só o importador e "Voltar às linhas" volta', async () => {
