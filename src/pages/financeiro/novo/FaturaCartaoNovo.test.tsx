@@ -44,10 +44,11 @@ describe('FaturaCartaoNovo', () => {
     respostas(FATURA);
     await montar();
     expect(get).toHaveBeenCalledWith('/api/financeiro/cartoes/c1/fatura?ano=2026&mes=12');
-    expect(screen.getByLabelText('Fatura do mês').textContent).toMatch(/vence 12\/12/);
-    expect(screen.getByText('Pendente')).toBeTruthy();
+    expect(document.querySelector('.fn-fatura-datas')?.textContent).toMatch(/Fecha em 5 dez · vence em 12 dez · paga com Nubank conta/);
+    expect(screen.getByText('Vencida há 17 dias')).toBeTruthy();
+    expect(screen.getByText('Compras da fatura · 2')).toBeTruthy();
     expect(screen.getByText('Mercado (1/2)')).toBeTruthy();
-    expect(screen.getByText('semana')).toBeTruthy();
+    expect(screen.getByText('📝 semana')).toBeTruthy();
     expect(screen.getByText(/Juros do rotativo/)).toBeTruthy();
   });
 
@@ -136,7 +137,7 @@ describe('FaturaCartaoNovo', () => {
     respostas({ ...FATURA, status: 'parcial', totalAntecipado: 100, restante: 200 });
     await montar();
     expect(screen.getByText(/Já adiantado.*100,00.*falta.*200,00/)).toBeTruthy();
-    expect(screen.getByText('Parcial')).toBeTruthy();
+    expect(screen.getByText('Paga em parte · Vencida há 17 dias')).toBeTruthy();
   });
 
   it('sem referências do servidor, usa o mês de hoje como limite', async () => {
@@ -290,14 +291,14 @@ describe('FaturaCartaoNovo · compras e cartão', () => {
       return Promise.resolve([]);
     });
     await montar();
-    fireEvent.click(screen.getByText('Lançar compra'));
+    fireEvent.click(screen.getByText('+ Compra'));
     await act(async () => { await Promise.resolve(); await Promise.resolve(); });
-    fireEvent.click(screen.getByLabelText('Valor'));
+    fireEvent.click(screen.getByLabelText(/^Valor/));
     tecla('9'); tecla('Confirmar');
     fireEvent.change(screen.getByLabelText('Descrição'), { target: { value: 'Café' } });
     fireEvent.change(screen.getByLabelText('Categoria'), { target: { value: 'k1' } });
     const antes = get.mock.calls.filter(c => String(c[0]).includes('/fatura?')).length;
-    await clicar('Lançar');
+    await clicar('Salvar');
     expect(post).toHaveBeenCalledWith('/api/financeiro/cartoes/c1/lancamentos', expect.objectContaining({ descricao: 'Café', valor: 9, categoriaId: 'k1' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(get.mock.calls.filter(c => String(c[0]).includes('/fatura?')).length).toBe(antes + 1);
@@ -334,8 +335,8 @@ describe('FaturaCartaoNovo · compras e cartão', () => {
     await montar();
     fireEvent.click(screen.getByLabelText('Editar cartão'));
     fireEvent.click(screen.getByLabelText('Fechar'));
-    fireEvent.click(screen.getByText('Lançar compra'));
-    fireEvent.click(screen.getByLabelText('Fechar'));
+    fireEvent.click(screen.getByText('+ Compra'));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
     fireEvent.click(screen.getByRole('button', { name: /Mercado/ }));
     fireEvent.click(screen.getByLabelText('Fechar'));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -344,3 +345,57 @@ describe('FaturaCartaoNovo · compras e cartão', () => {
   });
 });
 
+
+
+describe('FaturaCartaoNovo · visual do protótipo', () => {
+  it('o topo é o cartão na cor do banco, com bandeira, valor, situação e limite usado e disponível', async () => {
+    respostas(FATURA);
+    render(<FaturaCartaoNovo cartao={{ ...CARTAO, bandeira: 'mastercard' }} mes={11} ano={2026} resumo={{ usado: 250, disponivel: 750, qtdCompras: 2, status: 'ok' }} bancoDaConta="santander" onVoltar={voltar} onCartaoMudou={mudou} />);
+    await act(async () => { for (let i = 0; i < 4; i++) await Promise.resolve(); });
+    const topo = screen.getByLabelText('Fatura do mês');
+    expect(topo.textContent).toMatch(/NubankMASTERCARDFatura de dezembro/);
+    expect(topo.textContent).toMatch(/Usado R\$\s250,00/);
+    expect(topo.textContent).toMatch(/Disponível R\$\s750,00/);
+    expect((topo.querySelector('.fn-cartao') as HTMLElement).style.background).toContain('#8A05BE');   // pelo nome, não pelo banco da conta
+  });
+
+  it('fatura paga: mostra a data, a conta e o botão de desfazer', async () => {
+    respostas({ ...FATURA, status: 'pago', pagoEm: '2026-12-12T10:00:00' });
+    await montar();
+    expect(screen.getByText('✓ Paga em 12 dez')).toBeTruthy();
+    expect(screen.getByText(/Fatura paga em 12 dez 2026 com Nubank conta \(R\$\s300,00\)\. Virou uma movimentação da conta\./)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Desfazer pagamento/ })).toBeTruthy();
+  });
+
+  it('as compras vêm agrupadas por dia, com o total do dia e o ícone da categoria', async () => {
+    get.mockImplementation((url: string) => {
+      if (url.includes('/fatura?')) return Promise.resolve({ ...FATURA, itens: [
+        { id: 'i1', descricao: 'Farmácia', valor: 64.9, dataCompra: '2026-12-02T00:00:00', categoriaNome: 'Saúde', categoriaId: 'k1', observacao: null, numeroParcela: null, totalParcelas: null },
+        { id: 'i2', descricao: 'Café', valor: 10, dataCompra: '2026-12-02T00:00:00', categoriaNome: 'Saúde', categoriaId: 'k1', observacao: null, numeroParcela: null, totalParcelas: null },
+        { id: 'i3', descricao: 'Mercado', valor: 312.4, dataCompra: '2026-11-28T00:00:00', categoriaNome: 'Casa', categoriaId: null, observacao: null, numeroParcela: null, totalParcelas: null }] });
+      if (url.includes('categorias')) return Promise.resolve([{ id: 'k1', nome: 'Saúde', icone: '💊' }, { id: 'k2', nome: 'Casa', icone: '🏠' }]);
+      if (url.includes('referencia')) return Promise.resolve(REFS);
+      return Promise.resolve([]);
+    });
+    await montar();
+    const dias = screen.getAllByRole('region').map(r => r.getAttribute('aria-label')).filter(l => l !== 'Fatura do mês');
+    expect(dias).toEqual(['quarta-feira, 2 de dez', 'sábado, 28 de nov']);
+    expect(screen.getAllByText('💊')).toHaveLength(2);
+    expect(screen.getByText('🏠')).toBeTruthy();
+    expect(screen.getByText(/−R\$\s74,90/)).toBeTruthy();
+  });
+
+  it('juros do rotativo e parcelamento da fatura têm ícone próprio', async () => {
+    respostas({ ...FATURA, parcelasFinanciamento: [{ id: 'p', descricao: 'Parcelamento', valor: 50, vencimento: '2026-12-10T00:00:00', observacao: null, numeroParcela: 1, totalParcelas: 3 }] });
+    await montar();
+    expect(screen.getByText('%')).toBeTruthy();
+    expect(screen.getByText('🏦')).toBeTruthy();
+  });
+
+  it('o Editar do cartão fica na linha das datas', async () => {
+    respostas(FATURA);
+    await montar();
+    fireEvent.click(screen.getByText('✎ Editar'));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+  });
+});

@@ -58,7 +58,7 @@ export function FinanceiroNovoMobile() {
           <MovimentosNovo key={filtroInicial.n} mes={mes} ano={ano} versao={versao} tipoInicial={filtroInicial.tipo} situacaoInicial={filtroInicial.situacao} selecionarInicial={filtroInicial.selecionar}
             onTipo={tipo => setFiltroInicial(f => ({ ...f, tipo }))} />
         )}
-        {aba === 'cartoes' && <CartoesNovo mes={mes} ano={ano} />}
+        {aba === 'cartoes' && <CartoesNovo mes={mes} ano={ano} versao={versao} />}
         {aba === 'contas' && <ContasNovo mes={mes} ano={ano} />}
         {aba === 'planejar' && <PlanejarNovo mes={mes} ano={ano} />}
       </div>
