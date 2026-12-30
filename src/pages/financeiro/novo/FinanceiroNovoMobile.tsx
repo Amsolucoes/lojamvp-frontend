@@ -49,7 +49,7 @@ export function FinanceiroNovoMobile() {
   function alternarTema() { alternarClaroEscuro(); setEscuro(estaEscuro()); }
 
   return (
-    <div className="fn-shell">
+    <div className={`fn-shell${aba === 'movimentos' && filtroInicial.tipo !== 'todas' ? ` fn-tela-${filtroInicial.tipo}` : ''}`}>
       <TopoFinanceiroNovo mes={mes} ano={ano} escuro={escuro} onMudarMes={mudarMes}
         onAlternarTema={alternarTema} onConfig={() => navigate('/configuracoes')} />
       <div className="fn-conteudo" ref={conteudo}>
