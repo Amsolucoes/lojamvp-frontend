@@ -12,6 +12,9 @@ import {
 } from '../../../utils/selecaoMovimentos';
 import { imprimirMovimentos } from '../../../utils/relatorioMovimentos';
 import { AcoesMovimentoSheet } from './AcoesMovimentoSheet';
+import { PagarFaturaSheet } from './PagarFaturaSheet';
+import { ehFaturaPagavel, referenciaDaFatura, subtituloDoPagamento } from '../../../utils/faturaMovimento';
+import type { ModoPagamento } from '../../../utils/cartoesNovo';
 import { CalendarioMovimentos } from './CalendarioMovimentos';
 import { fmtSinal, ItemMovimentoNovo, type ApoioVisual } from './ItemMovimentoNovo';
 import {
@@ -35,6 +38,8 @@ interface Props {
   onTipo?: (tipo: FiltroTipoMov) => void;   // avisa a tela de fora qual aba está aberta
 }
 
+const OK_FATURA: Record<ModoPagamento, string> = { total: 'Fatura paga!', parcial: 'Pagamento parcial registrado!', parcelado: 'Fatura parcelada!' };
+
 // Aba Movimentos do novo financeiro: contas a pagar e a receber do mês numa lista só, por dia.
 export function MovimentosNovo({ mes, ano, tipoInicial = 'todas', situacaoInicial = 'tudo', selecionarInicial = false, versao: versaoExterna = 0, onTipo }: Props) {
   const { sucesso, erro: avisarErro } = useToast();
@@ -53,6 +58,8 @@ export function MovimentosNovo({ mes, ano, tipoInicial = 'todas', situacaoInicia
   const [selecionadas, setSelecionadas] = useState<Set<string>>(new Set());
   const [pagamento, setPagamento] = useState<{ movs: Movimento[]; contas: { id: string; nome: string; ativa: boolean }[] } | null>(null);
   const [apoio, setApoio] = useState<ApoioVisual>({ icones: {}, bancoDaConta: {} });
+  const [faturaAPagar, setFaturaAPagar] = useState<{ m: Movimento; contas: { id: string; nome: string }[]; contaInicial: string } | null>(null);
+  const [pagandoFatura, setPagandoFatura] = useState(false);
   const [versao, setVersao] = useState(0);   // sobe depois de dar baixa/editar/excluir, para buscar de novo
 
   useEffect(() => { setTipo(tipoInicial); setSituacao(situacaoInicial); }, [tipoInicial, situacaoInicial]);
@@ -110,6 +117,31 @@ export function MovimentosNovo({ mes, ano, tipoInicial = 'todas', situacaoInicia
       const contas = await api.get<{ id: string; nome: string; ativa: boolean }[]>('/api/financeiro/contas');
       setPagamento({ movs, contas });
     } catch { avisarErro('Não consegui carregar as contas.'); }
+  }
+  // A fatura do cartão se paga direto daqui (mesma janela da aba Cartões); as demais contas abrem os detalhes.
+  async function abrirFatura(m: Movimento) {
+    try {
+      const [contas, cartoes] = await Promise.all([
+        api.get<{ id: string; nome: string; ativa: boolean }[]>('/api/financeiro/contas'),
+        api.get<{ id: string; contaBancariaId?: string | null }[]>('/api/financeiro/cartoes'),
+      ]);
+      setFaturaAPagar({ m, contas: contas.filter(c => c.ativa), contaInicial: cartoes.find(c => c.id === m.cartaoId)?.contaBancariaId ?? '' });
+    } catch { avisarErro('Não consegui abrir o pagamento da fatura.'); }
+  }
+  const abrir = (m: Movimento) => { if (ehFaturaPagavel(m)) void abrirFatura(m); else setAberto(m); };
+
+  async function pagarFatura(corpo: Record<string, unknown>, modo: ModoPagamento) {
+    if (!faturaAPagar) return;
+    const { m } = faturaAPagar;
+    const { ano, mes } = referenciaDaFatura(m);
+    setPagandoFatura(true);
+    try {
+      await api.post(`/api/financeiro/cartoes/${m.cartaoId}/fatura/pagamento?ano=${ano}&mes=${mes}`, corpo);
+      sucesso(OK_FATURA[modo]);
+      setFaturaAPagar(null);
+      setVersao(v => v + 1);
+    } catch (e) { avisarErro((e as Error).message || 'Não foi possível pagar a fatura.'); }
+    finally { setPagandoFatura(false); }
   }
   const doMes = totaisMovimentos(movimentos);
 
@@ -174,7 +206,7 @@ export function MovimentosNovo({ mes, ano, tipoInicial = 'todas', situacaoInicia
       ) : erro ? (
         <p className="fn-aviso-erro" role="alert">Não consegui carregar os movimentos deste mês.</p>
       ) : calendario ? (
-        <CalendarioMovimentos ano={ano} mes={mes} movimentos={lista} hoje={hoje} apoio={apoio} onAbrir={setAberto} />
+        <CalendarioMovimentos ano={ano} mes={mes} movimentos={lista} hoje={hoje} apoio={apoio} onAbrir={abrir} />
       ) : grupos.length === 0 ? (
         <p className="fn-vazio">Nenhum movimento {busca || situacao !== 'tudo' || tipo !== 'todas' ? 'com esses filtros' : 'neste mês'}.</p>
       ) : (
@@ -185,7 +217,7 @@ export function MovimentosNovo({ mes, ano, tipoInicial = 'todas', situacaoInicia
               <ItemMovimentoNovo key={m.id} m={m} hoje={hoje} apoio={apoio} apagada={selecionando && !podeSelecionar(m)}
                 ariaPressed={selecionando && podeSelecionar(m) ? selecionadas.has(m.id) : undefined}
                 marca={selecionando && podeSelecionar(m) ? (selecionadas.has(m.id) ? <CheckSquare size={20} className="fn-marca on" /> : <Square size={20} className="fn-marca" />) : undefined}
-                onClick={() => { if (!selecionando) setAberto(m); else if (podeSelecionar(m)) setSelecionadas(sel => alternarSelecao(sel, m.id)); }} />
+                onClick={() => { if (!selecionando) abrir(m); else if (podeSelecionar(m)) setSelecionadas(sel => alternarSelecao(sel, m.id)); }} />
             ))}
           </section>
         ))
@@ -204,6 +236,11 @@ export function MovimentosNovo({ mes, ano, tipoInicial = 'todas', situacaoInicia
       {aberto && (
         <AcoesMovimentoSheet movimento={aberto} onFechar={() => setAberto(null)} onMudou={() => { setAberto(null); setVersao(v => v + 1); }}
           onPagarComAjustes={m => { setAberto(null); void abrirPagamento([m]); }} />
+      )}
+      {faturaAPagar && (
+        <PagarFaturaSheet restante={faturaAPagar.m.valor} subtitulo={subtituloDoPagamento(faturaAPagar.m.cartaoNome ?? 'Cartão', faturaAPagar.m.data, hoje)}
+          contaInicial={faturaAPagar.contaInicial} contas={faturaAPagar.contas} salvando={pagandoFatura}
+          onConfirmar={(corpo, modo) => void pagarFatura(corpo, modo)} onFechar={() => setFaturaAPagar(null)} />
       )}
       {pagamento && (
         <PagarLoteModal itens={pagamento.movs.map(paraItemDoLote)} contas={pagamento.contas} permitirCartao={pagamento.movs.length > 1 || pagamento.movs[0].modo === 'avulsa'}

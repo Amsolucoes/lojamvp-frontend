@@ -17,6 +17,7 @@ import { CartaoFormSheet } from './CartaoFormSheet';
 import { CompraCartaoSheet } from './CompraCartaoSheet';
 import { compraEditavel } from '../../../utils/comprasCartaoNovo';
 import { rotuloDia } from '../../../utils/movimentosNovo';
+import { subtituloDoPagamento } from '../../../utils/faturaMovimento';
 
 const fmt = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const dataCurta = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
@@ -192,7 +193,7 @@ export function FaturaCartaoNovo({ cartao, mes, ano, resumo, bancoDaConta, onVol
       )}
 
       {pagando && fatura && (
-        <PagarFaturaSheet restante={aPagar} contaInicial={cartao.contaBancariaId ?? ''} contas={contas} salvando={salvando}
+        <PagarFaturaSheet restante={aPagar} subtitulo={subtituloDoPagamento(cartao.nome, fatura.vencimento, hoje)} contaInicial={cartao.contaBancariaId ?? ''} contas={contas} salvando={salvando}
           onConfirmar={(corpo, modo) => void enviar(corpo, OK_PAGAMENTO[modo])} onFechar={() => setPagando(false)} />
       )}
       {adiantando && fatura && (

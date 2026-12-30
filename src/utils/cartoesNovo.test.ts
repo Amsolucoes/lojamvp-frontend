@@ -92,6 +92,16 @@ describe('pagamento da fatura', () => {
     expect(montarPagamento(f({ modo: 'parcelado', valorEntrada: 50, primeiraParcela: '2027-02-10' }))).toMatchObject({ modo: 'parcelado', totalParcelas: 3, valorEntrada: 50, primeiraParcela: '2027-02-10' });
     expect(montarPagamento(f({ modo: 'parcelado' })).primeiraParcela).toBeNull();
   });
+  it('juros: só no pagamento total, nunca negativo, e só vai no corpo quando maior que zero', () => {
+    expect(formPagamentoVazio('c1', HOJE).juros).toBe(0);
+    expect(erroDoPagamento(f({ juros: -1 }), 500, HOJE)).toMatch(/juros/);
+    expect(erroDoPagamento(f({ juros: 12.5 }), 500, HOJE)).toBeNull();
+    expect(montarPagamento(f({ juros: 12.5 }))).toEqual({ modo: 'total', juros: 12.5, contaBancariaId: 'c1', dataPagamento: HOJE, naoAfetaSaldo: false });
+    expect(montarPagamento(f({ juros: 0 }))).not.toHaveProperty('juros');
+    expect(montarPagamento(f({ modo: 'parcial', valorPago: 100, juros: 12.5 }))).not.toHaveProperty('juros');
+    expect(montarPagamento(f({ modo: 'parcelado', juros: 12.5 }))).not.toHaveProperty('juros');
+    expect(erroDoPagamento(f({ modo: 'parcial', valorPago: 100, juros: -5 }), 500, HOJE)).toBeNull();   // campo escondido nesse modo
+  });
   it('resumo do parcelamento', () => {
     expect(resumoParcelamento(600, 0, 3)).toEqual({ saldo: 600, porParcela: 200 });
     expect(resumoParcelamento(600, 100, 3)).toEqual({ saldo: 500, porParcela: 166.67 });

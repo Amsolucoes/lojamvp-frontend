@@ -83,16 +83,18 @@ export interface FormPagamentoFatura {
   valorEntrada: number;      // parcelado (opcional)
   totalParcelas: number;     // parcelado
   primeiraParcela: string;   // parcelado (opcional; vazio = mês seguinte ao vencimento)
+  juros: number;             // só no pagamento total: juros/multa pagos junto (vira uma saída à parte no servidor)
 }
 
 export function formPagamentoVazio(contaBancariaId: string, hoje: string): FormPagamentoFatura {
-  return { modo: 'total', contaBancariaId, dataPagamento: hoje, valorPago: 0, valorEntrada: 0, totalParcelas: 3, primeiraParcela: '' };
+  return { modo: 'total', contaBancariaId, dataPagamento: hoje, valorPago: 0, valorEntrada: 0, totalParcelas: 3, primeiraParcela: '', juros: 0 };
 }
 
 /** Mensagem do que está errado, ou null. `restante` é o que falta pagar da fatura. */
 export function erroDoPagamento(f: FormPagamentoFatura, restante: number, hoje: string): string | null {
   if (!f.dataPagamento) return 'Informe a data do pagamento.';
   if (f.dataPagamento > hoje) return 'A data do pagamento não pode ser no futuro.';
+  if (f.modo === 'total' && f.juros < 0) return 'Os juros não podem ser negativos.';
   if (f.modo === 'parcial') {
     if (!(f.valorPago > 0)) return 'Informe quanto vai pagar agora.';
     if (f.valorPago >= restante) return 'Para pagar tudo, use "Pagar tudo".';
@@ -109,7 +111,7 @@ export function montarPagamento(f: FormPagamentoFatura): Record<string, unknown>
   const comum = { contaBancariaId: f.contaBancariaId || null, dataPagamento: f.dataPagamento, naoAfetaSaldo: !f.contaBancariaId };
   if (f.modo === 'parcial') return { modo: 'parcial', valorPago: f.valorPago, ...comum };
   if (f.modo === 'parcelado') return { modo: 'parcelado', totalParcelas: f.totalParcelas, valorEntrada: f.valorEntrada, primeiraParcela: f.primeiraParcela || null, ...comum };
-  return { modo: 'total', ...comum };
+  return f.juros > 0 ? { modo: 'total', juros: f.juros, ...comum } : { modo: 'total', ...comum };
 }
 
 /** Quanto sobra para parcelar (fatura menos a entrada) e quanto fica cada parcela, sem juros (o banco informa o valor real). */
