@@ -28,6 +28,7 @@ const VAZIO = { ...PLANO, categorias: [], categoriasReceita: [], metas: [] };
 const fluxo = async () => { await act(async () => { for (let i = 0; i < 4; i++) await Promise.resolve(); }); };
 const montar = async (mes = 11) => { render(<PlanejarNovo mes={mes} ano={2026} />); await fluxo(); };
 const tecla = (t: string) => fireEvent.click(screen.getByLabelText(t));
+const abrirLimite = (nome: string, rotulo = '✎ Editar limite') => { fireEvent.click(screen.getByLabelText(`${nome}, ver lançamentos`)); fireEvent.click(screen.getByText(rotulo)); };
 const aba = (nome: string) => fireEvent.click(screen.getByRole('tab', { name: nome }));
 beforeEach(() => { get.mockReset(); del.mockReset(); put.mockReset(); post.mockReset(); sucesso.mockReset(); erro.mockReset(); get.mockResolvedValue(PLANO); put.mockResolvedValue({}); post.mockResolvedValue({}); });
 afterEach(cleanup);
@@ -40,11 +41,10 @@ describe('PlanejarNovo · despesas', () => {
     expect(hero.textContent).toMatch(/210,00/);
     expect(hero.textContent).toMatch(/200,00 planejados|de R\$\s200,00/);
     expect(hero.textContent).toMatch(/Passou R\$\s10,00/);
-    const linhas = screen.getAllByRole('progressbar');
-    expect(linhas.length).toBeGreaterThan(1);
+    expect(screen.getAllByRole('img', { name: /do planejado/ }).length).toBeGreaterThan(1);
     expect(screen.getByText('120%')).toBeTruthy();
     expect(screen.getByText('Sem limite')).toBeTruthy();
-    expect(screen.getByText(/Gasto R\$\s20,00 · definir limite/)).toBeTruthy();
+    expect(screen.getByText(/R\$\s20,00 neste mês · sem limite/)).toBeTruthy();
   });
 
   it('sem limites mostra a dica; sem categorias, o aviso', async () => {
@@ -62,7 +62,7 @@ describe('PlanejarNovo · despesas', () => {
 
   it('edita o limite de uma categoria e manda a lista completa', async () => {
     await montar();
-    fireEvent.click(screen.getByText('🛒 Mercado'));
+    abrirLimite('Mercado');
     expect(screen.getByRole('dialog', { name: 'Planejar Mercado' })).toBeTruthy();
     fireEvent.click(screen.getByLabelText('Limite do mês'));
     tecla('Limpar'); tecla('2'); tecla('5'); tecla('0'); tecla('Confirmar');
@@ -77,12 +77,12 @@ describe('PlanejarNovo · despesas', () => {
 
   it('definir limite numa categoria sem limite liga e salva; desligar zera', async () => {
     await montar();
-    fireEvent.click(screen.getByText('🛒 Transporte'));
+    abrirLimite('Transporte', '✎ Definir limite');
     fireEvent.click(screen.getByLabelText('Limite do mês'));
     tecla('8'); tecla('0'); tecla('Confirmar');
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Salvar' })); await Promise.resolve(); await Promise.resolve(); });
     expect(put.mock.calls[0][1].itens.find((i: { categoriaId: string }) => i.categoriaId === 'Transporte')).toMatchObject({ ativo: true, valor: 80 });
-    fireEvent.click(screen.getByText('🛒 Lazer'));
+    abrirLimite('Lazer');
     fireEvent.click(screen.getByLabelText('Acompanhar o limite desta categoria'));
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Salvar' })); await Promise.resolve(); await Promise.resolve(); });
     expect(put.mock.calls[1][1].itens.find((i: { categoriaId: string }) => i.categoriaId === 'Lazer')).toMatchObject({ ativo: false, valor: 0 });
@@ -90,7 +90,7 @@ describe('PlanejarNovo · despesas', () => {
 
   it('não deixa salvar limite zerado e fechar não salva nada', async () => {
     await montar();
-    fireEvent.click(screen.getByText('🛒 Transporte'));
+    abrirLimite('Transporte', '✎ Definir limite');
     expect((screen.getByRole('button', { name: 'Salvar' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByLabelText('Fechar'));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -100,7 +100,7 @@ describe('PlanejarNovo · despesas', () => {
   it('mostra o erro se salvar falhar e mantém a janela', async () => {
     put.mockRejectedValue(new Error('Sem permissão'));
     await montar();
-    fireEvent.click(screen.getByText('🛒 Mercado'));
+    abrirLimite('Mercado');
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Salvar' })); await Promise.resolve(); await Promise.resolve(); });
     expect(erro).toHaveBeenCalledWith('Sem permissão');
     expect(screen.getByRole('dialog')).toBeTruthy();
@@ -134,7 +134,7 @@ describe('PlanejarNovo · receitas', () => {
   it('edita a meta de uma receita', async () => {
     await montar();
     aba('Receitas');
-    fireEvent.click(screen.getByText('💰 Extras'));
+    fireEvent.click(screen.getByText('Extras'));
     expect(screen.getByLabelText('Acompanhar esta receita')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('Quanto espera receber no mês'));
     tecla('3'); tecla('0'); tecla('0'); tecla('Confirmar');
@@ -215,7 +215,7 @@ describe('PlanejarNovo · carregamento', () => {
     await fluxo();
     r.rerender(<PlanejarNovo mes={10} ano={2026} />);
     await fluxo();
-    expect(get).toHaveBeenLastCalledWith('/api/financeiro/planejamento?ano=2026&mes=11');
+    expect(get).toHaveBeenCalledWith('/api/financeiro/planejamento?ano=2026&mes=11');
   });
 });
 
@@ -257,3 +257,83 @@ describe('PlanejarNovo · criar, editar e excluir metas', () => {
   });
 });
 
+
+describe('PlanejarNovo · visual do protótipo', () => {
+  const DETALHE: Record<string, unknown> = {
+    Mercado: { itens: [
+      { origem: 'avulso', descricao: 'Feira', valor: 40, data: '2026-12-02T00:00:00', status: 'pago', contaNome: 'Santander', id: 'a' },
+      { origem: 'cartao_item', descricao: 'Padaria', valor: 30, data: '2026-12-20T00:00:00', status: 'cartao', cartaoNome: 'Nubank', id: 'b' },
+      { origem: 'avulso', descricao: 'Açougue', valor: 20, data: '2026-12-28T00:00:00', status: 'pendente', contaNome: null, id: 'c' },
+    ] },
+  };
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 11, 15, 10));
+    get.mockImplementation((url: string) => Promise.resolve(url.includes('balanco-detalhe')
+      ? (DETALHE[decodeURIComponent(url.split('categoria=')[1].split('&')[0])] ?? { itens: [] }) : PLANO));
+  });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('separa o que já aconteceu do que ainda é previsto no resumo e na categoria', async () => {
+    await montar();
+    expect(get).toHaveBeenCalledWith('/api/financeiro/balanco-detalhe?ano=2026&mes=12&categoria=Mercado&desmembrar=true');
+    const hero = screen.getByLabelText('Despesas planejadas');
+    expect(hero.textContent).toMatch(/Previsto\s*R\$\s50,00/);
+    expect(hero.textContent).toMatch(/Realizado\s*R\$\s160,00/);
+    expect(hero.textContent).toMatch(/■ já aconteceu/);
+    expect(screen.getByText(/R\$\s90,00 de R\$\s100,00 · R\$\s50,00 previsto/)).toBeTruthy();
+    expect(screen.getByText('Perto do limite')).toBeTruthy();
+    expect(screen.getByText('⚠ Passou do limite')).toBeTruthy();
+  });
+
+  it('tocar na categoria mostra os lançamentos e tocar de novo esconde', async () => {
+    await montar();
+    const cab = screen.getByLabelText('Mercado, ver lançamentos');
+    expect(cab.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(cab);
+    expect(screen.getByLabelText('Mercado, fechar lançamentos').getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByText('Feira')).toBeTruthy();
+    expect(screen.getByText(/Santander ·/)).toBeTruthy();
+    expect(screen.getByText(/💳 Nubank ·/)).toBeTruthy();
+    expect(screen.getByText(/Sem conta ·/)).toBeTruthy();
+    expect(screen.getAllByText('Realizado').length).toBe(2);
+    expect(screen.getAllByText('Previsto').length).toBeGreaterThan(0);
+    expect(screen.getByText('3 lançamentos')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Mercado, fechar lançamentos'));
+    expect(screen.queryByText('Feira')).toBeNull();
+  });
+
+  it('categoria sem gasto no mês e falha ao carregar os lançamentos', async () => {
+    await montar();
+    fireEvent.click(screen.getByLabelText('Lazer, ver lançamentos'));
+    expect(screen.getByText('Nenhum gasto nesta categoria neste mês.')).toBeTruthy();
+    expect(screen.getByText('0 lançamentos')).toBeTruthy();
+    cleanup();
+    get.mockImplementation((url: string) => (url.includes('balanco-detalhe') ? Promise.reject(new Error('x')) : Promise.resolve(PLANO)));
+    await montar();
+    fireEvent.click(screen.getByLabelText('Mercado, ver lançamentos'));
+    await fluxo();
+    expect(screen.getByText('Não consegui carregar os lançamentos.')).toBeTruthy();
+  });
+
+  it('mostra a receita do mês e o Editar leva às receitas', async () => {
+    await montar();
+    const card = screen.getByLabelText('Receita do mês');
+    expect(card.textContent).toMatch(/R\$\s450,00 de R\$\s1\.000,00 esperados/);
+    expect(card.textContent).toMatch(/Sobra planejada\+R\$\s800,00/);
+    fireEvent.click(within(card).getByText('✎ Editar'));
+    expect(screen.getByLabelText('Receitas esperadas')).toBeTruthy();
+  });
+
+  it('sobra negativa e receita esperada vinda do servidor', async () => {
+    get.mockImplementation((url: string) => Promise.resolve(url.includes('balanco-detalhe') ? { itens: [] } : { ...PLANO, receita: 100 }));
+    await montar();
+    expect(screen.getByLabelText('Receita do mês').textContent).toMatch(/Sobra planejada−R\$\s100,00/);
+  });
+
+  it('categoria sem limite e sem gasto abre direto a janela de limite', async () => {
+    get.mockImplementation((url: string) => Promise.resolve(url.includes('balanco-detalhe') ? { itens: [] } : { ...PLANO, categorias: [cat('Pets', { ativo: false, valor: 0, gasto: 0 })] }));
+    await montar();
+    fireEvent.click(screen.getByText('Pets'));
+    expect(screen.getByRole('dialog', { name: 'Planejar Pets' })).toBeTruthy();
+  });
+});
