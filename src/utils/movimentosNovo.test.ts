@@ -80,11 +80,11 @@ describe('totais e agrupamento', () => {
     expect(totaisMovimentos([mov(), mov({ valor: 40 }), mov({ tipo: 'receita', valor: 300 })])).toEqual({ entradas: 300, saidas: 140, saldo: 160 });
     expect(totaisMovimentos([])).toEqual({ entradas: 0, saidas: 0, saldo: 0 });
   });
-  it('agrupa por dia, do mais novo para o mais antigo, com o saldo de cada dia', () => {
+  it('agrupa por dia, do começo para o fim do mês, com o saldo de cada dia', () => {
     const g = agruparPorDia([mov({ id: '1', data: '2026-12-01' }), mov({ id: '2', data: '2026-12-05', tipo: 'receita', valor: 30 }), mov({ id: '3', data: '2026-12-05', valor: 10 })]);
-    expect(g.map(x => x.data)).toEqual(['2026-12-05', '2026-12-01']);
-    expect(g[0].saldo).toBe(20);
-    expect(g[0].itens).toHaveLength(2);
+    expect(g.map(x => x.data)).toEqual(['2026-12-01', '2026-12-05']);
+    expect(g[1].saldo).toBe(20);
+    expect(g[1].itens).toHaveLength(2);
   });
   it('escreve o dia por extenso', () => {
     expect(rotuloDia('2026-12-29')).toBe('terça-feira, 29 de dez');

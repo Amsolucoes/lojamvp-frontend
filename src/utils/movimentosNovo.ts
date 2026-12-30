@@ -79,11 +79,11 @@ export function totaisMovimentos(lista: Movimento[]) {
 
 export interface GrupoDia { data: string; itens: Movimento[]; saldo: number }
 
-/** Agrupa por dia (do mais novo para o mais antigo). */
+/** Agrupa por dia (do começo para o fim do mês). */
 export function agruparPorDia(lista: Movimento[]): GrupoDia[] {
   const mapa = new Map<string, Movimento[]>();
   for (const m of lista) mapa.set(m.data, [...(mapa.get(m.data) ?? []), m]);
-  return [...mapa.keys()].sort((a, b) => b.localeCompare(a)).map(data => {
+  return [...mapa.keys()].sort((a, b) => a.localeCompare(b)).map(data => {
     const itens = mapa.get(data)!;
     return { data, itens, saldo: itens.reduce((s, m) => s + valorComSinal(m), 0) };
   });
