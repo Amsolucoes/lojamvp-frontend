@@ -366,14 +366,15 @@ describe('MovimentosNovo · atualização de fora', () => {
     await montar({ selecionarInicial: true });
     expect(screen.getByText('Toque nas contas')).toBeTruthy();
   });
-  it('subir a versão busca de novo sem trocar a lista por um spinner', async () => {
+  it('subir a versão busca de novo mantendo a lista e mostrando "Atualizando…"', async () => {
     const r = render(<MovimentosNovo mes={11} ano={2026} versao={0} />);
     await act(async () => { await Promise.resolve(); await Promise.resolve(); });
     const antes = get.mock.calls.filter(c => String(c[0]).includes('unificado')).length;
     r.rerender(<MovimentosNovo mes={11} ano={2026} versao={1} />);
-    expect(document.querySelector('.layout-spinner')).toBeNull();
-    expect(screen.getByText('Luz')).toBeTruthy();
+    expect(screen.getByText('Luz')).toBeTruthy();                 // a lista continua, não some
+    expect(screen.getByRole('status').textContent).toContain('Atualizando');   // mas avisa que está buscando
     await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    expect(screen.queryByRole('status')).toBeNull();
     expect(get.mock.calls.filter(c => String(c[0]).includes('unificado')).length).toBe(antes + 2);
   });
 });

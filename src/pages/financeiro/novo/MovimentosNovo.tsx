@@ -166,6 +166,9 @@ export function MovimentosNovo({ mes, ano, tipoInicial = 'todas', situacaoInicia
         </div>
       </div>
 
+      {carregando && movimentos.length > 0 && (
+        <div className="fn-atualizando" role="status"><div className="layout-spinner" /> Atualizando…</div>
+      )}
       {carregando && movimentos.length === 0 ? (
         <div className="fn-carregando"><div className="layout-spinner" /></div>
       ) : erro ? (
