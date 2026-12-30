@@ -35,3 +35,13 @@ describe('payloadDaCategoria', () => {
     expect(payloadDaCategoria({ nome: 'Casa', tipo: 'ambos', icone: '🏠' }).icone).toBe('🏠');
   });
 });
+
+
+import { ICONES_PRINCIPAIS, SUBTITULO_CATEGORIA } from './categoria';
+describe('janela de categoria no celular', () => {
+  it('16 ícones principais, sem repetir, e um subtítulo para cada tipo', () => {
+    expect(ICONES_PRINCIPAIS).toHaveLength(16);
+    expect(new Set(ICONES_PRINCIPAIS).size).toBe(16);
+    expect(Object.keys(SUBTITULO_CATEGORIA).sort()).toEqual(['ambos', 'pagar', 'receber']);
+  });
+});

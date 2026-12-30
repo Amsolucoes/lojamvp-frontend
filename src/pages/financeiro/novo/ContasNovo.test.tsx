@@ -6,9 +6,10 @@ import { ContasNovo } from './ContasNovo';
 const get = vi.fn();
 const post = vi.fn();
 const patch = vi.fn();
+const put = vi.fn();
 const sucesso = vi.fn();
 const erroToast = vi.fn();
-vi.mock('../../../services/api', () => ({ api: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a), patch: (...a: unknown[]) => patch(...a), put: vi.fn() } }));
+vi.mock('../../../services/api', () => ({ api: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a), patch: (...a: unknown[]) => patch(...a), put: (...a: unknown[]) => put(...a) } }));
 vi.mock('../../../context/ToastContext', () => ({ useToast: () => ({ sucesso: (m: string) => sucesso(m), erro: (m: string) => erroToast(m) }) }));
 vi.mock('../ConciliacaoBancaria', () => ({ ConciliacaoBancaria: ({ compacto }: { compacto?: boolean }) => <div data-testid="conciliacao" data-compacto={String(compacto)}>conciliação aberta</div> }));
 vi.mock('../TransferirEntreContasModal', () => ({
@@ -33,7 +34,7 @@ const montar = async () => {
   render(<ContasNovo mes={11} ano={2026} />);
   await act(async () => { await Promise.resolve(); await Promise.resolve(); });
 };
-beforeEach(() => { get.mockReset(); post.mockReset(); patch.mockReset(); sucesso.mockReset(); erroToast.mockReset(); post.mockResolvedValue({}); patch.mockResolvedValue({}); });
+beforeEach(() => { put.mockReset(); put.mockResolvedValue({}); get.mockReset(); post.mockReset(); patch.mockReset(); sucesso.mockReset(); erroToast.mockReset(); post.mockResolvedValue({}); patch.mockResolvedValue({}); });
 afterEach(cleanup);
 
 describe('ContasNovo', () => {
@@ -97,7 +98,7 @@ describe('ContasNovo · conciliar extrato', () => {
   it('o botão abre a conciliação (modo celular) e voltar recarrega as contas', async () => {
     respostas(CONTAS);
     await montar();
-    fireEvent.click(screen.getByText('Conciliar extrato do banco'));
+    fireEvent.click(screen.getByText('Conciliação bancária'));
     expect(screen.getByTestId('conciliacao').getAttribute('data-compacto')).toBe('true');
     expect(screen.queryByText('Nubank')).toBeNull();
     const antes = get.mock.calls.filter(c => c[0] === '/api/financeiro/contas').length;
@@ -165,3 +166,75 @@ describe('ContasNovo · nova conta e contas desativadas', () => {
   });
 });
 
+
+
+describe('ContasNovo · como no protótipo', () => {
+  const CATS = [{ id: 'k1', nome: 'Moradia', tipo: 'pagar', icone: '🏠' }, { id: 'k2', nome: 'Salário', tipo: 'receber', icone: '💼' }, { id: 'k3', nome: 'Outros', tipo: 'ambos', icone: null }];
+  function responder() {
+    get.mockImplementation((url: string) => {
+      if (url.includes('pagar-unificado')) return Promise.resolve([{ contaBancariaId: 'a', valor: 200, status: 'pendente' }, { contaBancariaId: 'a', valor: 999, status: 'pago' }]);
+      if (url.includes('receber-unificado')) return Promise.resolve([{ contaBancariaId: 'a', valor: 50, status: 'pendente' }]);
+      if (url.endsWith('/categorias')) return Promise.resolve(CATS);
+      return Promise.resolve(CONTAS);
+    });
+  }
+
+  it('cada conta mostra o previsto no mês e o TOTAL fica logo abaixo', async () => {
+    responder();
+    await montar();
+    expect(screen.getByText(/previsto no mês R\$\s850,00/)).toBeTruthy();   // 1000 - 200 + 50
+    expect(screen.getByText(/previsto no mês -R\$\s150,00/)).toBeTruthy();
+    expect(screen.getByLabelText('Saldo total').textContent).toMatch(/TotalR\$\s850,00|Total.*850,00/i);
+  });
+
+  it('o cartão "Conciliação bancária" explica e abre a conciliação', async () => {
+    responder();
+    await montar();
+    expect(screen.getByText(/Importe o extrato do banco \(Excel ou CSV\)/)).toBeTruthy();
+    fireEvent.click(screen.getByText('Conciliação bancária'));
+    expect(screen.getByTestId('conciliacao')).toBeTruthy();
+  });
+
+  it('lista as categorias de despesa e de receita (as "ambas" nas duas)', async () => {
+    responder();
+    await montar();
+    const lista = screen.getByLabelText('Categorias');
+    expect(lista.textContent).toMatch(/Despesas/);
+    expect(lista.textContent).toMatch(/Receitas/);
+    expect(screen.getByLabelText('Editar categoria Moradia')).toBeTruthy();
+    expect(screen.getByLabelText('Editar categoria Salário')).toBeTruthy();
+    expect(screen.getAllByLabelText('Editar categoria Outros')).toHaveLength(2);
+  });
+
+  it('"Nova" cria uma categoria do tipo do grupo e a lista busca de novo', async () => {
+    responder();
+    await montar();
+    fireEvent.click(screen.getByLabelText('Nova categoria de receitas'));
+    expect(screen.getByRole('dialog', { name: 'Nova categoria' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Receita' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Freela' } });
+    const antes = get.mock.calls.filter(c => String(c[0]).endsWith('/categorias')).length;
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Criar categoria' })); for (let i = 0; i < 6; i++) await Promise.resolve(); });
+    expect(post).toHaveBeenCalledWith('/api/financeiro/categorias', { nome: 'Freela', tipo: 'receber', icone: '🏠' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(get.mock.calls.filter(c => String(c[0]).endsWith('/categorias')).length).toBe(antes + 1);
+  });
+
+  it('tocar numa categoria abre para editar', async () => {
+    responder();
+    await montar();
+    fireEvent.click(screen.getByLabelText('Editar categoria Moradia'));
+    expect(screen.getByRole('dialog', { name: 'Editar categoria' })).toBeTruthy();
+    expect((screen.getByLabelText('Nome') as HTMLInputElement).value).toBe('Moradia');
+    fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Casa' } });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Salvar' })); for (let i = 0; i < 6; i++) await Promise.resolve(); });
+    expect(put).toHaveBeenCalledWith('/api/financeiro/categorias/k1', { nome: 'Casa', tipo: 'pagar', icone: '🏠' });
+  });
+
+  it('se o previsto ou as categorias falharem, a lista de contas continua', async () => {
+    get.mockImplementation((url: string) => (url.includes('unificado') || url.endsWith('/categorias') ? Promise.reject(new Error('x')) : Promise.resolve(CONTAS)));
+    await montar();
+    expect(screen.getByText(/previsto no mês R\$\s1\.000,00/)).toBeTruthy();
+    expect(screen.getByLabelText('Categorias')).toBeTruthy();
+  });
+});
