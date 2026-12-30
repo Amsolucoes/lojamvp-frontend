@@ -42,7 +42,8 @@ export function ItemMovimentoNovo({ m, hoje, apoio, onClick, marca, apagada, ari
           {m.categoria ?? 'Sem categoria'} · <span className={`fn-st fn-st-${sit.tom}`}>{sit.texto}</span>
           {marcas.map(x => ` · ${x}`).join('')}
         </small>
-        {m.observacao && <small className="fn-obs">{m.observacao}</small>}
+        {m.observacao && <small className="fn-obs">📝 {m.observacao}</small>}
+        {m.tags && m.tags.length > 0 && <div className="fn-tgl">{m.tags.map(t => <span key={t} className="fn-tgc">#{t}</span>)}</div>}
       </div>
       <div className="fn-mov-valor">
         <strong style={{ color: m.tipo === 'receita' ? 'var(--green)' : 'var(--red)' }}>{fmtSinal(valorComSinal(m))}</strong>

@@ -5,8 +5,8 @@ const HOJE = '2026-12-29';
 const ok = (o: Partial<FormLancamento> = {}): FormLancamento => ({ ...formVazio('pagar', 'c1', HOJE), valor: 50, descricao: ' Luz ', categoriaId: 'k1', ...o });
 
 describe('formVazio', () => {
-  it('começa hoje, única, não paga, com o dia de hoje como dia da fixa', () => {
-    expect(formVazio('receber', 'c1', HOJE)).toMatchObject({ tipo: 'receber', data: HOJE, repeticao: 'unica', jaPago: false, diaVencimento: 29, totalParcelas: 2, contaBancariaId: 'c1' });
+  it('começa hoje, única, já aconteceu, com o dia de hoje como dia da fixa', () => {
+    expect(formVazio('receber', 'c1', HOJE)).toMatchObject({ tipo: 'receber', data: HOJE, repeticao: 'unica', jaPago: true, tags: [], avisar: true, diaVencimento: 29, totalParcelas: 2, contaBancariaId: 'c1' });
   });
 });
 
@@ -40,9 +40,9 @@ describe('erroDoLancamento', () => {
 
 describe('montarEnvio', () => {
   it('única vai para avulso', () => {
-    expect(montarEnvio(ok({ observacao: ' x ' }))).toEqual({
+    expect(montarEnvio(ok({ observacao: ' x ', jaPago: false, tags: ['casa'] }))).toEqual({
       url: '/api/financeiro/lancamentos/avulso',
-      corpo: { contaBancariaId: 'c1', tipo: 'pagar', descricao: 'Luz', categoriaId: 'k1', observacao: 'x', jaPago: false, formaPagamento: null, avisar: true, valor: 50, vencimento: HOJE },
+      corpo: { contaBancariaId: 'c1', tipo: 'pagar', descricao: 'Luz', categoriaId: 'k1', observacao: 'x', jaPago: false, formaPagamento: null, avisar: true, tags: ['casa'], valor: 50, vencimento: HOJE },
     });
   });
   it('parcelada manda o valor de cada parcela e a primeira data', () => {
@@ -54,6 +54,10 @@ describe('montarEnvio', () => {
     const e = montarEnvio(ok({ repeticao: 'fixa', diaVencimento: 5, data: '' }));
     expect(e.url).toBe('/api/financeiro/fixos');
     expect(e.corpo).toMatchObject({ valor: 50, diaVencimento: 5, dataInicio: null });
+  });
+  it('conta que já aconteceu não manda aviso por e-mail; desmarcado também não', () => {
+    expect(montarEnvio(ok({ jaPago: true })).corpo.avisar).toBe(false);
+    expect(montarEnvio(ok({ jaPago: false, avisar: false })).corpo.avisar).toBe(false);
   });
   it('forma de pagamento só vai quando já nasce paga; sem categoria vai null', () => {
     expect(montarEnvio(ok({ jaPago: true, formaPagamento: 'pix' })).corpo.formaPagamento).toBe('pix');

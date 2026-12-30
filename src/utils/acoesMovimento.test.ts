@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ehEditavel, erroDaEdicao, formDaEdicao, motivoNaoEditavel, montarEdicao, temSerie, urlDeBaixa, urlDeExclusao } from './acoesMovimento';
+import { ehEditavel, erroDaEdicao, formDaEdicao, motivoNaoEditavel, montarEdicao, subtituloDaEdicao, temSerie, urlDeAvisar, urlDeBaixa, urlDeExclusao } from './acoesMovimento';
 import type { Movimento } from './movimentosNovo';
 
 const mov = (o: Partial<Movimento> = {}): Movimento => ({
@@ -28,7 +28,8 @@ describe('quem pode ser alterado aqui', () => {
 
 describe('edição', () => {
   it('o formulário nasce com os dados do movimento', () => {
-    expect(formDaEdicao(mov({ observacao: 'x' }))).toEqual({ descricao: 'Luz', valor: 100, data: '2026-12-10', categoriaId: 'k1', contaBancariaId: 'c1', observacao: 'x' });
+    expect(formDaEdicao(mov({ observacao: 'x' }))).toEqual({ descricao: 'Luz', valor: 100, data: '2026-12-10', categoriaId: 'k1', contaBancariaId: 'c1', observacao: 'x', tags: [], pago: false, avisar: false });
+    expect(formDaEdicao(mov({ tags: ['casa'], pago: true, avisar: true }))).toMatchObject({ tags: ['casa'], pago: true, avisar: true });
     expect(formDaEdicao(mov({ categoriaId: null, contaBancariaId: null }))).toMatchObject({ categoriaId: '', contaBancariaId: '', observacao: '' });
   });
   it('valida o que falta', () => {
@@ -45,12 +46,22 @@ describe('edição', () => {
     const f = { ...formDaEdicao(mov()), valor: 150, descricao: ' Luz nova ', observacao: ' ' };
     const e = montarEdicao(mov(), f, 'futuras');
     expect(e.url).toBe('/api/financeiro/lancamentos/1?modo=futuras');
-    expect(e.corpo).toEqual({ descricao: 'Luz nova', categoriaId: 'k1', contaBancariaId: 'c1', valor: 150, vencimento: '2026-12-10', observacao: null, formaPagamento: 'pix' });
+    expect(e.corpo).toEqual({ descricao: 'Luz nova', categoriaId: 'k1', contaBancariaId: 'c1', valor: 150, vencimento: '2026-12-10', observacao: null, tags: [], formaPagamento: 'pix' });
     const r = montarEdicao(mov({ tipo: 'receita' }), formDaEdicao(mov({ tipo: 'receita', categoriaId: null })), 'unica');
     expect(r.corpo).not.toHaveProperty('formaPagamento');
     expect(r.corpo.categoriaId).toBeNull();
   });
-  it('endereços de baixa e exclusão', () => {
+  it('frase da edição: já aconteceu, atrasado (singular e plural), previsto, fixa e parcela', () => {
+    const base = { pago: false, data: '2026-12-10', modo: 'avulsa', parcela: null as string | null };
+    expect(subtituloDaEdicao({ ...base, pago: true }, '2026-12-15')).toMatch(/^Já aconteceu/);
+    expect(subtituloDaEdicao(base, '2026-12-15')).toBe('Atrasado há 5 dias.');
+    expect(subtituloDaEdicao({ ...base, data: '2026-12-14' }, '2026-12-15')).toBe('Atrasado há 1 dia.');
+    expect(subtituloDaEdicao({ ...base, data: '2026-12-15' }, '2026-12-15')).toBe('Ainda previsto.');
+    expect(subtituloDaEdicao({ ...base, data: '2026-12-20', modo: 'fixa' }, '2026-12-15')).toBe('Ainda previsto. Conta fixa mensal.');
+    expect(subtituloDaEdicao({ ...base, data: '2026-12-20', modo: 'parcelada', parcela: '2/6' }, '2026-12-15')).toBe('Ainda previsto. Parcela 2/6.');
+  });
+  it('endereços de baixa, aviso e exclusão', () => {
+    expect(urlDeAvisar(mov())).toBe('/api/financeiro/lancamentos/1/avisar');
     expect(urlDeBaixa(mov())).toBe('/api/financeiro/lancamentos/1/pagamento');
     expect(urlDeExclusao(mov(), 'todas')).toBe('/api/financeiro/lancamentos/1?modo=todas');
   });

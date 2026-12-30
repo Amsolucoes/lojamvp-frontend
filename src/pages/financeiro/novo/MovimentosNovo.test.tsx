@@ -5,7 +5,8 @@ import { MovimentosNovo } from './MovimentosNovo';
 
 const get = vi.fn();
 const post = vi.fn();
-vi.mock('../../../services/api', () => ({ api: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a) } }));
+const put = vi.fn();
+vi.mock('../../../services/api', () => ({ api: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a), put: (...a: unknown[]) => put(...a) } }));
 const imprimir = vi.fn();
 vi.mock('../../../utils/relatorioMovimentos', () => ({ imprimirMovimentos: (...a: unknown[]) => imprimir(...a) }));
 vi.mock('../../../context/AppContext', () => ({ useApp: () => ({ nomeLoja: 'Minha Loja' }) }));
@@ -26,7 +27,7 @@ const linha = (o: Record<string, unknown>) => ({
 });
 const PAGAR = [
   linha({ id: 'p1', descricao: 'Aluguel', valor: 1000, vencimento: '2026-12-05T00:00:00', status: 'pago', pagoEm: '2026-12-05T10:00:00' }),
-  linha({ id: 'p2', descricao: 'Internet', valor: 120, vencimento: '2026-12-10T00:00:00', numeroParcela: 2, totalParcelas: 6, observacao: 'fibra' }),
+  linha({ id: 'p2', descricao: 'Internet', valor: 120, vencimento: '2026-12-10T00:00:00', numeroParcela: 2, totalParcelas: 6, observacao: 'fibra', contaBancariaId: 'c1', categoriaId: 'k1' }),
   linha({ id: 'p3', descricao: 'Luz', valor: 90, vencimento: '2026-12-29T00:00:00' }),
   linha({ id: 'p4', descricao: 'Seguro', valor: 70, vencimento: '2026-12-30T00:00:00', categoriaNome: null }),
 ];
@@ -51,7 +52,7 @@ describe('MovimentosNovo', () => {
     expect(dias).toEqual(['sábado, 5 de dez', 'quinta-feira, 10 de dez', 'domingo, 20 de dez', 'terça-feira, 29 de dez', 'quarta-feira, 30 de dez']);
     expect(screen.getByText('Internet')).toBeTruthy();
     expect(screen.getByText(/Parcela 2\/6/)).toBeTruthy();
-    expect(screen.getByText('fibra')).toBeTruthy();
+    expect(screen.getByText('📝 fibra')).toBeTruthy();
     expect(screen.getByText(/Sem categoria/)).toBeTruthy();
   });
 
@@ -128,25 +129,29 @@ describe('MovimentosNovo', () => {
     expect(screen.queryByText('Aluguel')).toBeNull();
   });
 
-  it('tocar num movimento abre as ações; dar baixa busca a lista de novo', async () => {
-    post.mockReset(); post.mockResolvedValue({});
+  it('tocar num movimento abre a edição; marcar "Já aconteceu" e salvar busca a lista de novo', async () => {
+    post.mockReset(); post.mockResolvedValue({}); put.mockReset(); put.mockResolvedValue({});
     await montar();
     const antes = get.mock.calls.length;
     fireEvent.click(screen.getByText('Internet'));
     expect(screen.getByRole('dialog')).toBeTruthy();
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Marcar como pago' })); for (let i = 0; i < 6; i++) await Promise.resolve(); });
+    expect(screen.getByText('Editar lançamento')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Já aconteceu' }));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Salvar alterações' })); for (let i = 0; i < 8; i++) await Promise.resolve(); });
+    expect(put).toHaveBeenCalledWith('/api/financeiro/lancamentos/p2?modo=unica', expect.objectContaining({ descricao: 'Internet' }));
     expect(post).toHaveBeenCalledWith('/api/financeiro/lancamentos/p2/pagamento', { pago: true });
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(get.mock.calls.length).toBe(antes + 2);
+    expect(get.mock.calls.length).toBe(antes + 5);   // contas, categorias e tags da janela + a lista de pagar e de receber
   });
 
   it('fechar as ações não busca nada de novo', async () => {
     await montar();
-    const antes = get.mock.calls.length;
+    const listas = () => get.mock.calls.filter(c => String(c[0]).includes('unificado')).length;
+    const antes = listas();
     fireEvent.click(screen.getByText('Luz'));
-    fireEvent.click(screen.getByLabelText('Fechar'));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(get.mock.calls.length).toBe(antes);
+    expect(listas()).toBe(antes);
   });
 
   it('ao sair da tela não atualiza mais nada', async () => {
@@ -339,5 +344,19 @@ describe('MovimentosNovo · visual', () => {
     await montar();
     expect(screen.getByText('Mercado')).toBeTruthy();
     expect(screen.getByText('🏷️')).toBeTruthy();
+  });
+});
+
+describe('MovimentosNovo · tags', () => {
+  it('mostra as tags do lançamento e a busca acha pela tag', async () => {
+    get.mockImplementation((url: string) => Promise.resolve(url.includes('pagar-unificado')
+      ? [linha({ id: 'p9', descricao: 'Mercado', tags: ['casa', 'obra'] }), linha({ id: 'p8', descricao: 'Cinema' })] : url.includes('receber-unificado') ? [] : []));
+    await montar();
+    expect(screen.getByText('#casa')).toBeTruthy();
+    expect(screen.getByText('#obra')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Buscar'));
+    fireEvent.change(screen.getByLabelText('Buscar nos movimentos'), { target: { value: '#obra' } });
+    expect(screen.getByText('Mercado')).toBeTruthy();
+    expect(screen.queryByText('Cinema')).toBeNull();
   });
 });

@@ -116,7 +116,7 @@ describe('FinanceiroNovoMobile', () => {
     fireEvent.change(screen.getByLabelText('Descrição'), { target: { value: 'Luz' } });
     fireEvent.change(screen.getByLabelText('Categoria'), { target: { value: 'k1' } });
     const antes = get.mock.calls.filter(c => String(c[0]).includes('resumo-mensal')).length;
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Lançar' })); for (let i = 0; i < 6; i++) await Promise.resolve(); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Salvar' })); for (let i = 0; i < 6; i++) await Promise.resolve(); });
     expect(post).toHaveBeenCalled();
     expect(screen.queryByRole('dialog', { name: 'Novo lançamento' })).toBeNull();
     expect(get.mock.calls.filter(c => String(c[0]).includes('resumo-mensal')).length).toBe(antes + 1);
@@ -142,7 +142,7 @@ describe('FinanceiroNovoMobile', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Receitas' }));
     fireEvent.click(screen.getByLabelText('Novo lançamento'));
     expect(screen.getByRole('tab', { name: 'Receita' }).getAttribute('aria-selected')).toBe('true');
-    fireEvent.click(screen.getByLabelText('Fechar'));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 

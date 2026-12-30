@@ -16,12 +16,15 @@ export function motivoNaoEditavel(m: Pick<Movimento, 'origem'>): string | null {
   return 'Este movimento não pode ser alterado por aqui.';
 }
 
-export interface FormEdicao { descricao: string; valor: number; data: string; categoriaId: string; contaBancariaId: string; observacao: string }
+export interface FormEdicao {
+  descricao: string; valor: number; data: string; categoriaId: string; contaBancariaId: string; observacao: string;
+  tags: string[]; pago: boolean; avisar: boolean;
+}
 
 export function formDaEdicao(m: Movimento): FormEdicao {
   return {
     descricao: m.descricao, valor: m.valor, data: m.data, categoriaId: m.categoriaId ?? '', contaBancariaId: m.contaBancariaId ?? '',
-    observacao: m.observacao ?? '',
+    observacao: m.observacao ?? '', tags: m.tags ?? [], pago: m.pago, avisar: m.avisar ?? false,
   };
 }
 
@@ -38,7 +41,7 @@ export function erroDaEdicao(f: FormEdicao, tipo: Movimento['tipo']): string | n
 export function montarEdicao(m: Movimento, f: FormEdicao, escopo: EscopoAcao) {
   const corpo: Record<string, unknown> = {
     descricao: f.descricao.trim(), categoriaId: f.categoriaId || null, contaBancariaId: f.contaBancariaId,
-    valor: f.valor, vencimento: f.data, observacao: f.observacao.trim() || null,
+    valor: f.valor, vencimento: f.data, observacao: f.observacao.trim() || null, tags: f.tags,
   };
   if (m.tipo === 'despesa') corpo.formaPagamento = m.formaPagamento;
   return { url: `/api/financeiro/lancamentos/${m.idOriginal}?modo=${escopo}`, corpo };
@@ -48,3 +51,13 @@ export const urlDeBaixa = (m: Pick<Movimento, 'idOriginal'>) => `/api/financeiro
 export const urlDeExclusao = (m: Pick<Movimento, 'idOriginal'>, escopo: 'unica' | 'todas') => `/api/financeiro/lancamentos/${m.idOriginal}?modo=${escopo}`;
 
 export const ROTULO_ESCOPO: Record<EscopoAcao, string> = { unica: 'Só esta', futuras: 'Esta e as próximas', todas: 'Todas' };
+
+const atrasoEmDias = (n: number) => `Atrasado há ${n} ${n === 1 ? 'dia' : 'dias'}.`;
+
+/** Frase embaixo do título da edição: como o lançamento está agora. */
+export function subtituloDaEdicao(m: Pick<Movimento, 'pago' | 'data' | 'modo' | 'parcela'>, hoje: string): string {
+  const base = m.pago ? 'Já aconteceu: ao mudar valor, data ou conta, o saldo é refeito.'
+    : m.data < hoje ? atrasoEmDias(Math.round((Date.parse(`${hoje}T12:00:00Z`) - Date.parse(`${m.data}T12:00:00Z`)) / 86400000)) : 'Ainda previsto.';
+  return base + (m.modo === 'fixa' ? ' Conta fixa mensal.' : m.modo === 'parcelada' && m.parcela ? ` Parcela ${m.parcela}.` : '');
+}
+export const urlDeAvisar = (m: Pick<Movimento, 'idOriginal'>) => `/api/financeiro/lancamentos/${m.idOriginal}/avisar`;

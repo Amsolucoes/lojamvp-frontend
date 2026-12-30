@@ -21,6 +21,8 @@ export interface Movimento {
   contaBancariaId: string | null;
   categoriaId: string | null;
   formaPagamento: string | null;
+  tags?: string[];
+  avisar?: boolean;
 }
 
 interface LinhaApi {
@@ -28,6 +30,7 @@ interface LinhaApi {
   valor: number; vencimento: string; status: string; pagoEm: string | null;
   numeroParcela: number | null; totalParcelas: number | null; origem: string;
   modo?: string | null; contaBancariaId?: string | null; categoriaId?: string | null; formaPagamento?: string | null;
+  tags?: string[] | null; avisar?: boolean | null;
 }
 
 const dia = (iso: string) => iso.slice(0, 10);
@@ -39,7 +42,7 @@ function deLinha(l: LinhaApi, tipo: TipoMov): Movimento {
     categoria: l.categoriaNome, valor: l.valor, data: dia(pago && l.pagoEm ? l.pagoEm : l.vencimento), pago,
     parcela: l.numeroParcela && l.totalParcelas ? `${l.numeroParcela}/${l.totalParcelas}` : null, origem: l.origem,
     idOriginal: l.id, modo: l.modo ?? 'avulsa', contaBancariaId: l.contaBancariaId ?? null, categoriaId: l.categoriaId ?? null,
-    formaPagamento: l.formaPagamento ?? null,
+    formaPagamento: l.formaPagamento ?? null, tags: l.tags ?? [], avisar: l.avisar ?? false,
   };
 }
 export const deLinhaPagar = (l: LinhaApi) => deLinha(l, 'despesa');
@@ -67,7 +70,7 @@ export function filtrarMovimentos(lista: Movimento[], f: FiltrosMov, hoje: strin
     if (f.situacao === 'a_vencer' && s !== 'a_vencer' && s !== 'hoje') return false;
     if (f.situacao === 'atrasadas' && s !== 'atrasado') return false;
     if (!termo) return true;
-    return `${m.descricao} ${m.observacao ?? ''} ${m.categoria ?? ''}`.toLowerCase().includes(termo);
+    return `${m.descricao} ${m.observacao ?? ''} ${m.categoria ?? ''} ${(m.tags ?? []).map(t => `#${t}`).join(' ')}`.toLowerCase().includes(termo);
   });
 }
 
