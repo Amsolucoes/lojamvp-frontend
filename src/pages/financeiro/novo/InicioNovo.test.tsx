@@ -4,7 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InicioNovo } from './InicioNovo';
 
 const get = vi.fn();
-vi.mock('../../../services/api', () => ({ api: { get: (...a: unknown[]) => get(...a) } }));
+const post = vi.fn();
+vi.mock('../../../services/api', () => ({ api: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a) } }));
+vi.mock('../../../context/ToastContext', () => ({ useToast: () => ({ sucesso: vi.fn(), erro: vi.fn() }) }));
 
 const tot = (o: object = {}) => ({ totalPago: 0, qtdPago: 0, totalPendente: 0, qtdPendente: 0, totalVencido: 0, qtdVencido: 0, ...o });
 function respostas(r: Record<string, unknown>) {
@@ -22,7 +24,7 @@ const montar = async (mes = 11, ano = 2026) => {
   return r;
 };
 beforeEach(() => {
-  get.mockReset(); abrir.mockReset(); irPara.mockReset();
+  get.mockReset(); post.mockReset(); post.mockResolvedValue({}); abrir.mockReset(); irPara.mockReset();
   vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 11, 29, 10));
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
@@ -221,9 +223,8 @@ describe('InicioNovo · contas', () => {
     expect(screen.queryByText('Antiga')).toBeNull();
     fireEvent.click(screen.getByText('Ver todas ›'));
     expect(irPara).toHaveBeenLastCalledWith('contas');
-    fireEvent.click(screen.getByText('+ Nova conta'));
     fireEvent.click(screen.getByText('Nubank'));
-    expect(irPara).toHaveBeenCalledTimes(3);
+    expect(irPara).toHaveBeenCalledTimes(2);
   });
 
   it('sem contas mostra um aviso; se falhar também segue', async () => {
@@ -251,5 +252,25 @@ describe('InicioNovo · contas', () => {
     r.unmount();
     await act(async () => { await Promise.resolve(); });
     expect(get).toHaveBeenCalled();
+  });
+});
+
+
+describe('InicioNovo · nova conta', () => {
+  it('"+ Nova conta" abre a janela ali mesmo e, ao criar, a lista de contas busca de novo', async () => {
+    respostas({ 'resumo-mensal': RESUMO, 'financeiro/contas': [] });
+    await montar();
+    const antes = get.mock.calls.filter(c => String(c[0]).endsWith('/contas')).length;
+    fireEvent.click(screen.getByText('+ Nova conta'));
+    expect(screen.getByRole('dialog', { name: 'Nova conta' })).toBeTruthy();
+    expect(irPara).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByText('+ Nova conta'));
+    fireEvent.change(screen.getByLabelText('Nome da conta'), { target: { value: 'Reserva' } });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Criar conta' })); for (let i = 0; i < 6; i++) await Promise.resolve(); });
+    expect(post).toHaveBeenCalledWith('/api/financeiro/contas', expect.objectContaining({ nome: 'Reserva' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(get.mock.calls.filter(c => String(c[0]).endsWith('/contas')).length).toBe(antes + 1);
   });
 });

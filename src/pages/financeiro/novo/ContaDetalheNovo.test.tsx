@@ -104,8 +104,8 @@ describe('ContaDetalheNovo · editar, ajustar e desativar', () => {
     get.mockResolvedValue(P1);
     await montar();
     fireEvent.click(screen.getByLabelText('Editar conta'));
-    expect((screen.getByLabelText('Nome') as HTMLInputElement).value).toBe('Nubank');
-    fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Roxinha' } });
+    expect((screen.getByLabelText('Nome da conta') as HTMLInputElement).value).toBe('Nubank');
+    fireEvent.change(screen.getByLabelText('Nome da conta'), { target: { value: 'Roxinha' } });
     await clicar('Salvar');
     expect(put).toHaveBeenCalledWith('/api/financeiro/contas/a', expect.objectContaining({ nome: 'Roxinha', banco: 'nubank' }));
     expect(mudou).toHaveBeenCalled();
@@ -151,7 +151,7 @@ describe('ContaDetalheNovo · editar, ajustar e desativar', () => {
     get.mockResolvedValue(P1);
     await montar();
     fireEvent.click(screen.getByLabelText('Editar conta'));
-    fireEvent.click(screen.getByLabelText('Fechar'));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
     await clicar('Ajustar saldo');
     fireEvent.click(screen.getByLabelText('Fechar'));
     expect(screen.queryByRole('dialog')).toBeNull();

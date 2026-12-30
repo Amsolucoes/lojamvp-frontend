@@ -113,9 +113,9 @@ describe('ContasNovo · nova conta e contas desativadas', () => {
     respostas(CONTAS);
     await montar();
     fireEvent.click(screen.getByText('Nova conta'));
-    fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Carteira' } });
+    fireEvent.change(screen.getByLabelText('Nome da conta'), { target: { value: 'Carteira' } });
     const antes = get.mock.calls.filter(c => c[0] === '/api/financeiro/contas').length;
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Salvar' })); await Promise.resolve(); await Promise.resolve(); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Criar conta' })); await Promise.resolve(); await Promise.resolve(); });
     expect(post).toHaveBeenCalledWith('/api/financeiro/contas', { nome: 'Carteira', saldoInicial: 0, banco: null, limite: 0 });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(get.mock.calls.filter(c => c[0] === '/api/financeiro/contas').length).toBe(antes + 1);
