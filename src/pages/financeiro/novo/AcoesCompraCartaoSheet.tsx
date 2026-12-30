@@ -8,6 +8,7 @@ import {
 } from '../../../utils/comprasCartaoNovo';
 import { CampoTagsNovo } from './CampoTagsNovo';
 import { categoriasDoTipo } from '../../../utils/lancamentoNovo';
+import { CampoDataNovo } from './CampoDataNovo';
 
 const fmt = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const dataBr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
@@ -71,7 +72,7 @@ export function AcoesCompraCartaoSheet({ compra, onFechar, onMudou }: Props) {
                 </div>
                 <div className="fn-campo">
                   <label className="fn-campo-rotulo" htmlFor="fn-ec-data">Data da compra</label>
-                  <input id="fn-ec-data" type="date" value={form.data} onChange={e => mudar('data', e.target.value)} />
+                  <CampoDataNovo id="fn-ec-data" value={form.data} onChange={v => mudar('data', v)} />
                 </div>
               </div>
               <div className="fn-campo">

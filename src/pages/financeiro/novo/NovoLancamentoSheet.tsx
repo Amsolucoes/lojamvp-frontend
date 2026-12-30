@@ -9,6 +9,7 @@ import {
 import { CampoTagsNovo } from './CampoTagsNovo';
 import { FORMAS_PAGAMENTO } from '../SeletorFormaPagamento';
 import { TransferirEntreContasModal } from '../TransferirEntreContasModal';
+import { CampoDataNovo } from './CampoDataNovo';
 
 interface Conta { id: string; nome: string; saldoAtual: number; ativa: boolean }
 interface Categoria { id: string; nome: string; tipo: string; icone: string | null }
@@ -90,7 +91,7 @@ export function NovoLancamentoSheet({ tipoInicial, onFechar, onCriado }: Props) 
               ) : (
                 <>
                   <label className="fn-campo-rotulo" htmlFor="fn-lanc-data">{form.repeticao === 'parcelada' ? '1º vencimento' : 'Data'}</label>
-                  <input id="fn-lanc-data" type="date" value={form.data} onChange={e => mudar('data', e.target.value)} />
+                  <CampoDataNovo id="fn-lanc-data" value={form.data} onChange={v => mudar('data', v)} />
                 </>
               )}
             </div>

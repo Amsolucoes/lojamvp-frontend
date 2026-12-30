@@ -5,6 +5,7 @@ import { useToast } from '../../../context/ToastContext';
 import { CampoValorCalculadora } from '../../../components/CampoValorCalculadora';
 import { erroDaMeta, formDaMeta, formMetaVazio, ICONES_META, montarMeta, type FormMeta } from '../../../utils/metasNovo';
 import type { MetaPlano } from '../../../utils/planejarNovo';
+import { CampoDataNovo } from './CampoDataNovo';
 
 interface Props { meta: MetaPlano | null; onFechar: () => void; onSalva: () => void }
 
@@ -71,7 +72,7 @@ export function MetaFormSheet({ meta, onFechar, onSalva }: Props) {
               </div>
               <div className="form-group">
                 <label className="form-label" htmlFor="fn-mt-data">Até quando (opcional)</label>
-                <input id="fn-mt-data" type="month" value={form.dataAlvo} onChange={e => mudar('dataAlvo', e.target.value)} />
+                <CampoDataNovo id="fn-mt-data" tipo="month" value={form.dataAlvo} onChange={v => mudar('dataAlvo', v)} />
               </div>
               {aviso && <p className="fn-aviso-erro" role="alert">{aviso}</p>}
               <button type="button" className="btn-primary" disabled={salvando} onClick={salvar}>{salvando ? 'Salvando…' : 'Salvar'}</button>
