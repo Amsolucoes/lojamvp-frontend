@@ -44,11 +44,11 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe('MovimentosNovo', () => {
-  it('junta pagar e receber, agrupado por dia, do mais novo ao mais antigo', async () => {
+  it('junta pagar e receber, agrupado por dia, do começo ao fim do mês', async () => {
     await montar();
     expect(get).toHaveBeenCalledWith('/api/financeiro/pagar-unificado?ano=2026&mes=12&modo=agrupado');
     const dias = screen.getAllByRole('region').map(r => r.getAttribute('aria-label'));
-    expect(dias).toEqual(['quarta-feira, 30 de dez', 'terça-feira, 29 de dez', 'domingo, 20 de dez', 'quinta-feira, 10 de dez', 'sábado, 5 de dez']);
+    expect(dias).toEqual(['sábado, 5 de dez', 'quinta-feira, 10 de dez', 'domingo, 20 de dez', 'terça-feira, 29 de dez', 'quarta-feira, 30 de dez']);
     expect(screen.getByText('Internet')).toBeTruthy();
     expect(screen.getByText(/Parcela 2\/6/)).toBeTruthy();
     expect(screen.getByText('fibra')).toBeTruthy();
