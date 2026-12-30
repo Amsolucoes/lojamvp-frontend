@@ -1,31 +1,35 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ChevronLeft, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ChevronLeft, Trash2, Undo2 } from 'lucide-react';
 import { api } from '../../../services/api';
 import { useToast } from '../../../context/ToastContext';
-import { NumeroAnimado } from '../../../components/NumeroAnimado';
-import { BandeiraBadge } from '../../../utils/bandeiras';
+import { agruparComprasPorDia, dataDeFechamento, dataPorExtenso, visualDoCartao } from '../../../utils/cartaoVisualNovo';
+import { dataLocalISO } from '../../../utils/data';
 import { mesDeHoje } from '../../../utils/faturaInicial';
 import {
-  linhasDaFatura, podePagarFatura, rotuloStatusFatura, vencimentoCurto,
-  type CartaoNovo, type FaturaNova, type LinhaFatura, type ModoPagamento, type ReferenciasFatura,
+  linhasDaFatura, podePagarFatura,
+  type CartaoNovo, type FaturaNova, type LinhaFatura, type ModoPagamento, type ReferenciasFatura, type ResumoCartao,
 } from '../../../utils/cartoesNovo';
 import { AdiantarFaturaSheet } from './AdiantarFaturaSheet';
 import { PagarFaturaSheet } from './PagarFaturaSheet';
+import { CartaoColorido } from './CartaoColorido';
 import { AcoesCompraCartaoSheet } from './AcoesCompraCartaoSheet';
 import { CartaoFormSheet } from './CartaoFormSheet';
 import { CompraCartaoSheet } from './CompraCartaoSheet';
 import { compraEditavel } from '../../../utils/comprasCartaoNovo';
+import { rotuloDia } from '../../../utils/movimentosNovo';
 
 const fmt = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const dataCurta = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
 interface ContaSimples { id: string; nome: string; ativa: boolean }
-interface Props { cartao: CartaoNovo; mes: number; ano: number; onVoltar: () => void; onCartaoMudou: () => void }
+interface Props { cartao: CartaoNovo; mes: number; ano: number; resumo?: ResumoCartao; bancoDaConta?: string; onVoltar: () => void; onCartaoMudou: () => void }
+interface CategoriaIcone { id: string; nome: string; icone: string | null }
 
 // Fatura de um cartão no mês do topo: total, situação, compras e pagar/desfazer.
-export function FaturaCartaoNovo({ cartao, mes, ano, onVoltar, onCartaoMudou }: Props) {
+export function FaturaCartaoNovo({ cartao, mes, ano, resumo, bancoDaConta, onVoltar, onCartaoMudou }: Props) {
   const { sucesso, erro } = useToast();
-  const [fatura, setFatura] = useState<FaturaNova | null>(null);
+  const [fatura, setFatura] = useState<(FaturaNova & { pagoEm?: string | null }) | null>(null);
+  const [categorias, setCategorias] = useState<CategoriaIcone[]>([]);
   const [refs, setRefs] = useState<ReferenciasFatura | null>(null);
   const [falhou, setFalhou] = useState(false);
   const [contas, setContas] = useState<ContaSimples[]>([]);
@@ -40,7 +44,7 @@ export function FaturaCartaoNovo({ cartao, mes, ano, onVoltar, onCartaoMudou }: 
   const carregar = useCallback(async () => {
     setFalhou(false);
     try {
-      setFatura(await api.get<FaturaNova>(`/api/financeiro/cartoes/${cartao.id}/fatura?ano=${ano}&mes=${mes + 1}`));
+      setFatura(await api.get<FaturaNova & { pagoEm?: string | null }>(`/api/financeiro/cartoes/${cartao.id}/fatura?ano=${ano}&mes=${mes + 1}`));
     } catch { setFatura(null); setFalhou(true); }
   }, [cartao.id, ano, mes]);
 
@@ -51,6 +55,7 @@ export function FaturaCartaoNovo({ cartao, mes, ano, onVoltar, onCartaoMudou }: 
     let vivo = true;
     api.get<ReferenciasFatura>(`/api/financeiro/cartoes/${cartao.id}/faturas-referencia`).then(r => { if (vivo) setRefs(r); }).catch(() => { /* usa o mês de hoje */ });
     api.get<ContaSimples[]>('/api/financeiro/contas').then(c => { if (vivo) setContas(c.filter(x => x.ativa)); }).catch(() => { /* sem lista */ });
+    api.get<CategoriaIcone[]>('/api/financeiro/categorias').then(c => { if (vivo) setCategorias(c); }).catch(() => { /* ícone padrão */ });
     return () => { vivo = false; };
   }, [cartao.id]);
 
@@ -94,13 +99,15 @@ export function FaturaCartaoNovo({ cartao, mes, ano, onVoltar, onCartaoMudou }: 
   const linhas = fatura ? linhasDaFatura(fatura) : [];
   const aPagar = fatura ? (fatura.restante ?? fatura.total) : 0;
 
+  const hoje = dataLocalISO();
+  const visual = visualDoCartao(cartao.nome, bancoDaConta);
+  const nomeConta = contas.find(c => c.id === cartao.contaBancariaId)?.nome;
+  const iconeDa = (l: LinhaFatura) => (l.financiamento ? '🏦' : l.juros ? '%' : categorias.find(c => (l.categoriaId ? c.id === l.categoriaId : c.nome === l.categoria))?.icone ?? '🏷️');
+  const dias = agruparComprasPorDia(linhas);
+
   return (
     <div className="fn-fatura">
       <button type="button" className="fn-voltar" onClick={onVoltar}><ChevronLeft size={16} /> Cartões</button>
-      <div className="fn-fatura-nome">
-        <BandeiraBadge bandeira={cartao.bandeira} tamanho={24} />{cartao.nome}
-        <button type="button" className="btn-ghost fn-editar-cartao" aria-label="Editar cartão" onClick={() => setEditandoCartao(true)}><Pencil size={15} /></button>
-      </div>
 
       {falhou ? (
         <p className="fn-aviso-erro" role="alert">Não consegui carregar a fatura deste mês.</p>
@@ -108,26 +115,40 @@ export function FaturaCartaoNovo({ cartao, mes, ano, onVoltar, onCartaoMudou }: 
         <div className="fn-carregando"><div className="layout-spinner" /></div>
       ) : (
         <>
-          <section className="card fn-hero" aria-label="Fatura do mês">
-            <div className="fn-rotulo">Fatura{fatura.vencimento ? ` · vence ${vencimentoCurto(fatura.vencimento)}` : ''}</div>
-            <div className="fn-saldo"><NumeroAnimado valor={fatura.total} /></div>
-            <span className={`fn-selo-fatura fn-fatura-${fatura.status}`}>{rotuloStatusFatura(fatura.status)}</span>
-            {(fatura.totalAntecipado ?? 0) > 0 && fatura.status !== 'pago' && (
-              <div className="fn-fatura-info">Já adiantado {fmt(fatura.totalAntecipado ?? 0)} · falta {fmt(aPagar)}</div>
-            )}
-            {fatura.total > 0 && fatura.status === 'pago' && (
-              <button type="button" className="btn-secondary" onClick={() => setDesfazendo(true)}>Desfazer pagamento</button>
-            )}
-            {fatura.total > 0 && fatura.status === 'pendente' && (liberada
-              ? <button type="button" className="btn-primary" onClick={() => setPagando(true)}>Pagar fatura</button>
-              : <p className="fn-fatura-info">Esta fatura ainda está aberta: só dá para pagar depois que fechar.</p>)}
-            {fatura.total > 0 && (fatura.status === 'pendente' || fatura.status === 'parcial') && (
-              <button type="button" className="btn-secondary" onClick={() => setAdiantando(true)}>Adiantar pagamento</button>
-            )}
+          <section aria-label="Fatura do mês">
+            <CartaoColorido cartao={cartao} visual={visual} fatura={fatura} resumo={resumo} mes={mes} ano={ano} hoje={hoje} />
           </section>
+          <div className="card fn-fatura-datas">
+            <span>
+              Fecha em <b>{dataPorExtenso(dataDeFechamento(ano, mes + 1, cartao.diaFechamento, cartao.diaVencimento))}</b>
+              {fatura.vencimento ? <> · vence em <b>{dataPorExtenso(fatura.vencimento)}</b></> : null}
+              {nomeConta ? <> · paga com <b>{nomeConta}</b></> : null}
+            </span>
+            <button type="button" className="fn-editar-link" aria-label="Editar cartão" onClick={() => setEditandoCartao(true)}>✎ Editar</button>
+          </div>
+          <div className="fn-compra-linha">
+            <button type="button" className="btn-secondary fn-lancar-compra" onClick={() => setLancando(true)}>+ Compra</button>
+          </div>
+
+          {fatura.total > 0 && fatura.status === 'pago' && (
+            <div className="fn-caixa-fatura">
+              <p>Fatura paga{fatura.pagoEm ? ` em ${dataPorExtenso(fatura.pagoEm)} ${fatura.pagoEm.slice(0, 4)}` : ''}{nomeConta ? ` com ${nomeConta}` : ''} ({fmt(fatura.total)}). Virou uma movimentação da conta.</p>
+              <button type="button" className="btn-secondary" onClick={() => setDesfazendo(true)}><Undo2 size={14} /> Desfazer pagamento</button>
+            </div>
+          )}
+          {fatura.total > 0 && fatura.status !== 'pago' && (
+            <div className="fn-caixa-fatura">
+              {(fatura.totalAntecipado ?? 0) > 0 && <p>Já adiantado {fmt(fatura.totalAntecipado ?? 0)} · falta {fmt(aPagar)}</p>}
+              {fatura.status === 'pendente' && !liberada && <p>Esta fatura ainda está aberta: só dá para pagar depois que fechar.</p>}
+              {fatura.status === 'pendente' && liberada && <button type="button" className="btn-primary" onClick={() => setPagando(true)}>Pagar fatura</button>}
+              {(fatura.status === 'pendente' || fatura.status === 'parcial') && (
+                <button type="button" className="btn-secondary" onClick={() => setAdiantando(true)}>Adiantar pagamento</button>
+              )}
+            </div>
+          )}
           {(fatura.antecipados ?? []).length > 0 && (
             <>
-              <div className="fn-secao">Adiantados</div>
+              <div className="fn-rotulo fn-titulo-lista">Adiantados</div>
               {(fatura.antecipados ?? []).map(a => (
                 <div key={a.id} className="card fn-mov fn-mov-receita">
                   <div className="fn-mov-texto">
@@ -140,28 +161,31 @@ export function FaturaCartaoNovo({ cartao, mes, ano, onVoltar, onCartaoMudou }: 
             </>
           )}
 
-          <div className="fn-secao fn-secao-linha">
-            <span>Compras</span>
-            <button type="button" className="btn-secondary fn-lancar-compra" onClick={() => setLancando(true)}><Plus size={14} /> Lançar compra</button>
-          </div>
+          <div className="fn-rotulo fn-titulo-lista">Compras da fatura · {linhas.length}</div>
           {linhas.length === 0 ? (
             <p className="fn-vazio">Nenhuma compra nesta fatura.</p>
           ) : (
-            linhas.map(l => {
-              const conteudo = (
-                <>
-                  <div className="fn-mov-texto">
-                    <strong>{l.descricao}{l.parcela ? ` (${l.parcela})` : ''}</strong>
-                    <small>{dataCurta(l.data)} · {l.juros ? 'Juros do rotativo' : l.categoria ?? 'Sem categoria'}</small>
-                    {l.observacao && <small className="fn-obs">{l.observacao}</small>}
-                  </div>
-                  <div className="fn-mov-valor"><strong>{fmt(l.valor)}</strong></div>
-                </>
-              );
-              return compraEditavel(l)
-                ? <button key={`${l.id}-${l.data}`} type="button" className="card fn-mov fn-mov-despesa" onClick={() => setCompraAberta(l)}>{conteudo}</button>
-                : <div key={`${l.id}-${l.data}`} className="card fn-mov fn-mov-despesa">{conteudo}</div>;
-            })
+            dias.map(g => (
+              <section key={g.data} className="fn-dia" aria-label={rotuloDia(g.data)}>
+                <div className="fn-dia-cab"><span>{rotuloDia(g.data)}</span><span>−{fmt(g.total)}</span></div>
+                {g.itens.map(l => {
+                  const conteudo = (
+                    <>
+                      <span className="fn-ic fn-ic-sai" aria-hidden="true">{iconeDa(l)}</span>
+                      <div className="fn-mov-texto">
+                        <strong>{l.descricao}{l.parcela ? ` (${l.parcela})` : ''}</strong>
+                        <small>{l.juros ? 'Juros do rotativo' : l.categoria ?? 'Sem categoria'}</small>
+                        {l.observacao && <small className="fn-obs">📝 {l.observacao}</small>}
+                      </div>
+                      <div className="fn-mov-valor"><strong style={{ color: 'var(--red)' }}>−{fmt(l.valor)}</strong></div>
+                    </>
+                  );
+                  return compraEditavel(l)
+                    ? <button key={`${l.id}-${l.data}`} type="button" className="card fn-mov fn-mov-despesa" onClick={() => setCompraAberta(l)}>{conteudo}</button>
+                    : <div key={`${l.id}-${l.data}`} className="card fn-mov fn-mov-despesa">{conteudo}</div>;
+                })}
+              </section>
+            ))
           )}
         </>
       )}
@@ -175,7 +199,7 @@ export function FaturaCartaoNovo({ cartao, mes, ano, onVoltar, onCartaoMudou }: 
           onConfirmar={corpo => void adiantar(corpo)} onFechar={() => setAdiantando(false)} />
       )}
 
-      {lancando && <CompraCartaoSheet cartaoId={cartao.id} cartaoNome={cartao.nome} onFechar={() => setLancando(false)} onCriada={() => { setLancando(false); void carregar(); }} />}
+      {lancando && <CompraCartaoSheet cartaoId={cartao.id} cartaoNome={cartao.nome} bandeira={cartao.bandeira} visual={visual} onFechar={() => setLancando(false)} onCriada={() => { setLancando(false); void carregar(); }} />}
       {compraAberta && <AcoesCompraCartaoSheet compra={compraAberta} onFechar={() => setCompraAberta(null)} onMudou={() => { setCompraAberta(null); void carregar(); }} />}
       {editandoCartao && <CartaoFormSheet cartao={cartao} onFechar={() => setEditandoCartao(false)} onSalvo={() => { setEditandoCartao(false); onCartaoMudou(); }} />}
 

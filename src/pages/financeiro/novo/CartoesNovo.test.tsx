@@ -33,10 +33,10 @@ describe('CartoesNovo', () => {
     await montar();
     expect(screen.getByText('Nubank')).toBeTruthy();
     expect(screen.queryByText('Antigo')).toBeNull();
+    expect(screen.getByText(/Usado.*250,00/)).toBeTruthy();
     expect(screen.getByText(/Disponível.*750,00/)).toBeTruthy();
-    expect(screen.getByText('Fecha dia 5 · vence dia 12')).toBeTruthy();
     expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('25');
-    expect(screen.getByText('Fecha dia 1 · vence dia 8')).toBeTruthy();
+    expect(screen.getByText('MASTERCARD')).toBeTruthy();
   });
 
   it('limite quase estourado fica em alerta', async () => {
@@ -133,5 +133,40 @@ describe('CartoesNovo · novo cartão', () => {
     expect(roxo.style.color).toBe('rgb(255, 255, 255)');
     expect(roxo.style.background).toContain('#8A05BE');
     expect(screen.getByRole('button', { name: /Sem resumo/ }).style.color).toBe('rgb(17, 17, 17)');
+  });
+
+  it('mostra o total das faturas do mês e o que ainda falta pagar (a paga não entra)', async () => {
+    respostas({
+      '/cartoes': CARTOES, 'cartoes-resumo': [],
+      '/fatura?': { vencimento: '2026-12-12T00:00:00', total: 100, status: 'pendente', itens: [] },
+    });
+    await montar();
+    const resumo = screen.getByLabelText('Faturas do mês');
+    expect(resumo.textContent).toMatch(/Faturas de dezembro/);
+    expect(resumo.textContent).toMatch(/R\$\s200,00/);
+    expect(resumo.textContent).toMatch(/Ainda a pagar.*R\$\s200,00/);
+    expect(get).toHaveBeenCalledWith('/api/financeiro/cartoes/c1/fatura?ano=2026&mes=12');
+    cleanup();
+    respostas({ '/cartoes': CARTOES, 'cartoes-resumo': [], '/fatura?': { vencimento: '2026-12-12T00:00:00', total: 100, status: 'pago', pagoEm: '2026-12-10T00:00:00', itens: [] } });
+    await montar();
+    expect(screen.getByLabelText('Faturas do mês').textContent).toMatch(/Ainda a pagar.*R\$\s0,00/);
+    expect(screen.getAllByText('✓ Paga em 10 dez').length).toBeGreaterThan(0);
+  });
+
+  it('cada cartão tem a cor do banco pelo nome (a Caixa leva o amarelo) e, sem pista, a do banco da conta', async () => {
+    respostas({
+      '/cartoes': [{ ...CARTOES[0], nome: 'Caixa Empresarial', contaBancariaId: 'k1' }, { ...CARTOES[1], nome: 'Cartão da loja', contaBancariaId: 'k2' }],
+      'cartoes-resumo': [], '/contas': [{ id: 'k1', banco: 'santander' }, { id: 'k2', banco: 'nubank' }], '/fatura?': { vencimento: '2026-12-12T00:00:00', total: 1, status: 'pendente', itens: [] },
+    });
+    await montar();
+    expect((screen.getByRole('button', { name: /Caixa Empresarial/ })).style.background).toContain('#f39200');
+    expect((screen.getByRole('button', { name: /Cartão da loja/ })).style.background).toContain('#8A05BE');
+  });
+
+  it('fatura que falha some do total sem quebrar; a nota do vencimento aparece embaixo', async () => {
+    respostas({ '/cartoes': CARTOES, 'cartoes-resumo': [], '/fatura?': new Error('x') });
+    await montar();
+    expect(screen.getByLabelText('Faturas do mês').textContent).toMatch(/R\$\s0,00/);
+    expect(screen.getByText(/aparece como previsto na conta que paga/)).toBeTruthy();
   });
 });

@@ -11,18 +11,19 @@ vi.mock('../../../services/api', () => ({ api: { get: (...a: unknown[]) => get(.
 vi.mock('../../../context/ToastContext', () => ({ useToast: () => ({ sucesso: (m: string) => sucesso(m), erro: (m: string) => erro(m) }) }));
 
 const CATS = [{ id: 'k1', nome: 'Casa', tipo: 'pagar', icone: '🏠' }, { id: 'k2', nome: 'Vendas', tipo: 'receber', icone: null }, { id: 'k3', nome: 'Empréstimo', tipo: 'ambos', icone: null }];
+const CARTOES = [{ id: 'c1', nome: 'Nubank', bandeira: 'mastercard', ativo: true }, { id: 'c2', nome: 'Itaú Azul', bandeira: 'visa', ativo: true }, { id: 'c3', nome: 'Velho', ativo: false }];
 const aoFechar = vi.fn();
 const aoCriar = vi.fn();
 const fluxo = async () => { await act(async () => { for (let i = 0; i < 4; i++) await Promise.resolve(); }); };
-const montar = async () => { render(<CompraCartaoSheet cartaoId="c1" cartaoNome="Nubank" onFechar={aoFechar} onCriada={aoCriar} />); await fluxo(); };
+const montar = async () => { render(<CompraCartaoSheet cartaoId="c1" cartaoNome="Nubank" visual={{ fundo: '#8A05BE', texto: '#fff' }} onFechar={aoFechar} onCriada={aoCriar} />); await fluxo(); };
 const tecla = (t: string) => fireEvent.click(screen.getByLabelText(t));
 const valor = (...ts: string[]) => { fireEvent.click(screen.getByLabelText(/^Valor/)); ts.forEach(tecla); tecla('Confirmar'); };
-const lancar = async () => { await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Lançar' })); await Promise.resolve(); await Promise.resolve(); }); };
+const lancar = async () => { await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Salvar' })); await Promise.resolve(); await Promise.resolve(); }); };
 const base = () => { fireEvent.change(screen.getByLabelText('Descrição'), { target: { value: 'Mercado' } }); fireEvent.change(screen.getByLabelText('Categoria'), { target: { value: 'k1' } }); };
 
 beforeEach(() => {
   [get, post, sucesso, erro, aoFechar, aoCriar].forEach(f => f.mockReset());
-  get.mockResolvedValue(CATS); post.mockResolvedValue({});
+  get.mockImplementation((url: string) => Promise.resolve(url.endsWith('/cartoes') ? CARTOES : CATS)); post.mockResolvedValue({});
   vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 11, 29, 10));
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
@@ -44,19 +45,18 @@ describe('CompraCartaoSheet', () => {
   });
   it('parcelada pede o valor de cada parcela e quantas são', async () => {
     await montar();
-    fireEvent.click(screen.getByRole('tab', { name: 'Parcelada' }));
-    expect(screen.getByLabelText('Valor de cada parcela')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Parcelada' }));
+    expect(screen.getByLabelText('Valor da parcela')).toBeTruthy();
     valor('9', '0'); base();
-    fireEvent.change(screen.getByLabelText('Quantas parcelas'), { target: { value: '6' } });
-    fireEvent.change(screen.getByLabelText('Observação (opcional)'), { target: { value: 'TV' } });
+    fireEvent.change(screen.getByLabelText('Número de parcelas'), { target: { value: '6' } });
+    fireEvent.change(screen.getByLabelText(/^Observação/), { target: { value: 'TV' } });
     await lancar();
     expect(post).toHaveBeenCalledWith('/api/financeiro/cartoes/c1/lancamentos/parcelado', expect.objectContaining({ valorParcela: 90, totalParcelas: 6, observacao: 'TV' }));
   });
   it('fixa usa o dia da data escolhida', async () => {
     await montar();
-    fireEvent.click(screen.getByRole('tab', { name: 'Fixa' }));
-    expect(screen.getByLabelText(/Dia da compra/)).toBeTruthy();
-    fireEvent.change(screen.getByLabelText(/Dia da compra/), { target: { value: '2026-12-05' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Assinatura' }));
+    fireEvent.change(screen.getByLabelText('Data da compra'), { target: { value: '2026-12-05' } });
     valor('3', '0'); base();
     await lancar();
     expect(post).toHaveBeenCalledWith('/api/financeiro/cartoes/c1/fixos', expect.objectContaining({ valor: 30, diaCompra: 5 }));
@@ -80,15 +80,32 @@ describe('CompraCartaoSheet', () => {
     expect(erro).toHaveBeenCalledWith('Limite estourado');
     expect(aoCriar).not.toHaveBeenCalled();
   });
+  it('mostra o cartão escolhido com a bandeira e deixa trocar de cartão (só os ativos)', async () => {
+    await montar();
+    expect(screen.getByText('💳 Nubank')).toBeTruthy();
+    expect(screen.getByText('MASTERCARD')).toBeTruthy();
+    expect(screen.queryByText('Velho')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Cartão'), { target: { value: 'c2' } });
+    expect(screen.getByText('💳 Itaú Azul')).toBeTruthy();
+    expect(screen.getByText('VISA')).toBeTruthy();
+    valor('7'); base();
+    await lancar();
+    expect(post).toHaveBeenCalledWith('/api/financeiro/cartoes/c2/lancamentos', expect.objectContaining({ valor: 7 }));
+  });
+  it('a ordem da repetição é à vista, assinatura, parcelada', async () => {
+    await montar();
+    const grupo = screen.getByRole('group', { name: 'Repetição' });
+    expect(Array.from(grupo.querySelectorAll('button')).map(b => b.textContent)).toEqual(['À vista', 'Assinatura', 'Parcelada']);
+  });
   it('funciona mesmo se a lista de categorias falhar; fechar não envia', async () => {
     get.mockRejectedValue(new Error('x'));
     await montar();
-    fireEvent.click(screen.getByLabelText('Fechar'));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
     expect(aoFechar).toHaveBeenCalled();
     expect(post).not.toHaveBeenCalled();
   });
   it('ao sair da tela não atualiza mais nada', async () => {
-    const r = render(<CompraCartaoSheet cartaoId="c1" cartaoNome="N" onFechar={aoFechar} onCriada={aoCriar} />);
+    const r = render(<CompraCartaoSheet cartaoId="c1" cartaoNome="N" visual={{ fundo: '#000', texto: '#fff' }} onFechar={aoFechar} onCriada={aoCriar} />);
     r.unmount();
     await fluxo();
     expect(get).toHaveBeenCalled();

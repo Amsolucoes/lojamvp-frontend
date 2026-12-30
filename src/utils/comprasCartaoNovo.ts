@@ -2,7 +2,7 @@
 import { semSufixoDeParcela, type CartaoNovo, type LinhaFatura } from './cartoesNovo';
 
 export type RepeticaoCompra = 'avulsa' | 'parcelada' | 'fixa';
-export const ROTULO_REPETICAO_COMPRA: Record<RepeticaoCompra, string> = { avulsa: 'Única', parcelada: 'Parcelada', fixa: 'Fixa' };
+export const ROTULO_REPETICAO_COMPRA: Record<RepeticaoCompra, string> = { avulsa: 'À vista', parcelada: 'Parcelada', fixa: 'Assinatura' };
 
 export interface FormCompra {
   modo: RepeticaoCompra; valor: number; descricao: string; categoriaId: string; data: string; totalParcelas: number; observacao: string;
