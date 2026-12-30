@@ -47,7 +47,7 @@ afterEach(() => { cleanup(); vi.useRealTimers(); });
 describe('MovimentosNovo', () => {
   it('junta pagar e receber, agrupado por dia, do começo ao fim do mês', async () => {
     await montar();
-    expect(get).toHaveBeenCalledWith('/api/financeiro/pagar-unificado?ano=2026&mes=12&modo=agrupado');
+    expect(get).toHaveBeenCalledWith('/api/financeiro/pagar-unificado?ano=2026&mes=12&modo=agrupado&incluirFaturasPagas=true');
     const dias = screen.getAllByRole('region').map(r => r.getAttribute('aria-label'));
     expect(dias).toEqual(['sábado, 5 de dez', 'quinta-feira, 10 de dez', 'domingo, 20 de dez', 'terça-feira, 29 de dez', 'quarta-feira, 30 de dez']);
     expect(screen.getByText('Internet')).toBeTruthy();
@@ -445,6 +445,20 @@ describe('MovimentosNovo · pagar a fatura do cartão pela lista', () => {
     await abrirFatura();
     expect(erroToast).toHaveBeenCalledWith('Não consegui abrir o pagamento da fatura.');
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('a fatura já paga aparece como Realizado no dia do pagamento, com o valor total, e abre os detalhes (não o pagamento)', async () => {
+    const paga = linha({ id: 'fat-9', descricao: 'Fatura Nubank', valor: 113.98, vencimento: '2026-12-25T00:00:00', status: 'pago', pagoEm: '2026-12-30T10:00:00', categoriaNome: null, origem: 'cartao_fatura', cartaoId: 'cartao-1', cartaoNome: 'Nubank' });
+    get.mockImplementation((url: string) => Promise.resolve(url.includes('pagar-unificado') ? [paga] : []));
+    await montar();
+    const dia = screen.getByRole('region', { name: 'quarta-feira, 30 de dez' });
+    expect(within(dia).getByText('Fatura Nubank')).toBeTruthy();
+    expect(within(dia).getByText('Realizado')).toBeTruthy();
+    expect(dia.textContent).toMatch(/113,98/);
+    expect(within(dia).queryByText('Dar baixa ›')).toBeNull();
+    fireEvent.click(screen.getByText('Fatura Nubank'));
+    expect(screen.queryByRole('dialog', { name: 'Pagar fatura' })).toBeNull();
+    expect(screen.getByRole('dialog', { name: /Despesa/ })).toBeTruthy();
   });
 
   it('compra solta do cartão continua abrindo os detalhes (não é a fatura)', async () => {
