@@ -6,7 +6,7 @@ import { SkeletonLista } from '../../components/Skeleton';
 import { useToast } from '../../context/ToastContext';
 import { useRolarAoTrocarPagina } from '../../hooks/useRolarAoTrocarPagina';
 import {
-  contagemDasAbas, escolhaDaLinha, montarPedidoDoLote, montarQueryLinhas, periodoAtual, periodoRapido, resumoDoLote, type PeriodoRapido,
+  acaoDaLinha, contagemDasAbas, escolhaDaLinha, montarPedidoDoLote, montarQueryLinhas, periodoAtual, periodoRapido, resumoDasLinhas, resumoDoLote, valorBr, type PeriodoRapido,
   type Candidato, type CartaoSimples, type CategoriaSimples, type FiltrosLinhas, type LancamentoResumo, type LinhaExtrato, type ResultadoLote, type SituacaoLinha,
 } from '../../utils/conciliacao';
 import { ConfirmarLoteExtratoModal } from './ConfirmarLoteExtratoModal';
@@ -27,7 +27,7 @@ const FILTROS_INICIAIS: FiltrosLinhas = { status: 'pendente', contaId: '', busca
 
 // Conciliação bancária: importa o extrato (OFX, CSV ou Excel) da conta e deixa o usuário CONFIRMAR, linha a linha ou em lote, com quê cada movimentação se parece.
 // A tela só sugere; nada é pago, criado, ligado ou ignorado sem um clique do usuário.
-export function ConciliacaoBancaria({ compacto = false }: Readonly<{ compacto?: boolean }>) {
+export function ConciliacaoBancaria({ compacto = false, onFechar }: Readonly<{ compacto?: boolean; onFechar?: () => void }>) {
   const { sucesso, erro, aviso } = useToast();
   const [contas, setContas] = useState<(ContaDoExtrato & { banco?: string | null })[]>([]);
   const [categorias, setCategorias] = useState<CategoriaSimples[] | null>(null);
@@ -44,6 +44,7 @@ export function ConciliacaoBancaria({ compacto = false }: Readonly<{ compacto?: 
   const [modal, setModal] = useState<Modal>(null);
   const [recarregar, setRecarregar] = useState(0);
   const [filtrosAbertos, setFiltrosAbertos] = useState(false);   // só faz diferença no celular, onde a barra presa precisa ser baixa
+  const [importadorAberto, setImportadorAberto] = useState(false);   // celular: o importador só aparece quando não há linhas ou ao tocar em "Outro arquivo"
   const listaRef = useRef<HTMLDivElement>(null);
   useRolarAoTrocarPagina(filtros.pagina, listaRef);
 
@@ -164,6 +165,14 @@ export function ConciliacaoBancaria({ compacto = false }: Readonly<{ compacto?: 
     }
   }
 
+  // "Aplicar conciliação" (celular): marca todas as linhas que já têm uma conta escolhida e abre a confirmação em lote.
+  function aplicarConciliacao() {
+    const marcaveis = linhas.filter(l => escolhaDaLinha(l, escolhas) !== null).map(l => l.id);
+    if (marcaveis.length === 0) { aviso('Nenhuma linha com conta parecida para conciliar. Escolha a conta de cada linha ou crie o lançamento.'); return; }
+    setSelecionadas(new Set(marcaveis));
+    setModal({ tipo: 'lote' });
+  }
+
   const itensDoLote = pedido.itens.flatMap(i => {
     const linha = linhas.find(l => l.id === i.linhaId);
     const info = linha && (linha.sugestao?.candidatos.find(c => c.lancamentoId === i.lancamentoId) ?? detalhes[i.lancamentoId]);
@@ -171,6 +180,10 @@ export function ConciliacaoBancaria({ compacto = false }: Readonly<{ compacto?: 
   });
 
   const abas = contagemDasAbas(dados?.totaisPorSituacao);
+  const resumo = resumoDasLinhas(linhas, escolhas, dados?.totaisPorSituacao?.ignorada ?? 0);
+  const totalGeral = abas.reduce((soma, a) => soma + a.qtd, 0);
+  const semExtrato = dados !== null && totalGeral === 0;   // nada importado ainda
+  const mostrarImportador = !compacto || importadorAberto || semExtrato;
   const ativas = contas.filter(c => c.ativa);
   const total = dados?.total ?? 0;
   const filtrosAtivos = (filtros.contaId ? 1 : 0) + (filtros.de || filtros.ate ? 1 : 0);
@@ -189,10 +202,38 @@ export function ConciliacaoBancaria({ compacto = false }: Readonly<{ compacto?: 
         </div>
       )}
 
-      <ImportadorExtrato contas={contas} onImportado={(_, contaId) => { setFiltros(f => ({ ...f, status: 'pendente', contaId: f.contaId ? contaId : '', pagina: 1 })); atualizar(); }} />
+      {compacto && (
+        <div className="conc-cc-cab">
+          <div className="conc-cc-titulo">
+            <h2>Conciliação bancária</h2>
+            {onFechar && <button type="button" className="fn-editar-link" onClick={onFechar}>Fechar</button>}
+          </div>
+          <p className="conc-cc-sub">
+            {mostrarImportador
+              ? 'Importe o extrato do banco em Excel, CSV ou OFX. O sistema confere com o que você já lançou e mostra o que falta.'
+              : `${total} ${total === 1 ? 'linha' : 'linhas'} no extrato`}
+          </p>
+          {!mostrarImportador && dados && (
+            <>
+              <div className="conc-cc-chips" aria-label="Resumo das linhas">
+                <span className="m">✓ {resumo.conciliar} conciliar</span>
+                <span className="n">＋ {resumo.novos} novos</span>
+                <span className="t">⇄ {resumo.transferencias} transferências</span>
+                <span>⊘ {resumo.ignorar} ignorar</span>
+              </div>
+              <p className="conc-cc-totais">No extrato: entradas <b className="entrada">{valorBr(resumo.entradas)}</b> · saídas <b className="saida">{valorBr(resumo.saidas)}</b></p>
+            </>
+          )}
+        </div>
+      )}
+
+      {compacto && importadorAberto && !semExtrato && (
+        <button type="button" className="fn-editar-link conc-cc-voltar" onClick={() => setImportadorAberto(false)}>‹ Voltar às linhas</button>
+      )}
+      {mostrarImportador && <ImportadorExtrato contas={contas} onImportado={(_, contaId) => { setFiltros(f => ({ ...f, status: 'pendente', contaId: f.contaId ? contaId : '', pagina: 1 })); setImportadorAberto(false); atualizar(); }} />}
 
       {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-      <Barra {...(propsBarra as any)}>
+      {!(compacto && mostrarImportador) && <Barra {...(propsBarra as any)}>
         <div className="conc-abas" role="tablist" aria-label="Situação das linhas">
           {abas.map(a => (
             <button key={a.chave} role="tab" aria-selected={filtros.status === a.chave}
@@ -231,9 +272,9 @@ export function ConciliacaoBancaria({ compacto = false }: Readonly<{ compacto?: 
             <button className="btn-ghost" onClick={() => setSelecionadas(new Set())}>Limpar</button>
           </div>
         )}
-      </Barra>
+      </Barra>}
 
-      <div ref={listaRef} className="conc-lista">
+      {!(compacto && mostrarImportador) && <div ref={listaRef} className="conc-lista">
         {carregando && !dados ? (
           <SkeletonLista linhas={4} altura={96} />
         ) : erroLista ? (
@@ -253,15 +294,22 @@ export function ConciliacaoBancaria({ compacto = false }: Readonly<{ compacto?: 
                 onConfirmar={() => confirmar(l)} onUsarCandidato={c => usarCandidato(l, c)} onOutra={() => setModal({ tipo: 'outra', linha: l })}
                 onCriar={() => abrirCriar(l)} onFatura={() => abrirFatura(l)} onTransferencia={() => setModal({ tipo: 'transferencia', linha: l })}
                 onJaLancado={() => (l.sugestao?.jaLancado ? jaLancado(l, l.sugestao.jaLancado.lancamentoId) : setModal({ tipo: 'ja', linha: l }))}
-                onIgnorar={() => ignorar(l)} onDesfazer={() => desfazer(l)} />
+                onIgnorar={() => ignorar(l)} onDesfazer={() => desfazer(l)} compacto={compacto} acao={acaoDaLinha(l, escolhas)} />
             ))}
           </div>
         )}
-      </div>
+      </div>}
 
-      {total > 0 && (
+      {total > 0 && !(compacto && mostrarImportador) && (
         <Paginacao paginaAtual={filtros.pagina} totalItens={total} porPagina={filtros.tamanho} opcoesPorPagina={TAMANHOS}
           onMudarPagina={p => mudarFiltro({ pagina: p })} onMudarPorPagina={n => setFiltros(f => ({ ...f, tamanho: n, pagina: 1 }))} />
+      )}
+
+      {compacto && !mostrarImportador && (
+        <div className="conc-cc-barra">
+          <button type="button" className="btn-secondary" onClick={() => setImportadorAberto(true)}>‹ Outro arquivo</button>
+          <button type="button" className="btn-primary" disabled={!!ocupada} onClick={aplicarConciliacao}>Aplicar conciliação</button>
+        </div>
       )}
 
       {modal?.tipo === 'criar' && (

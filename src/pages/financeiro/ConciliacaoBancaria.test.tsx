@@ -351,7 +351,80 @@ describe('ConciliacaoBancaria — modo celular (Financeiro puro)', () => {
     await screen.findByText('ALUGUEL LOJA IMOBILIÁRIA');
     expect(container.querySelector('.fm-barra-lista')).toBeTruthy();
     expect(container.querySelector('.fin-barra-fixa')).toBeNull();
-    expect(screen.queryByText('Conciliação bancária')).toBeNull();
+    expect(container.querySelector('.page-header')).toBeNull();
+  });
+
+  it('cabeçalho do protótipo: título, quantas linhas, chips e total do extrato', async () => {
+    const aoFechar = vi.fn();
+    render(<ConciliacaoBancaria compacto onFechar={aoFechar} />);
+    await screen.findByText('ALUGUEL LOJA IMOBILIÁRIA');
+    expect(screen.getByRole('heading', { name: 'Conciliação bancária' })).toBeTruthy();
+    expect(screen.getByText('3 linhas no extrato')).toBeTruthy();
+    const chips = screen.getByLabelText('Resumo das linhas').textContent ?? '';
+    expect(chips).toMatch(/✓ 2 conciliar/);      // aluguel e venda já vêm com uma conta parecida
+    expect(chips).toMatch(/＋ 1 novos/);          // a tarifa não tem
+    expect(chips).toMatch(/⇄ 0 transferências/);
+    expect(chips).toMatch(/⊘ 0 ignorar/);
+    expect(screen.getByText(/No extrato: entradas/).textContent).toMatch(/R\$\s350,75.*saídas.*R\$\s1\.212,\d\d|entradas.*350,75/);
+    fireEvent.click(screen.getByText('Fechar'));
+    expect(aoFechar).toHaveBeenCalled();
+  });
+
+  it('cada linha mostra a data por extenso, a barra colorida e "Conciliar com:"', async () => {
+    render(<ConciliacaoBancaria compacto />);
+    await screen.findByText('ALUGUEL LOJA IMOBILIÁRIA');
+    const linha = screen.getByTestId(`linha-${aluguel.id}`);
+    expect(linha.getAttribute('data-ac')).toBe('m');
+    expect(linha.textContent).toMatch(/3 dez/);
+    expect(linha.textContent).toMatch(/✓ Conciliar com:/);
+    expect(screen.getByTestId('linha-linha-3').getAttribute('data-ac')).toBe('n');
+  });
+
+  it('"Aplicar conciliação" marca as linhas com conta parecida e abre a confirmação em lote', async () => {
+    render(<ConciliacaoBancaria compacto />);
+    await screen.findByText('ALUGUEL LOJA IMOBILIÁRIA');
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar conciliação' }));
+    const janela = await screen.findByRole('dialog', { name: 'Confirmar linhas selecionadas' });
+    expect(within(janela).getByRole('heading', { name: 'Confirmar 2 linhas' })).toBeTruthy();
+  });
+
+  it('sem nenhuma linha com conta parecida, "Aplicar conciliação" avisa', async () => {
+    respostaLinhas = { itens: [tarifa], total: 1, totaisPorSituacao: totais({ pendente: 1 }) };
+    render(<ConciliacaoBancaria compacto />);
+    await screen.findByText('TARIFA PACOTE');
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar conciliação' }));
+    expect(aviso).toHaveBeenCalledWith(expect.stringMatching(/Nenhuma linha com conta parecida/));
+  });
+
+  it('"Outro arquivo" mostra só o importador e "Voltar às linhas" volta', async () => {
+    render(<ConciliacaoBancaria compacto />);
+    await screen.findByText('ALUGUEL LOJA IMOBILIÁRIA');
+    expect(screen.queryByLabelText('Arquivo do extrato')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '‹ Outro arquivo' }));
+    expect(screen.getByLabelText('Arquivo do extrato')).toBeTruthy();
+    expect(screen.queryByText('ALUGUEL LOJA IMOBILIÁRIA')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Aplicar conciliação' })).toBeNull();
+    fireEvent.click(screen.getByText('‹ Voltar às linhas'));
+    expect(screen.getByText('ALUGUEL LOJA IMOBILIÁRIA')).toBeTruthy();
+    expect(screen.queryByLabelText('Arquivo do extrato')).toBeNull();
+  });
+
+  it('sem nada importado ainda mostra direto o importador, sem barra de filtros', async () => {
+    respostaLinhas = { itens: [], total: 0, totaisPorSituacao: totais({ pendente: 0, conciliada: 0 }) };
+    const { container } = render(<ConciliacaoBancaria compacto />);
+    expect(await screen.findByLabelText('Arquivo do extrato')).toBeTruthy();
+    expect(screen.getByText(/Importe o extrato do banco em Excel, CSV ou OFX/)).toBeTruthy();
+    expect(container.querySelector('.fm-barra-lista')).toBeNull();
+    expect(screen.queryByText('‹ Voltar às linhas')).toBeNull();
+  });
+
+  it('linhas já decididas (conciliada, ignorada) mostram o selo e a cor certa', async () => {
+    respostaLinhas = { itens: [linhaExtrato({ id: 'c1', status: 'conciliada', decisao: 'pagou', descricao: 'JA CONCILIADA', sugestao: null }), linhaExtrato({ id: 'c2', status: 'ignorada', decisao: 'ignorada', descricao: 'IGNORADA', sugestao: null })], total: 2, totaisPorSituacao: totais({ conciliada: 1, ignorada: 1 }) };
+    render(<ConciliacaoBancaria compacto />);
+    await screen.findByText('JA CONCILIADA');
+    expect(screen.getByTestId('linha-c1').getAttribute('data-ac')).toBe('m');
+    expect(screen.getByTestId('linha-c2').getAttribute('data-ac')).toBe('i');
+    expect(screen.getByLabelText('Resumo das linhas').textContent).toMatch(/⊘ 1 ignorar/);
   });
 });
 

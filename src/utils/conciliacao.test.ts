@@ -310,3 +310,31 @@ describe('data do lançamento criado pelo extrato', () => {
     expect(erroDaDataDoLancamento('2026-12-12', '2026-12-14')).toBeNull();
   });
 });
+
+import { acaoDaLinha, dataExtenso, resumoDasLinhas } from './conciliacao';
+describe('visual do celular', () => {
+  it('data por extenso, lida do texto', () => {
+    expect(dataExtenso('2026-12-01T12:00:00Z')).toBe('1 dez');
+    expect(dataExtenso('2026-01-15T00:00:00Z')).toBe('15 jan');
+    expect(dataExtenso('')).toBe('');
+    expect(dataExtenso('2026-13-01')).toBe('1');
+  });
+  it('ação da linha: conciliar, novo, transferência e ignorada', () => {
+    expect(acaoDaLinha(linha(), {})).toBe('m');
+    expect(acaoDaLinha(linha({ sugestao: null }), {})).toBe('n');
+    expect(acaoDaLinha(linha({ sugestao: null }), { x1: 'l9' })).toBe('m');
+    expect(acaoDaLinha(linha({ sugestao: { candidatos: [], jaLancado: null, dica: null, textoDica: null, ambigua: false, transferenciaExistente: { grupoId: 'g', valor: 1, data: '2026-12-03', observacao: null } } }), {})).toBe('t');
+    expect(acaoDaLinha(linha({ status: 'ignorada' }), {})).toBe('i');
+    expect(acaoDaLinha(linha({ status: 'conciliada' }), {})).toBe('m');
+    expect(acaoDaLinha(linha({ status: 'criada' }), {})).toBe('n');
+  });
+  it('resumo: chips e totais do extrato', () => {
+    const r = resumoDasLinhas([
+      linha({ id: 'a', valor: -350 }),
+      linha({ id: 'b', valor: 3500, sugestao: null }),
+      linha({ id: 'c', valor: -23.5, sugestao: { candidatos: [], jaLancado: null, dica: null, textoDica: null, ambigua: false, transferenciaExistente: { grupoId: 'g', valor: 1, data: '2026-12-03', observacao: null } } }),
+      linha({ id: 'd', valor: -10, status: 'conciliada' }),
+    ], {}, 2);
+    expect(r).toEqual({ conciliar: 1, novos: 1, transferencias: 1, ignorar: 2, entradas: 3500, saidas: 383.5 });
+  });
+});
