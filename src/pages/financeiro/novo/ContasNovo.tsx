@@ -89,7 +89,7 @@ export function ContasNovo({ mes, ano }: Props) {
                 <span className="fn-conta-nome"><BankBadge bancoId={c.banco} tamanho={28} />{c.nome}</span>
                 <span className="fn-conta-direita">
                   <span className="fn-conta-valores">
-                    <strong style={{ color: corDe(c.saldoAtual) }}>{fmt(c.saldoAtual)}</strong>
+                    <strong style={{ color: corDe(c.saldoAtual) }}><NumeroAnimado valor={c.saldoAtual} /></strong>
                     {c.limite > 0 && <small>Cheque especial {fmt(cheque)} de {fmt(c.limite)}</small>}
                   </span>
                   <ChevronRight size={18} />

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarDays, Check, CheckSquare, ChevronDown, FileText, List, Search, Square } from 'lucide-react';
 import { api } from '../../../services/api';
+import { NumeroAnimado } from '../../../components/NumeroAnimado';
 import { useApp } from '../../../context/AppContext';
 import { useToast } from '../../../context/ToastContext';
 import { dataLocalISO } from '../../../utils/data';
@@ -29,11 +30,13 @@ interface Props {
   ano: number;
   tipoInicial?: FiltroTipoMov;
   situacaoInicial?: FiltroSituacaoMov;
+  selecionarInicial?: boolean;   // abre já escolhendo contas para pagar de uma vez
+  versao?: number;               // sobe quando algo foi lançado lá fora: busca de novo
   onTipo?: (tipo: FiltroTipoMov) => void;   // avisa a tela de fora qual aba está aberta
 }
 
 // Aba Movimentos do novo financeiro: contas a pagar e a receber do mês numa lista só, por dia.
-export function MovimentosNovo({ mes, ano, tipoInicial = 'todas', situacaoInicial = 'tudo', onTipo }: Props) {
+export function MovimentosNovo({ mes, ano, tipoInicial = 'todas', situacaoInicial = 'tudo', selecionarInicial = false, versao: versaoExterna = 0, onTipo }: Props) {
   const { sucesso, erro: avisarErro } = useToast();
   const { nomeLoja } = useApp();
   const [calendario, setCalendario] = useState(false);
@@ -46,7 +49,7 @@ export function MovimentosNovo({ mes, ano, tipoInicial = 'todas', situacaoInicia
   const [buscaAberta, setBuscaAberta] = useState(false);
   const [busca, setBusca] = useState('');
   const [aberto, setAberto] = useState<Movimento | null>(null);
-  const [selecionando, setSelecionando] = useState(false);
+  const [selecionando, setSelecionando] = useState(selecionarInicial);
   const [selecionadas, setSelecionadas] = useState<Set<string>>(new Set());
   const [pagamento, setPagamento] = useState<{ movs: Movimento[]; contas: { id: string; nome: string; ativa: boolean }[] } | null>(null);
   const [apoio, setApoio] = useState<ApoioVisual>({ icones: {}, bancoDaConta: {} });
@@ -83,7 +86,7 @@ export function MovimentosNovo({ mes, ano, tipoInicial = 'todas', situacaoInicia
       .catch(() => { if (vivo) setErro(true); })
       .finally(() => { if (vivo) setCarregando(false); });
     return () => { vivo = false; };
-  }, [mes, ano, versao]);
+  }, [mes, ano, versao, versaoExterna]);
 
   const hoje = dataLocalISO();
   const lista = useMemo(() => filtrarMovimentos(movimentos, { tipo, situacao, busca }, hoje), [movimentos, tipo, situacao, busca, hoje]);
@@ -113,8 +116,8 @@ export function MovimentosNovo({ mes, ano, tipoInicial = 'todas', situacaoInicia
   return (
     <div className="fn-movs">
       <div className="fn-previsto" aria-label="Previsto do mês">
-        <span>Entradas <strong className="fn-verde">{fmt(doMes.entradas)}</strong></span>
-        <span>Saídas <strong className="fn-verm">{fmt(doMes.saidas)}</strong></span>
+        <span>Entradas <strong className="fn-verde"><NumeroAnimado valor={doMes.entradas} /></strong></span>
+        <span>Saídas <strong className="fn-verm"><NumeroAnimado valor={doMes.saidas} /></strong></span>
       </div>
 
       <div className="fn-barra">
@@ -159,11 +162,11 @@ export function MovimentosNovo({ mes, ano, tipoInicial = 'todas', situacaoInicia
         )}
         <div className="fn-resumo-lista">
           <span>{lista.length} {lista.length === 1 ? 'movimento' : 'movimentos'}</span>
-          <span>Entradas <b className="fn-verde">{fmt(totais.entradas)}</b> · Saídas <b className="fn-verm">{fmt(totais.saidas)}</b></span>
+          <span>Entradas <b className="fn-verde"><NumeroAnimado valor={totais.entradas} /></b> · Saídas <b className="fn-verm"><NumeroAnimado valor={totais.saidas} /></b></span>
         </div>
       </div>
 
-      {carregando ? (
+      {carregando && movimentos.length === 0 ? (
         <div className="fn-carregando"><div className="layout-spinner" /></div>
       ) : erro ? (
         <p className="fn-aviso-erro" role="alert">Não consegui carregar os movimentos deste mês.</p>
