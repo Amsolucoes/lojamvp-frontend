@@ -341,3 +341,10 @@ button.fn-mov { width: 100%; text-align: left; font: inherit; color: var(--text-
 .fn-crow-logo { flex: none; display: inline-flex; }
 .fn-crow-inicial { width: 36px; height: 36px; border-radius: 10px; background: var(--bg-3); color: var(--text-2); font-weight: 700; display: flex; align-items: center; justify-content: center; }
 .fn-crow-nova { border-bottom: 0; color: var(--accent); font-weight: 700; justify-content: center; }
+
+/* ---------- Nova conta: bancos em grade, como no protótipo ---------- */
+.fn-bancos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.fn-banco { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-3); color: var(--text-2); font: inherit; font-size: 11.5px; cursor: pointer; min-width: 0; }
+.fn-banco span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fn-banco.on { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); color: var(--text-1); }
+.fn-banco-outro { width: 34px; height: 34px; border-radius: 10px; background: var(--text-3); color: #fff; font-weight: 700; display: flex; align-items: center; justify-content: center; }

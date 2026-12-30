@@ -8,6 +8,7 @@ import { andamentoDoMes, atrasosDoMes, blocosDoMes, pendenciaPagarVarias, penden
 import { categoriasComLimite, resumoDespesas, type PlanoMes } from '../../../utils/planejarNovo';
 import { MESES_NOME, saldoDoMes, type ResumoMensal } from '../../../utils/resumoMes';
 import type { FiltroSituacaoMov, FiltroTipoMov } from '../../../utils/movimentosNovo';
+import { ContaFormSheet } from './ContaFormSheet';
 import type { AbaNova } from './NavFinanceiroNovo';
 
 interface Conta { id: string; nome: string; saldoAtual: number; ativa: boolean; banco?: string | null }
@@ -34,6 +35,8 @@ export function InicioNovo({ mes, ano, versao = 0, onAbrirMovimentos, onIrParaAb
   const [usadoCartoes, setUsadoCartoes] = useState<{ total: number; qtd: number } | null>(null);
   const [plano, setPlano] = useState<PlanoMes | null>(null);
   const [erro, setErro] = useState(false);
+  const [novaConta, setNovaConta] = useState(false);
+  const [recarga, setRecarga] = useState(0);   // sobe depois de criar uma conta, para a lista buscar de novo
 
   useEffect(() => {
     let vivo = true;
@@ -53,7 +56,7 @@ export function InicioNovo({ mes, ano, versao = 0, onAbrirMovimentos, onIrParaAb
     api.get<{ usado: number }[]>('/api/financeiro/cartoes-resumo')
       .then(l => { if (vivo && Array.isArray(l)) setUsadoCartoes({ total: l.reduce((s, c) => s + (c.usado ?? 0), 0), qtd: l.length }); }).catch(() => { /* sem cartões */ });
     return () => { vivo = false; };
-  }, [versao]);
+  }, [versao, recarga]);
 
   const hoje = dataLocalISO();
   const mesIndice = ano * 12 + mes, hojeIndice = Number(hoje.slice(0, 4)) * 12 + Number(hoje.slice(5, 7)) - 1;
@@ -179,10 +182,11 @@ export function InicioNovo({ mes, ano, versao = 0, onAbrirMovimentos, onIrParaAb
                 <strong style={{ color: corDe(c.saldoAtual) }}><NumeroAnimado valor={c.saldoAtual} /></strong>
               </button>
             ))}
-            <button type="button" className="fn-crow fn-crow-nova" onClick={() => onIrParaAba?.('contas')}>+ Nova conta</button>
+            <button type="button" className="fn-crow fn-crow-nova" onClick={() => setNovaConta(true)}>+ Nova conta</button>
           </div>
         )}
       </section>
+      {novaConta && <ContaFormSheet conta={null} onFechar={() => setNovaConta(false)} onSalva={() => { setNovaConta(false); setRecarga(r => r + 1); }} />}
     </div>
   );
 }
