@@ -226,3 +226,46 @@ button.fn-mov { width: 100%; text-align: left; font: inherit; color: var(--text-
 .fn-ponto.cheio { background: currentColor; }
 .fn-cal-legenda { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: center; font-size: 11px; color: var(--text-3); padding-top: 6px; }
 .fn-movs, .fn-inicio { padding-bottom: 72px; }
+
+/* ---------- Planejar (como no protótipo) ---------- */
+.fn-planejar .fn-hero-plano { text-align: left; gap: 6px; }
+.fn-linha { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); }
+.fn-trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.fn-trio > div { padding: 9px 8px; border-radius: 12px; background: var(--bg-3); min-width: 0; }
+.fn-trio b { display: block; font-size: 13px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fn-legenda { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--text-3); margin-top: 4px; }
+.fn-pbar { position: relative; height: 9px; border-radius: 5px; background: var(--bg-3); overflow: hidden; display: flex; --c: var(--green); }
+.fn-pbar.at { --c: var(--yellow, #f59e0b); }
+.fn-pbar.es { --c: var(--red); }
+.fn-pbar .r { display: block; height: 100%; background: var(--c); }
+.fn-pbar .p { display: block; height: 100%; background: repeating-linear-gradient(45deg, var(--c) 0 3px, transparent 3px 6px); opacity: .6; }
+.fn-pbar .lim { position: absolute; top: -1px; bottom: -1px; width: 2px; background: var(--text-1); opacity: .75; }
+.fn-receita-mes { padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+.fn-receita-topo { display: flex; justify-content: space-between; align-items: center; }
+.fn-receita-valor strong { font-weight: 650; }
+.fn-receita-valor span { color: var(--text-3); font-weight: 500; }
+.fn-editar-link { border: 0; background: transparent; color: var(--accent); font: inherit; font-weight: 700; font-size: 13px; cursor: pointer; padding: 0; }
+.fn-titulo-lista { margin: 6px 2px 0; }
+.fn-pitem { border-radius: 16px; background: var(--bg-2, var(--bg)); border: 1px solid var(--border); overflow: hidden; }
+.fn-pcab { display: flex; flex-direction: column; gap: 10px; width: 100%; padding: 14px; border: 0; background: transparent; color: var(--text-1); font: inherit; text-align: left; cursor: pointer; }
+.fn-p-l1 { display: flex; align-items: center; gap: 12px; }
+.fn-p-meio { flex: 1; min-width: 0; }
+.fn-p-nm { font-weight: 650; font-size: 15px; }
+.fn-p-vv { font-size: 12px; color: var(--text-3); margin-top: 2px; }
+.fn-p-pct { font-size: 14px; }
+.fn-p-pct.ok, .fn-p-l3 b.ok { color: var(--green); }
+.fn-p-pct.at, .fn-p-l3 b.at { color: var(--yellow, #f59e0b); }
+.fn-p-pct.es, .fn-p-l3 b.es { color: var(--red); }
+.fn-p-l3 { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-3); }
+.fn-car { color: var(--text-3); transition: transform .2s; }
+.fn-pitem.aberto .fn-car { transform: rotate(180deg); }
+.fn-gastos { border-top: 1px solid var(--border); background: var(--bg-3); padding: 4px 14px 12px; }
+.fn-grow { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.fn-dt { width: 32px; text-align: center; font-size: 12px; font-weight: 700; color: var(--text-3); line-height: 1.15; flex: none; }
+.fn-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.fn-tx b { font-size: 14px; }
+.fn-tx > span { font-size: 12px; color: var(--text-3); }
+.fn-vl { font-weight: 700; color: var(--red); font-size: 14px; }
+.fn-gfim { display: flex; justify-content: space-between; align-items: center; padding-top: 10px; font-size: 12.5px; color: var(--text-3); }
+.fn-plano-nome { display: flex; align-items: center; gap: 12px; }
+.fn-plano-rodape { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--text-3); }

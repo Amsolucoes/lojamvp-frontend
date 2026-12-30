@@ -39,4 +39,11 @@ describe('TopoFinanceiroNovo', () => {
     fireEvent.click(screen.getByLabelText('Configurações e avisos'));
     expect(p.onConfig).toHaveBeenCalledTimes(1);
   });
+
+  it('no modo só-mês (Planejar) esconde o tema e a engrenagem e mantém o seletor de mês', () => {
+    montar({ soMes: true });
+    expect(screen.queryByLabelText('Mudar para o tema claro')).toBeNull();
+    expect(screen.queryByLabelText('Configurações e avisos')).toBeNull();
+    expect(screen.getByLabelText('Próximo mês')).toBeTruthy();
+  });
 });

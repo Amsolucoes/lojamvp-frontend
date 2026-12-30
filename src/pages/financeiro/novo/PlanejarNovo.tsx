@@ -3,11 +3,13 @@ import { Pencil, PiggyBank, Plus } from 'lucide-react';
 import { api } from '../../../services/api';
 import { useToast } from '../../../context/ToastContext';
 import { NumeroAnimado } from '../../../components/NumeroAnimado';
+import { dataLocalISO } from '../../../utils/data';
 import {
-  categoriasComLimite, categoriasSemLimite, itensParaSalvar, mesAnoDaMeta, percentual, progressoMeta, receitasComMeta, receitasSemMeta,
-  resumoDespesas, resumoReceitas, type PlanoMes, type TipoPlano,
+  categoriasComLimite, categoriasSemLimite, dividirGasto, itensParaSalvar, mesAnoDaMeta, percentual, progressoMeta, receitasComMeta, receitasSemMeta,
+  resumoDespesas, resumoReceitas, type ItemDetalhe, type PlanoMes, type TipoPlano,
 } from '../../../utils/planejarNovo';
 import { MESES_NOME } from '../../../utils/resumoMes';
+import { BarraPlano, CategoriaPlanoNovo } from './CategoriaPlanoNovo';
 import { MetaFormSheet } from './MetaFormSheet';
 import { AportarMetaSheet, EditarLimiteSheet } from './SheetsPlanejarNovo';
 
@@ -35,6 +37,8 @@ export function PlanejarNovo({ mes, ano }: Props) {
   const [editando, setEditando] = useState<Editando | null>(null);
   const [aportando, setAportando] = useState<PlanoMes['metas'][number] | null>(null);
   const [salvando, setSalvando] = useState(false);
+  const [detalhes, setDetalhes] = useState<Record<string, ItemDetalhe[] | 'erro'>>({});
+  const [abertas, setAbertas] = useState<Set<string>>(new Set());
   const [metaForm, setMetaForm] = useState<{ meta: PlanoMes['metas'][number] | null } | null>(null);
 
   const carregar = useCallback(async () => {
@@ -43,7 +47,23 @@ export function PlanejarNovo({ mes, ano }: Props) {
     catch { setPlano(null); setFalhou(true); }
   }, [ano, mes]);
 
-  useEffect(() => { setPlano(null); void carregar(); }, [carregar]);
+  useEffect(() => { setPlano(null); setDetalhes({}); setAbertas(new Set()); void carregar(); }, [carregar]);
+
+  // Lançamentos de cada categoria (para separar o que já aconteceu do que ainda é previsto e para a lista ao tocar).
+  const buscarDetalhe = useCallback((nome: string) => {
+    api.get<{ itens: ItemDetalhe[] }>(`/api/financeiro/balanco-detalhe?ano=${ano}&mes=${mes + 1}&categoria=${encodeURIComponent(nome)}&desmembrar=true`)
+      .then(r => setDetalhes(d => ({ ...d, [nome]: r.itens ?? [] })))
+      .catch(() => setDetalhes(d => ({ ...d, [nome]: 'erro' })));
+  }, [ano, mes]);
+  useEffect(() => {
+    if (!plano) return;
+    for (const c of categoriasComLimite(plano)) buscarDetalhe(c.nome);
+  }, [plano, buscarDetalhe]);
+
+  function alternar(nome: string) {
+    setAbertas(a => { const n = new Set(a); if (n.has(nome)) n.delete(nome); else n.add(nome); return n; });
+    if (!detalhes[nome]) buscarDetalhe(nome);
+  }
 
   async function salvarLimite(ativo: boolean, valor: number) {
     if (!plano || !editando) return;
@@ -75,6 +95,15 @@ export function PlanejarNovo({ mes, ano }: Props) {
   const desp = resumoDespesas(plano);
   const rec = resumoReceitas(plano);
   const mesNome = MESES_NOME[mes].toLowerCase();
+  const hoje = dataLocalISO();
+  const comLimite = categoriasComLimite(plano);
+  const semLimite = categoriasSemLimite(plano);
+  const previstoDe = (nome: string) => { const d = detalhes[nome]; return Array.isArray(d) ? dividirGasto(d, hoje).prev : 0; };
+  const previstoTotal = comLimite.reduce((t, c) => t + Math.min(c.gasto, previstoDe(c.nome)), 0);
+  const entradas = plano.categoriasReceita.reduce((t, c) => t + c.total, 0);
+  const recebidoMes = plano.categoriasReceita.reduce((t, c) => t + c.recebido, 0);
+  const esperada = plano.receita ?? rec.planejado;
+  const sobra = esperada - desp.planejado;
 
   return (
     <div className="fn-planejar">
@@ -88,37 +117,55 @@ export function PlanejarNovo({ mes, ano }: Props) {
 
       {aba === 'despesas' && (
         <>
-          <section className="card fn-hero" aria-label="Despesas planejadas">
+          <section className="card fn-hero fn-hero-plano" aria-label="Despesas planejadas">
             <div className="fn-rotulo">Despesas planejadas · {mesNome}</div>
             {desp.planejado <= 0 ? (
               <p className="fn-fatura-info">Defina um limite para cada categoria e acompanhe aqui o quanto já gastou.</p>
             ) : (
               <>
                 <div className="fn-saldo"><NumeroAnimado valor={desp.gasto} /></div>
-                <div className="fn-fatura-info">de {fmt(desp.planejado)} planejados</div>
-                <Barra pct={desp.percentual} alerta={desp.resta < 0} />
-                <strong style={{ color: desp.resta < 0 ? 'var(--red)' : 'var(--green)' }}>
-                  {desp.resta < 0 ? `Passou ${fmt(-desp.resta)}` : `Restam ${fmt(desp.resta)}`}
-                </strong>
+                <div className="fn-linha">
+                  <span>de {fmt(desp.planejado)} planejados</span>
+                  <b style={{ color: desp.resta < 0 ? 'var(--red)' : 'var(--green)' }}>{desp.resta < 0 ? `Passou ${fmt(-desp.resta)}` : `Restam ${fmt(desp.resta)}`}</b>
+                </div>
+                <BarraPlano real={Math.max(0, desp.gasto - previstoTotal)} prev={previstoTotal} limite={desp.planejado} rotulo={`${desp.percentual}% do planejado`} />
+                <div className="fn-trio">
+                  <div><span className="fn-rotulo">Planejado</span><b>{fmt(desp.planejado)}</b></div>
+                  <div><span className="fn-rotulo">Realizado</span><b>{fmt(Math.max(0, desp.gasto - previstoTotal))}</b></div>
+                  <div><span className="fn-rotulo">Previsto</span><b>{fmt(previstoTotal)}</b></div>
+                </div>
+                <div className="fn-legenda"><span>■ já aconteceu</span><span>▨ ainda previsto</span></div>
               </>
             )}
           </section>
-          {categoriasComLimite(plano).map(c => {
-            const pct = percentual(c.gasto, c.valor);
-            return (
-              <button key={c.categoriaId} type="button" className="card fn-plano-linha"
-                onClick={() => setEditando({ tipo: 'pagar', categoriaId: c.categoriaId, nome: c.nome, icone: c.icone, valor: c.valor })}>
-                <div className="fn-plano-topo"><span>{c.icone} {c.nome}</span><strong>{pct}%</strong></div>
-                <Barra pct={pct} alerta={pct >= 100} />
-                <div className="fn-cartao-rodape"><span>Gasto {fmt(c.gasto)}</span><span>Limite {fmt(c.valor)}</span></div>
-              </button>
-            );
-          })}
-          {categoriasSemLimite(plano).length > 0 && <div className="fn-secao">Sem limite</div>}
-          {categoriasSemLimite(plano).map(c => (
+
+          <section className="card fn-receita-mes" aria-label="Receita do mês">
+            <div className="fn-receita-topo">
+              <span className="fn-rotulo">Receita do mês</span>
+              <button type="button" className="fn-editar-link" onClick={() => setAba('receitas')}>✎ Editar</button>
+            </div>
+            <div className="fn-receita-valor"><strong>{fmt(entradas)}</strong> <span>de {fmt(esperada)} esperados</span></div>
+            <BarraPlano real={recebidoMes} prev={Math.max(0, entradas - recebidoMes)} limite={esperada} semAlerta rotulo="Recebido e previsto" />
+            <div className="fn-linha"><span>Sobra planejada</span><b style={{ color: sobra < 0 ? 'var(--red)' : 'var(--green)' }}>{sobra > 0 ? '+' : sobra < 0 ? '−' : ''}{fmt(Math.abs(sobra))}</b></div>
+            <small className="fn-fatura-info">Receita esperada menos as despesas planejadas.</small>
+          </section>
+
+          <div className="fn-rotulo fn-titulo-lista">Categorias com limite · {comLimite.length}</div>
+          {comLimite.length === 0 && <p className="fn-vazio">Nenhuma categoria com limite ainda.</p>}
+          {comLimite.map(c => (
+            <CategoriaPlanoNovo key={c.categoriaId} c={c} comLimite previsto={previstoDe(c.nome)} aberto={abertas.has(c.nome)} itens={detalhes[c.nome] ?? null} hoje={hoje}
+              onAlternar={() => alternar(c.nome)}
+              onEditar={() => setEditando({ tipo: 'pagar', categoriaId: c.categoriaId, nome: c.nome, icone: c.icone, valor: c.valor })} />
+          ))}
+          {semLimite.length > 0 && <div className="fn-rotulo fn-titulo-lista">Sem limite</div>}
+          {semLimite.map(c => c.gasto > 0 ? (
+            <CategoriaPlanoNovo key={c.categoriaId} c={c} comLimite={false} previsto={0} aberto={abertas.has(c.nome)} itens={detalhes[c.nome] ?? null} hoje={hoje}
+              onAlternar={() => alternar(c.nome)}
+              onEditar={() => setEditando({ tipo: 'pagar', categoriaId: c.categoriaId, nome: c.nome, icone: c.icone, valor: 0 })} />
+          ) : (
             <button key={c.categoriaId} type="button" className="card fn-plano-linha fn-plano-sem"
               onClick={() => setEditando({ tipo: 'pagar', categoriaId: c.categoriaId, nome: c.nome, icone: c.icone, valor: 0 })}>
-              <div className="fn-plano-topo"><span>{c.icone} {c.nome}</span><small>Gasto {fmt(c.gasto)} · definir limite</small></div>
+              <div className="fn-plano-topo"><span className="fn-plano-nome"><span className="fn-ic fn-ic-prev" aria-hidden="true">{c.icone}</span>{c.nome}</span><small>definir limite</small></div>
             </button>
           ))}
           {plano.categorias.length === 0 && <p className="fn-vazio">Nenhuma categoria de despesa cadastrada.</p>}
@@ -145,9 +192,9 @@ export function PlanejarNovo({ mes, ano }: Props) {
             return (
               <button key={c.categoriaId} type="button" className="card fn-plano-linha"
                 onClick={() => setEditando({ tipo: 'receber', categoriaId: c.categoriaId, nome: c.nome, icone: c.icone, valor: c.valor })}>
-                <div className="fn-plano-topo"><span>{c.icone} {c.nome}</span><strong>{pct}%</strong></div>
+                <div className="fn-plano-topo"><span className="fn-plano-nome"><span className="fn-ic fn-ic-ent" aria-hidden="true">{c.icone}</span>{c.nome}</span><strong>{pct}%</strong></div>
                 <Barra pct={pct} />
-                <div className="fn-cartao-rodape"><span>Recebido {fmt(c.recebido)}</span><span>Esperado {fmt(c.valor)}</span></div>
+                <div className="fn-plano-rodape"><span>Recebido {fmt(c.recebido)} de {fmt(c.valor)}</span><span className="fn-editar-link">✎ Editar</span></div>
               </button>
             );
           })}
@@ -155,7 +202,7 @@ export function PlanejarNovo({ mes, ano }: Props) {
           {receitasSemMeta(plano).map(c => (
             <button key={c.categoriaId} type="button" className="card fn-plano-linha fn-plano-sem"
               onClick={() => setEditando({ tipo: 'receber', categoriaId: c.categoriaId, nome: c.nome, icone: c.icone, valor: 0 })}>
-              <div className="fn-plano-topo"><span>{c.icone} {c.nome}</span><small>Recebido {fmt(c.total)} · definir meta</small></div>
+              <div className="fn-plano-topo"><span className="fn-plano-nome"><span className="fn-ic fn-ic-prev" aria-hidden="true">{c.icone}</span>{c.nome}</span><small>Recebido {fmt(c.total)} · definir meta</small></div>
             </button>
           ))}
           {plano.categoriasReceita.length === 0 && <p className="fn-vazio">Nenhuma categoria de receita cadastrada.</p>}
@@ -170,7 +217,7 @@ export function PlanejarNovo({ mes, ano }: Props) {
             const ate = mesAnoDaMeta(m.dataAlvo);
             return (
               <div key={m.id} className="card fn-plano-linha">
-                <div className="fn-plano-topo"><span>{m.icone ?? '🎯'} {m.nome}</span><strong>{p.percentual}%</strong></div>
+                <div className="fn-plano-topo"><span className="fn-plano-nome"><span className="fn-ic fn-ic-ent" aria-hidden="true">{m.icone ?? '🎯'}</span>{m.nome}</span><strong>{p.percentual}%</strong></div>
                 <Barra pct={p.percentual} />
                 <div className="fn-cartao-rodape"><span>Guardado {fmt(m.valorGuardado)}</span><span>Meta {fmt(m.valorAlvo)}</span></div>
                 <div className="fn-fatura-info">

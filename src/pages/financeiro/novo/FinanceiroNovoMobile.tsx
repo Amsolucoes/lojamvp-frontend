@@ -51,7 +51,7 @@ export function FinanceiroNovoMobile() {
   return (
     <div className={`fn-shell${aba === 'movimentos' && filtroInicial.tipo !== 'todas' ? ` fn-tela-${filtroInicial.tipo}` : ''}`}>
       <TopoFinanceiroNovo mes={mes} ano={ano} escuro={escuro} onMudarMes={mudarMes}
-        onAlternarTema={alternarTema} onConfig={() => navigate('/configuracoes')} />
+        soMes={aba === 'planejar'} onAlternarTema={alternarTema} onConfig={() => navigate('/configuracoes')} />
       <div className="fn-conteudo" ref={conteudo}>
         {aba === 'inicio' && <InicioNovo key={`i${versao}`} mes={mes} ano={ano} onAbrirMovimentos={abrirMovimentos} />}
         {aba === 'movimentos' && (

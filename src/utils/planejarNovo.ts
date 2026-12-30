@@ -8,7 +8,7 @@ export interface LinhaReceitaPlano {
 }
 export interface MetaPlano { id: string; nome: string; icone: string | null; valorAlvo: number; valorGuardado: number; dataAlvo: string | null; porMes: number | null }
 export interface PlanoMes {
-  ano: number; mes: number; totalPlanejado: number; gastoPlanejadas: number; gastoTotal: number;
+  ano: number; mes: number; receita?: number; totalPlanejado: number; gastoPlanejadas: number; gastoTotal: number;
   categorias: LinhaCategoriaPlano[]; categoriasReceita: LinhaReceitaPlano[]; metas: MetaPlano[];
 }
 export type TipoPlano = 'pagar' | 'receber';
@@ -69,4 +69,47 @@ export function mesAnoDaMeta(dataAlvo: string | null): string | null {
   if (!dataAlvo) return null;
   const mes = Number(dataAlvo.slice(5, 7));
   return mes >= 1 && mes <= 12 ? `${MESES_CURTOS[mes - 1]}/${dataAlvo.slice(0, 4)}` : null;
+}
+
+// ---- Detalhe por categoria (realizado x previsto), como no protótipo ----
+
+/** Um lançamento que compõe o gasto de uma categoria (resposta de balanco-detalhe). */
+export interface ItemDetalhe {
+  origem: string; descricao: string; valor: number; data: string; status: string; cartaoNome?: string | null; contaNome?: string | null; id?: string | null;
+}
+
+/** Realizado = já pago ou compra de cartão com data até hoje. Previsto = o resto (pendente ou compra futura). */
+export function itemRealizado(i: Pick<ItemDetalhe, 'status' | 'data'>, hoje: string): boolean {
+  if (i.status === 'pago') return true;
+  return i.status === 'cartao' && i.data.slice(0, 10) <= hoje;
+}
+
+export function dividirGasto(itens: Pick<ItemDetalhe, 'valor' | 'status' | 'data'>[], hoje: string) {
+  let real = 0, prev = 0;
+  for (const i of itens) { if (itemRealizado(i, hoje)) real += i.valor; else prev += i.valor; }
+  return { real, prev, total: real + prev };
+}
+
+export type EstadoLimite = 'ok' | 'at' | 'es';
+/** Passou do limite (es), a 80% ou mais (at) ou dentro (ok). */
+export const estadoDoLimite = (gasto: number, limite: number): EstadoLimite => (gasto > limite ? 'es' : gasto >= limite * 0.8 ? 'at' : 'ok');
+
+/** Larguras (%) da barra: parte realizada, parte prevista e, se passou do limite, onde o limite fica. */
+export function medidasDaBarra(real: number, prev: number, limite: number, semMarca = false) {
+  const total = real + prev, max = Math.max(total, limite) || 1;
+  return { real: (real / max) * 100, prev: (prev / max) * 100, marca: total > limite && !semMarca ? (limite / max) * 100 : null };
+}
+
+/** "28" e "dez" para o quadradinho de data de cada lançamento. */
+export function diaEMes(iso: string): { dia: number; mes: string } {
+  return { dia: Number(iso.slice(8, 10)), mes: MESES_CURTOS[Number(iso.slice(5, 7)) - 1] ?? '' };
+}
+
+/** Do mais novo para o mais antigo (como no protótipo). */
+export const ordenarItens = (itens: ItemDetalhe[]) => [...itens].sort((a, b) => b.data.localeCompare(a.data) || a.descricao.localeCompare(b.descricao));
+
+/** De onde saiu o gasto: conta, cartão ou parcela do cartão. */
+export function ondeDoItem(i: Pick<ItemDetalhe, 'origem' | 'cartaoNome' | 'contaNome'>): string {
+  if (i.origem === 'cartao_item' || i.origem === 'cartao_parcela' || i.origem === 'cartao_fatura') return `💳 ${i.cartaoNome ?? 'Cartão'}`;
+  return i.contaNome ?? 'Sem conta';
 }

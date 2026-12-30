@@ -70,3 +70,44 @@ describe('metas', () => {
     expect(mesAnoDaMeta('2027-13-01')).toBeNull();
   });
 });
+
+import { diaEMes, dividirGasto, estadoDoLimite, itemRealizado, medidasDaBarra, ondeDoItem, ordenarItens, type ItemDetalhe } from './planejarNovo';
+const it1 = (o: Partial<ItemDetalhe> = {}): ItemDetalhe => ({ origem: 'avulso', descricao: 'Luz', valor: 100, data: '2026-12-10T00:00:00', status: 'pendente', ...o });
+
+describe('detalhe por categoria', () => {
+  it('realizado: pago, ou compra do cartão até hoje', () => {
+    expect(itemRealizado(it1({ status: 'pago' }), '2026-12-15')).toBe(true);
+    expect(itemRealizado(it1(), '2026-12-15')).toBe(false);
+    expect(itemRealizado(it1({ status: 'cartao' }), '2026-12-10')).toBe(true);
+    expect(itemRealizado(it1({ status: 'cartao', data: '2026-12-20T00:00:00' }), '2026-12-15')).toBe(false);
+  });
+  it('divide o gasto em realizado e previsto', () => {
+    expect(dividirGasto([it1({ status: 'pago', valor: 50 }), it1({ valor: 30 }), it1({ status: 'cartao', valor: 20 })], '2026-12-15')).toEqual({ real: 70, prev: 30, total: 100 });
+    expect(dividirGasto([], '2026-12-15')).toEqual({ real: 0, prev: 0, total: 0 });
+  });
+  it('estado do limite', () => {
+    expect(estadoDoLimite(101, 100)).toBe('es');
+    expect(estadoDoLimite(80, 100)).toBe('at');
+    expect(estadoDoLimite(79, 100)).toBe('ok');
+    expect(estadoDoLimite(100, 100)).toBe('at');
+  });
+  it('medidas da barra, com marca do limite só quando passou', () => {
+    expect(medidasDaBarra(25, 25, 100)).toEqual({ real: 25, prev: 25, marca: null });
+    expect(medidasDaBarra(100, 50, 100)).toEqual({ real: (100 / 150) * 100, prev: (50 / 150) * 100, marca: (100 / 150) * 100 });
+    expect(medidasDaBarra(100, 50, 100, true).marca).toBeNull();
+    expect(medidasDaBarra(0, 0, 0)).toEqual({ real: 0, prev: 0, marca: null });
+  });
+  it('dia e mês do lançamento', () => {
+    expect(diaEMes('2026-12-28T00:00:00')).toEqual({ dia: 28, mes: 'dez' });
+    expect(diaEMes('2026-13-01')).toEqual({ dia: 1, mes: '' });
+  });
+  it('ordena do mais novo ao mais antigo', () => {
+    expect(ordenarItens([it1({ descricao: 'a', data: '2026-12-01' }), it1({ descricao: 'b', data: '2026-12-09' }), it1({ descricao: 'c', data: '2026-12-09' })]).map(x => x.descricao)).toEqual(['b', 'c', 'a']);
+  });
+  it('de onde saiu', () => {
+    expect(ondeDoItem({ origem: 'avulso', contaNome: 'Santander' })).toBe('Santander');
+    expect(ondeDoItem({ origem: 'avulso' })).toBe('Sem conta');
+    expect(ondeDoItem({ origem: 'cartao_item', cartaoNome: 'Nubank' })).toBe('💳 Nubank');
+    expect(ondeDoItem({ origem: 'cartao_item' })).toBe('💳 Cartão');
+  });
+});
