@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { X } from 'lucide-react';
 import { CampoValorCalculadora } from '../../../components/CampoValorCalculadora';
 import { dataLocalISO } from '../../../utils/data';
+import { CampoDataNovo } from './CampoDataNovo';
 import {
   erroDoPagamento, formPagamentoVazio, montarPagamento, resumoParcelamento, type ModoPagamento,
 } from '../../../utils/cartoesNovo';
@@ -66,7 +67,7 @@ export function PagarFaturaSheet({ restante, contaInicial, contas, salvando, onC
               </div>
               <div className="form-group">
                 <label className="form-label" htmlFor="fn-pf-primeira">Data da 1ª parcela (opcional)</label>
-                <input id="fn-pf-primeira" type="date" value={form.primeiraParcela} onChange={e => mudar('primeiraParcela', e.target.value)} />
+                <CampoDataNovo id="fn-pf-primeira" value={form.primeiraParcela} onChange={v => mudar('primeiraParcela', v)} />
                 <p className="fn-fatura-info">Em branco: cai no mês seguinte ao vencimento desta fatura.</p>
               </div>
               <p className="fn-fatura-info">Sobram {fmt(parc.saldo)} · cerca de {fmt(parc.porParcela)} por parcela, sem juros. O valor real é o que o banco informar.</p>
@@ -82,7 +83,7 @@ export function PagarFaturaSheet({ restante, contaInicial, contas, salvando, onC
           </div>
           <div className="form-group">
             <label className="form-label" htmlFor="fn-pf-data">Data do pagamento</label>
-            <input id="fn-pf-data" type="date" max={hoje} value={form.dataPagamento} onChange={e => mudar('dataPagamento', e.target.value)} />
+            <CampoDataNovo id="fn-pf-data" max={hoje} value={form.dataPagamento} onChange={v => mudar('dataPagamento', v)} />
           </div>
           {aviso && <p className="fn-aviso-erro" role="alert">{aviso}</p>}
           <button type="button" className="btn-primary" disabled={salvando} onClick={confirmar}>

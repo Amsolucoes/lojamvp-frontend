@@ -10,6 +10,7 @@ import { CampoTagsNovo } from './CampoTagsNovo';
 import { categoriasDoTipo } from '../../../utils/lancamentoNovo';
 import { diasDeAtraso, situacaoDe, type Movimento } from '../../../utils/movimentosNovo';
 import { dataLocalISO } from '../../../utils/data';
+import { CampoDataNovo } from './CampoDataNovo';
 
 const fmt = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const dataBr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
@@ -109,7 +110,7 @@ export function AcoesMovimentoSheet({ movimento: m, onFechar, onMudou, onPagarCo
                 </div>
                 <div className="fn-campo">
                   <label className="fn-campo-rotulo" htmlFor="fn-ed-data">Data</label>
-                  <input id="fn-ed-data" type="date" value={form.data} onChange={e => mudar('data', e.target.value)} />
+                  <CampoDataNovo id="fn-ed-data" value={form.data} onChange={v => mudar('data', v)} />
                 </div>
               </div>
               <div className="fn-campo">

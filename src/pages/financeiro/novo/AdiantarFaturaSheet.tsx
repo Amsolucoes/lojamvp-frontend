@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { CampoValorCalculadora } from '../../../components/CampoValorCalculadora';
 import { dataLocalISO } from '../../../utils/data';
 import { erroDoAntecipado, formAntecipadoVazio, montarAntecipado } from '../../../utils/cartoesNovo';
+import { CampoDataNovo } from './CampoDataNovo';
 
 const fmt = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -49,7 +50,7 @@ export function AdiantarFaturaSheet({ restante, contaInicial, contas, salvando, 
           </div>
           <div className="form-group">
             <label className="form-label" htmlFor="fn-ad-data">Data</label>
-            <input id="fn-ad-data" type="date" max={hoje} value={form.data} onChange={e => mudar('data', e.target.value)} />
+            <CampoDataNovo id="fn-ad-data" max={hoje} value={form.data} onChange={v => mudar('data', v)} />
           </div>
           <div className="form-group">
             <label className="form-label" htmlFor="fn-ad-obs">Observação (opcional)</label>

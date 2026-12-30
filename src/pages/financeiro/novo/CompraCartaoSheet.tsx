@@ -7,6 +7,7 @@ import { rotuloDaBandeira } from '../../../utils/cartaoVisualNovo';
 import { dataLocalISO } from '../../../utils/data';
 import { erroDaCompra, formCompraVazio, montarCompra, ROTULO_REPETICAO_COMPRA, type FormCompra, type RepeticaoCompra } from '../../../utils/comprasCartaoNovo';
 import { categoriasDoTipo } from '../../../utils/lancamentoNovo';
+import { CampoDataNovo } from './CampoDataNovo';
 
 interface Categoria { id: string; nome: string; tipo: string; icone: string | null }
 interface CartaoOpcao { id: string; nome: string; bandeira?: string | null; ativo?: boolean }
@@ -76,7 +77,7 @@ export function CompraCartaoSheet({ cartaoId, cartaoNome, bandeira, visual, onFe
             </div>
             <div className="fn-campo">
               <label className="fn-campo-rotulo" htmlFor="fn-cp-data">{form.modo === 'parcelada' ? '1ª compra' : 'Data da compra'}</label>
-              <input id="fn-cp-data" type="date" value={form.data} onChange={e => mudar('data', e.target.value)} />
+              <CampoDataNovo id="fn-cp-data" value={form.data} onChange={v => mudar('data', v)} />
             </div>
           </div>
           <div className="fn-campo">
