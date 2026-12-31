@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { BankBadge } from '../../../utils/bancos';
 import { classeDoIcone, marcasDoMovimento, textoDaSituacao } from '../../../utils/visualNovo';
+import { SeloParcela } from './SeloParcela';
 import { valorComSinal, type Movimento } from '../../../utils/movimentosNovo';
 
 const fmt = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -37,7 +38,7 @@ export function ItemMovimentoNovo({ m, hoje, apoio, onClick, marca, apagada, ari
         {bancoId && bancoId !== 'outro' && <span className="fn-ic-banco"><BankBadge bancoId={bancoId} tamanho={19} /></span>}
       </span>
       <div className="fn-mov-texto">
-        <strong>{m.descricao}</strong>
+        <div className="fn-mov-tit"><strong>{m.descricao}</strong><SeloParcela parcela={m.parcela} /></div>
         <small>
           {m.categoria ?? 'Sem categoria'} · <span className={`fn-st fn-st-${sit.tom}`}>{sit.texto}</span>
           {marcas.map(x => ` · ${x}`).join('')}

@@ -49,7 +49,7 @@ export function textoDaSituacao(m: Movimento, hoje: string): TextoSituacao {
   return { texto: s === 'hoje' ? 'Vence hoje' : 'Previsto', tom: 'p' };
 }
 
-/** Marcas depois da situação: parcela e conta fixa. */
-export function marcasDoMovimento(m: Pick<Movimento, 'parcela' | 'modo'>): string[] {
-  return [...(m.modo === 'fixa' ? ['🔁 Fixa'] : []), ...(m.parcela ? [`Parcela ${m.parcela}`] : [])];
+/** Marcas depois da situação: conta fixa (a parcela aparece como selo "2/5" ao lado do nome). */
+export function marcasDoMovimento(m: Pick<Movimento, 'modo'>): string[] {
+  return m.modo === 'fixa' ? ['🔁 Fixa'] : [];
 }

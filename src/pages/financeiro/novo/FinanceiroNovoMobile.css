@@ -422,3 +422,7 @@ button.fn-mov { width: 100%; text-align: left; font: inherit; color: var(--text-
 .modal.fn-tom { transition: background .2s ease, border-color .2s ease; }
 .modal.fn-tom-pagar { background: color-mix(in srgb, var(--red) 9%, var(--bg-2, var(--bg))); border-color: color-mix(in srgb, var(--red) 30%, var(--border)); }
 .modal.fn-tom-receber { background: color-mix(in srgb, var(--green) 9%, var(--bg-2, var(--bg))); border-color: color-mix(in srgb, var(--green) 30%, var(--border)); }
+/* Selo da parcela ("2/5") ao lado do nome da compra */
+.fn-mov-tit { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.fn-mov-tit strong { min-width: 0; }
+.fn-parc-selo { flex: none; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 1.3; white-space: nowrap; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); }

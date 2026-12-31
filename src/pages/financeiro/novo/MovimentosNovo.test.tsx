@@ -51,7 +51,7 @@ describe('MovimentosNovo', () => {
     const dias = screen.getAllByRole('region').map(r => r.getAttribute('aria-label'));
     expect(dias).toEqual(['sábado, 5 de dez', 'quinta-feira, 10 de dez', 'domingo, 20 de dez', 'terça-feira, 29 de dez', 'quarta-feira, 30 de dez']);
     expect(screen.getByText('Internet')).toBeTruthy();
-    expect(screen.getByText(/Parcela 2\/6/)).toBeTruthy();
+    expect(screen.getByLabelText('Parcela 2 de 6').textContent).toBe('2/6');
     expect(screen.getByText('📝 fibra')).toBeTruthy();
     expect(screen.getByText(/Sem categoria/)).toBeTruthy();
   });
@@ -91,7 +91,7 @@ describe('MovimentosNovo', () => {
     fireEvent.click(within(menu).getByText('Atrasadas'));
     expect(screen.queryByRole('listbox')).toBeNull();
     expect(screen.getByText('Internet')).toBeTruthy();
-    expect(screen.getByText(/Parcela 2\/6/)).toBeTruthy();
+    expect(screen.getByLabelText('Parcela 2 de 6')).toBeTruthy();
     expect(screen.queryByText('Aluguel')).toBeNull();
   });
 

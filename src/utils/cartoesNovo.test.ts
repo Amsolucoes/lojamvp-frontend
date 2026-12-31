@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { linhasDaFatura, percentualUsado, podePagarFatura, rotuloStatusFatura, vencimentoCurto, type ReferenciasFatura } from './cartoesNovo';
+import { linhasDaFatura, parcelaDoTexto, percentualUsado, podePagarFatura, rotuloStatusFatura, vencimentoCurto, type ReferenciasFatura } from './cartoesNovo';
 
 describe('percentualUsado', () => {
   it('calcula e limita entre 0 e 100', () => {
@@ -51,6 +51,20 @@ describe('linhasDaFatura', () => {
     expect(l[1].categoria).toBe('Parcelamento da fatura');
     expect(l[2].juros).toBe(true);
     expect(l[3].parcela).toBeNull();
+  });
+  it('se o servidor não manda o número da parcela, lê "2/5" do fim da descrição', () => {
+    const l = linhasDaFatura({
+      itens: [
+        { id: 'p', descricao: 'Geladeira (2/5)', valor: 100, dataCompra: '2026-12-10T00:00:00', categoriaNome: null, observacao: null },
+        { id: 'q', descricao: 'Mercado', valor: 50, dataCompra: '2026-12-09T00:00:00', categoriaNome: null, observacao: null },
+      ],
+    });
+    expect(l[0]).toMatchObject({ descricao: 'Geladeira', parcela: '2/5' });
+    expect(l[1].parcela).toBeNull();
+  });
+  it('o número que o servidor manda vale mais que o texto', () => {
+    const l = linhasDaFatura({ itens: [{ id: 'p', descricao: 'TV (9/9)', valor: 1, dataCompra: '2026-12-10T00:00:00', categoriaNome: null, observacao: null, numeroParcela: 3, totalParcelas: 9 }] });
+    expect(l[0].parcela).toBe('3/9');
   });
   it('sem financiamento nem itens devolve vazio', () => {
     expect(linhasDaFatura({ itens: [] })).toEqual([]);
@@ -138,5 +152,18 @@ describe('tags nas linhas da fatura', () => {
     expect(l.find(x => x.id === 'a')?.tags).toEqual(['casa']);
     expect(l.find(x => x.id === 'b')?.tags).toEqual([]);
     expect(l.find(x => x.id === 'p')?.tags).toEqual([]);
+  });
+});
+
+describe('parcelaDoTexto', () => {
+  it('lê o sufixo (n/t) no fim da descrição', () => {
+    expect(parcelaDoTexto('TV (2/10)')).toBe('2/10');
+    expect(parcelaDoTexto('Geladeira nova (12/12)')).toBe('12/12');
+  });
+  it('ignora quando não há sufixo ou ele está no meio do texto', () => {
+    expect(parcelaDoTexto('Mercado')).toBeNull();
+    expect(parcelaDoTexto('Plano 1/2 ano')).toBeNull();
+    expect(parcelaDoTexto('TV (2/10) sala')).toBeNull();
+    expect(parcelaDoTexto('')).toBeNull();
   });
 });

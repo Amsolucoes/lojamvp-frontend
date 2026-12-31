@@ -47,7 +47,8 @@ describe('FaturaCartaoNovo', () => {
     expect(document.querySelector('.fn-fatura-datas')?.textContent).toMatch(/Fecha em 5 dez · vence em 12 dez · paga com Nubank conta/);
     expect(screen.getByText('Vencida há 17 dias')).toBeTruthy();
     expect(screen.getByText('Compras da fatura · 2')).toBeTruthy();
-    expect(screen.getByText('Mercado (1/2)')).toBeTruthy();
+    expect(screen.getByText('Mercado')).toBeTruthy();
+    expect(screen.getByLabelText('Parcela 1 de 2').textContent).toBe('1/2');
     expect(screen.getByText('📝 semana')).toBeTruthy();
     expect(screen.getByText(/Juros do rotativo/)).toBeTruthy();
   });
