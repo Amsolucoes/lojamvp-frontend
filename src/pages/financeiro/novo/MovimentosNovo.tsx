@@ -86,8 +86,8 @@ export function MovimentosNovo({ mes, ano, tipoInicial = 'todas', situacaoInicia
     const de = new Date(ano, mes, 1).toISOString();
     const ate = new Date(ano, mes + 1, 0).toISOString();
     Promise.all([
-      api.get<Parameters<typeof deLinhaPagar>[0][]>(`/api/financeiro/pagar-unificado?ano=${ano}&mes=${mes + 1}&modo=agrupado&incluirFaturasPagas=true`),
-      api.get<Parameters<typeof deLinhaReceber>[0][]>(`/api/financeiro/receber-unificado?de=${de}&ate=${ate}`),
+      api.get<Parameters<typeof deLinhaPagar>[0][]>(`/api/financeiro/pagar-unificado?ano=${ano}&mes=${mes + 1}&modo=agrupado&incluirFaturasPagas=true&pelaDataDoPagamento=true`),
+      api.get<Parameters<typeof deLinhaReceber>[0][]>(`/api/financeiro/receber-unificado?de=${de}&ate=${ate}&pelaDataDoPagamento=true`),
     ])
       .then(([pagar, receber]) => { if (vivo) setMovimentos([...pagar.map(deLinhaPagar), ...receber.map(deLinhaReceber)]); })
       .catch(() => { if (vivo) setErro(true); })

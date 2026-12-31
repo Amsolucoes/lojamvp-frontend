@@ -47,7 +47,8 @@ afterEach(() => { cleanup(); vi.useRealTimers(); });
 describe('MovimentosNovo', () => {
   it('junta pagar e receber, agrupado por dia, do começo ao fim do mês', async () => {
     await montar();
-    expect(get).toHaveBeenCalledWith('/api/financeiro/pagar-unificado?ano=2026&mes=12&modo=agrupado&incluirFaturasPagas=true');
+    expect(get).toHaveBeenCalledWith('/api/financeiro/pagar-unificado?ano=2026&mes=12&modo=agrupado&incluirFaturasPagas=true&pelaDataDoPagamento=true');
+    expect(get.mock.calls.some(c => String(c[0]).startsWith('/api/financeiro/receber-unificado?') && String(c[0]).endsWith('&pelaDataDoPagamento=true'))).toBe(true);
     const dias = screen.getAllByRole('region').map(r => r.getAttribute('aria-label'));
     expect(dias).toEqual(['sábado, 5 de dez', 'quinta-feira, 10 de dez', 'domingo, 20 de dez', 'terça-feira, 29 de dez', 'quarta-feira, 30 de dez']);
     expect(screen.getByText('Internet')).toBeTruthy();
@@ -459,6 +460,15 @@ describe('MovimentosNovo · pagar a fatura do cartão pela lista', () => {
     fireEvent.click(screen.getByText('Fatura Nubank'));
     expect(screen.queryByRole('dialog', { name: 'Pagar fatura' })).toBeNull();
     expect(screen.getByRole('dialog', { name: /Despesa/ })).toBeTruthy();
+  });
+
+  it('conta de janeiro paga em 31/12 aparece em dezembro, como Realizado, no dia do pagamento', async () => {
+    const adiantada = linha({ id: 'a1', descricao: 'Aluguel', valor: 700, vencimento: '2027-01-05T00:00:00', status: 'pago', pagoEm: '2026-12-31T12:00:00', categoriaId: 'k1' });
+    get.mockImplementation((url: string) => Promise.resolve(url.includes('pagar-unificado') ? [adiantada] : []));
+    await montar();
+    const dia = screen.getByRole('region', { name: 'quinta-feira, 31 de dez' });
+    expect(within(dia).getByText('Aluguel')).toBeTruthy();
+    expect(within(dia).getByText('Realizado')).toBeTruthy();
   });
 
   it('compra solta do cartão continua abrindo os detalhes (não é a fatura)', async () => {
