@@ -75,6 +75,23 @@ describe('NovoLancamentoSheet', () => {
     expect(sucesso).toHaveBeenCalledWith('Receita lançada!');
   });
 
+  it('a janela fica vermelho claro na despesa e verde claro na receita', async () => {
+    await montar();
+    const janela = screen.getByRole('dialog', { name: 'Novo lançamento' });
+    expect(janela.className).toContain('fn-tom-pagar');
+    expect(janela.className).not.toContain('fn-tom-receber');
+    fireEvent.click(screen.getByRole('tab', { name: 'Receita' }));
+    expect(janela.className).toContain('fn-tom-receber');
+    expect(janela.className).not.toContain('fn-tom-pagar');
+    fireEvent.click(screen.getByRole('tab', { name: 'Despesa' }));
+    expect(janela.className).toContain('fn-tom-pagar');
+  });
+
+  it('abrindo já como receita, a janela começa verde', async () => {
+    await montar('receber');
+    expect(screen.getByRole('dialog', { name: 'Novo lançamento' }).className).toContain('fn-tom-receber');
+  });
+
   it('trocar de despesa para receita limpa a categoria escolhida', async () => {
     await montar();
     fireEvent.change(screen.getByLabelText('Categoria'), { target: { value: 'k1' } });

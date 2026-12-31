@@ -64,7 +64,7 @@ export function NovoLancamentoSheet({ tipoInicial, onFechar, onCriado }: Props) 
   const previsto = !form.jaPago;
   return (
     <div className="modal-overlay fn-sheet-calc" onClick={e => { if (e.target === e.currentTarget) onFechar(); }}>
-      <div className="modal" role="dialog" aria-label="Novo lançamento" style={{ maxWidth: 440 }}>
+      <div className={`modal fn-tom fn-tom-${pagar ? 'pagar' : 'receber'}`} role="dialog" aria-label="Novo lançamento" style={{ maxWidth: 440 }}>
         <div className="modal-body fn-form fn-form-p">
           <h2 className="fn-form-titulo">Novo lançamento</h2>
           <div className="fn-seg" role="tablist" aria-label="Tipo do lançamento">

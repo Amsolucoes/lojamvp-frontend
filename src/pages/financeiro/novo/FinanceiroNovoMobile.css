@@ -418,3 +418,7 @@ button.fn-mov { width: 100%; text-align: left; font: inherit; color: var(--text-
 .fn-valor-fixo { padding: 13px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-3); font-weight: 700; font-size: 15px; }
 .fn-acoes-justas { grid-template-columns: auto 1fr; }
 .fn-acoes-justas button { white-space: nowrap; padding-left: 14px; padding-right: 14px; }
+/* Novo lançamento: o fundo da janela fica vermelho claro na despesa e verde claro na receita */
+.modal.fn-tom { transition: background .2s ease, border-color .2s ease; }
+.modal.fn-tom-pagar { background: color-mix(in srgb, var(--red) 9%, var(--bg-2, var(--bg))); border-color: color-mix(in srgb, var(--red) 30%, var(--border)); }
+.modal.fn-tom-receber { background: color-mix(in srgb, var(--green) 9%, var(--bg-2, var(--bg))); border-color: color-mix(in srgb, var(--green) 30%, var(--border)); }
