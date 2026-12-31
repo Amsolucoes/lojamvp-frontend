@@ -35,6 +35,20 @@ describe('ContaDetalheNovo', () => {
     expect(screen.getAllByText('10/12')).toHaveLength(2);
   });
 
+  it('mostra as contas pagas, os recebimentos e as faturas pagas junto com os ajustes', async () => {
+    get.mockResolvedValue({ total: 4, totalEntradas: 100, totalSaidas: 1090, itens: [
+      mov('1', -700, { descricao: 'Aluguel', origem: 'lancamento', data: '2026-12-31T12:00:00Z' }),
+      mov('2', 100, { descricao: 'Venda', origem: 'lancamento', data: '2026-12-31T12:00:00Z' }),
+      mov('3', -113.98, { descricao: 'Fatura Stilo A', origem: 'fatura', data: '2026-12-30T12:00:00Z' }),
+      mov('4', -5.61, { descricao: 'Juros - Fatura Stilo A', origem: 'lancamento', data: '2026-12-30T12:00:00Z' }),
+    ] });
+    await montar();
+    expect(screen.getByText('Pagamento · Aluguel')).toBeTruthy();
+    expect(screen.getByText('Recebimento · Venda')).toBeTruthy();
+    expect(screen.getByText('Fatura Stilo A')).toBeTruthy();
+    expect(screen.getByText('Pagamento · Juros - Fatura Stilo A')).toBeTruthy();
+  });
+
   it('as abas separam entradas e saídas', async () => {
     get.mockResolvedValue(P1);
     await montar();

@@ -29,6 +29,29 @@ describe('tituloDaMovimentacao', () => {
   });
 });
 
+describe('contas pagas no extrato da conta (origem do servidor)', () => {
+  it('despesa paga vira "Pagamento", receita recebida vira "Recebimento"', () => {
+    expect(rotuloDaMovimentacao({ tipo: 'saida', transferencia: false, origem: 'lancamento' })).toBe('Pagamento');
+    expect(rotuloDaMovimentacao({ tipo: 'entrada', transferencia: false, origem: 'lancamento' })).toBe('Recebimento');
+  });
+  it('título junta o rótulo com o nome da conta paga', () => {
+    expect(tituloDaMovimentacao({ tipo: 'saida', transferencia: false, origem: 'lancamento', descricao: 'Aluguel' })).toBe('Pagamento · Aluguel');
+    expect(tituloDaMovimentacao({ tipo: 'entrada', transferencia: false, origem: 'lancamento', descricao: 'Venda' })).toBe('Recebimento · Venda');
+    expect(tituloDaMovimentacao({ tipo: 'saida', transferencia: false, origem: 'lancamento', descricao: 'Juros - Fatura Stilo A' })).toBe('Pagamento · Juros - Fatura Stilo A');
+  });
+  it('fatura paga mostra só o nome que o servidor manda ("Fatura Nubank", "Pagamento antecipado - Fatura Nubank")', () => {
+    expect(tituloDaMovimentacao({ tipo: 'saida', transferencia: false, origem: 'fatura', descricao: 'Fatura Nubank' })).toBe('Fatura Nubank');
+    expect(tituloDaMovimentacao({ tipo: 'saida', transferencia: false, origem: 'fatura', descricao: 'Pagamento antecipado - Fatura Nubank' })).toBe('Pagamento antecipado - Fatura Nubank');
+    expect(tituloDaMovimentacao({ tipo: 'saida', transferencia: false, origem: 'fatura', descricao: null })).toBe('Fatura');
+    expect(rotuloDaMovimentacao({ tipo: 'saida', transferencia: false, origem: 'fatura' })).toBe('Fatura');
+  });
+  it('sem origem (servidor antigo) ou de ajuste continua como antes', () => {
+    expect(rotuloDaMovimentacao({ tipo: 'saida', transferencia: false })).toBe('Saída');
+    expect(rotuloDaMovimentacao({ tipo: 'saida', transferencia: false, origem: 'ajuste' })).toBe('Saída');
+    expect(rotuloDaMovimentacao({ tipo: 'entrada', transferencia: true, origem: 'ajuste' })).toBe('Transferência');
+  });
+});
+
 describe('corDaMovimentacao', () => {
   it('verde, vermelho e neutro', () => {
     expect(corDaMovimentacao(5)).toBe('var(--green)');

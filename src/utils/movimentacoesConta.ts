@@ -7,6 +7,7 @@ export interface MovimentacaoConta {
   valor: number;                         // com sinal: entrada +, saída −, ajuste = diferença
   descricao: string | null;
   transferencia: boolean;
+  origem?: 'ajuste' | 'lancamento' | 'fatura';  // de onde vem: ajuste gravado na conta, conta paga/recebida ou pagamento de fatura
 }
 
 export interface PaginaMovimentacoes {
@@ -36,18 +37,21 @@ export function urlDeMovimentacoes(contaId: string, periodo: PeriodoMovimentacoe
 }
 
 /** Nome curto do tipo de movimentação, para a lista. */
-export function rotuloDaMovimentacao(m: Pick<MovimentacaoConta, 'tipo' | 'transferencia'>): string {
+export function rotuloDaMovimentacao(m: Pick<MovimentacaoConta, 'tipo' | 'transferencia' | 'origem'>): string {
   if (m.transferencia) return 'Transferência';
+  if (m.origem === 'fatura') return 'Fatura';
+  if (m.origem === 'lancamento') return m.tipo === 'entrada' ? 'Recebimento' : 'Pagamento';
   if (m.tipo === 'entrada') return 'Entrada';
   if (m.tipo === 'saida') return 'Saída';
   return 'Ajuste de saldo';
 }
 
 /** "Transferência · repasse" — sem repetir o tipo quando a descrição já começa com ele ("Transferência para Nubank"). */
-export function tituloDaMovimentacao(m: Pick<MovimentacaoConta, 'tipo' | 'transferencia' | 'descricao'>): string {
+export function tituloDaMovimentacao(m: Pick<MovimentacaoConta, 'tipo' | 'transferencia' | 'descricao' | 'origem'>): string {
   const rotulo = rotuloDaMovimentacao(m);
   const desc = (m.descricao ?? '').trim();
   if (!desc) return rotulo;
+  if (m.origem === 'fatura') return desc;
   return desc.toLowerCase().startsWith(rotulo.toLowerCase()) ? desc : `${rotulo} · ${desc}`;
 }
 
