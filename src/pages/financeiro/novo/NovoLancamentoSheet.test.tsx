@@ -39,6 +39,79 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
+const mudarData = (iso: string) => fireEvent.change(screen.getByLabelText('Data'), { target: { value: iso } });
+const categoria = () => fireEvent.change(screen.getByLabelText('Categoria'), { target: { value: 'k1' } });
+
+// "Hoje" nestes testes é 29/12/2026: ontem, hoje e amanhã nas três formas de lançar, pagas ou previstas.
+describe('NovoLancamentoSheet — datas passada, de hoje e futura', () => {
+  const ONTEM = '2026-12-28'; const HOJE = '2026-12-29'; const AMANHA = '2026-12-30';
+
+  it.each([['ontem', ONTEM], ['hoje', HOJE]])('despesa já paga com data de %s manda exatamente essa data e jaPago', async (_n, dia) => {
+    await montar(); digitarValor('1', '8'); preencher('Mensalidade de seguro'); categoria(); mudarData(dia);
+    await lancar();
+    expect(post).toHaveBeenCalledWith('/api/financeiro/lancamentos/avulso', expect.objectContaining({ tipo: 'pagar', vencimento: dia, jaPago: true, valor: 18 }));
+  });
+
+  it('despesa já paga com data futura é barrada na tela e nada é enviado', async () => {
+    await montar(); digitarValor('1', '8'); preencher('Seguro'); categoria(); mudarData(AMANHA);
+    await lancar();
+    expect(post).not.toHaveBeenCalled();
+    expect(screen.getByText('Uma conta com data futura ainda não pode estar paga.')).toBeTruthy();
+  });
+
+  it.each([['ontem', ONTEM], ['hoje', HOJE], ['amanhã', AMANHA]])('despesa prevista com data de %s é aceita e vai como não paga', async (_n, dia) => {
+    await montar(); previsto(); digitarValor('1', '8'); preencher('Seguro'); categoria(); mudarData(dia);
+    await lancar();
+    expect(post).toHaveBeenCalledWith('/api/financeiro/lancamentos/avulso', expect.objectContaining({ vencimento: dia, jaPago: false }));
+  });
+
+  it.each([['ontem', ONTEM], ['hoje', HOJE]])('receita já recebida com data de %s manda a data informada', async (_n, dia) => {
+    await montar('receber'); digitarValor('5', '0'); preencher('Venda'); mudarData(dia);
+    await lancar();
+    expect(post).toHaveBeenCalledWith('/api/financeiro/lancamentos/avulso', expect.objectContaining({ tipo: 'receber', vencimento: dia, jaPago: true }));
+  });
+
+  it('receita já recebida com data futura é barrada; prevista com data futura passa', async () => {
+    await montar('receber'); digitarValor('5', '0'); preencher('Venda'); mudarData(AMANHA);
+    await lancar();
+    expect(post).not.toHaveBeenCalled();
+    previsto();
+    await lancar();
+    expect(post).toHaveBeenCalledWith('/api/financeiro/lancamentos/avulso', expect.objectContaining({ tipo: 'receber', vencimento: AMANHA, jaPago: false }));
+  });
+
+  it('parcelada (só existe como conta prevista) manda o 1º vencimento informado: passado, de hoje ou futuro', async () => {
+    for (const dia of [ONTEM, HOJE, AMANHA]) {
+      post.mockClear(); cleanup();
+      await montar(); previsto();
+      fireEvent.click(screen.getByRole('button', { name: 'Parcelada' }));
+      digitarValor('9', '0'); preencher('TV'); categoria();
+      fireEvent.change(screen.getByLabelText('1º vencimento'), { target: { value: dia } });
+      fireEvent.change(screen.getByLabelText('Número de parcelas'), { target: { value: '3' } });
+      await lancar();
+      expect(post).toHaveBeenCalledWith('/api/financeiro/lancamentos/parcelado', expect.objectContaining({ primeiroVencimento: dia, totalParcelas: 3, valorParcela: 90, jaPago: false }));
+    }
+  });
+
+  it('fixa (também prevista) manda o dia do vencimento', async () => {
+    await montar(); previsto();
+    fireEvent.click(screen.getByRole('button', { name: 'Fixa' }));
+    digitarValor('2', '0'); preencher('Internet'); categoria();
+    fireEvent.change(screen.getByLabelText('Dia do vencimento'), { target: { value: '28' } });
+    await lancar();
+    expect(post).toHaveBeenCalledWith('/api/financeiro/fixos', expect.objectContaining({ diaVencimento: 28, valor: 20, jaPago: false }));
+  });
+
+  it('à noite (23h30) "hoje" ainda é o dia local, não o do relógio universal', async () => {
+    vi.setSystemTime(new Date(2026, 11, 29, 23, 30));
+    await montar();
+    expect((screen.getByLabelText('Data') as HTMLInputElement).value).toBe('2026-12-29');
+    digitarValor('1', '8'); preencher('Seguro'); categoria();
+    await lancar();
+    expect(post).toHaveBeenCalledWith('/api/financeiro/lancamentos/avulso', expect.objectContaining({ vencimento: '2026-12-29', jaPago: true }));
+  });
+});
+
 describe('NovoLancamentoSheet', () => {
   it('abre com a primeira conta ativa, a data de hoje e só categorias de despesa', async () => {
     await montar();
