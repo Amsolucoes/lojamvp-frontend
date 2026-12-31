@@ -42,9 +42,9 @@ describe('ícone e texto da situação', () => {
     expect(textoDaSituacao(mov({ data: '2026-12-20' }), HOJE)).toEqual({ texto: 'Previsto', tom: 'p' });
     expect(textoDaSituacao(mov({ pago: true }), HOJE)).toEqual({ texto: 'Realizado', tom: 'r' });
   });
-  it('marcas: fixa e parcela', () => {
+  it('marcas: só a fixa (a parcela vira um selo "2/6" ao lado do nome)', () => {
     expect(marcasDoMovimento(mov())).toEqual([]);
     expect(marcasDoMovimento(mov({ modo: 'fixa' }))).toEqual(['🔁 Fixa']);
-    expect(marcasDoMovimento(mov({ modo: 'parcelada', parcela: '2/6' }))).toEqual(['Parcela 2/6']);
+    expect(marcasDoMovimento(mov({ modo: 'parcelada', parcela: '2/6' }))).toEqual([]);
   });
 });

@@ -8,7 +8,7 @@ export interface ResumoCartao { usado: number; disponivel: number; qtdCompras: n
 
 export interface ItemFatura {
   id: string; descricao: string; valor: number; dataCompra: string; categoriaNome: string | null;
-  observacao: string | null; numeroParcela: number | null; totalParcelas: number | null; ehJurosRotativo?: boolean;
+  observacao: string | null; numeroParcela?: number | null; totalParcelas?: number | null; ehJurosRotativo?: boolean;
   categoriaId?: string | null; modo?: string | null; tags?: string[] | null;
 }
 export interface ParcelaFinanciamento {
@@ -46,6 +46,12 @@ export function podePagarFatura(ano: number, mes: number, refs: ReferenciasFatur
 /** O servidor pode mandar "TV (2/10)": a parcela já é mostrada à parte, então tira o sufixo da descrição. */
 export const semSufixoDeParcela = (descricao: string) => descricao.replace(/\s\(\d+\/\d+\)$/, '');
 
+/** O servidor às vezes só manda o "(2/5)" dentro do nome da compra: lê a parcela dali ("2/5"). */
+export function parcelaDoTexto(descricao: string): string | null {
+  const m = /\s\((\d+)\/(\d+)\)$/.exec(descricao);
+  return m ? `${m[1]}/${m[2]}` : null;
+}
+
 /** Linha única da fatura (compras e parcelas de financiamento), da mais recente para a mais antiga. */
 export interface LinhaFatura {
   id: string; descricao: string; valor: number; data: string; parcela: string | null; categoria: string | null; observacao: string | null; juros: boolean;
@@ -55,12 +61,12 @@ export interface LinhaFatura {
 export function linhasDaFatura(f: Pick<FaturaNova, 'itens' | 'parcelasFinanciamento'>): LinhaFatura[] {
   const parcela = (n: number | null, t: number | null) => (n && t ? `${n}/${t}` : null);
   const compras = f.itens.map(i => ({
-    id: i.id, descricao: semSufixoDeParcela(i.descricao), valor: i.valor, data: i.dataCompra.slice(0, 10), parcela: parcela(i.numeroParcela, i.totalParcelas),
+    id: i.id, descricao: semSufixoDeParcela(i.descricao), valor: i.valor, data: i.dataCompra.slice(0, 10), parcela: parcela(i.numeroParcela ?? null, i.totalParcelas ?? null) ?? parcelaDoTexto(i.descricao),
     categoria: i.categoriaNome, observacao: i.observacao, juros: !!i.ehJurosRotativo,
     categoriaId: i.categoriaId ?? null, modo: i.modo ?? 'avulsa', financiamento: false, tags: i.tags ?? [],
   }));
   const financ = (f.parcelasFinanciamento ?? []).map(p => ({
-    id: p.id, descricao: p.descricao, valor: p.valor, data: p.vencimento.slice(0, 10), parcela: parcela(p.numeroParcela, p.totalParcelas),
+    id: p.id, descricao: p.descricao, valor: p.valor, data: p.vencimento.slice(0, 10), parcela: parcela(p.numeroParcela ?? null, p.totalParcelas ?? null) ?? parcelaDoTexto(p.descricao),
     categoria: 'Parcelamento da fatura', observacao: p.observacao, juros: false,
     categoriaId: null, modo: 'avulsa', financiamento: true, tags: [],
   }));

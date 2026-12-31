@@ -1,3 +1,4 @@
+import { SeloParcela } from './SeloParcela';
 import { useCallback, useEffect, useState } from 'react';
 import { ChevronLeft, Trash2, Undo2 } from 'lucide-react';
 import { api } from '../../../services/api';
@@ -174,7 +175,7 @@ export function FaturaCartaoNovo({ cartao, mes, ano, resumo, bancoDaConta, onVol
                     <>
                       <span className="fn-ic fn-ic-sai" aria-hidden="true">{iconeDa(l)}</span>
                       <div className="fn-mov-texto">
-                        <strong>{l.descricao}{l.parcela ? ` (${l.parcela})` : ''}</strong>
+                        <div className="fn-mov-tit"><strong>{l.descricao}</strong><SeloParcela parcela={l.parcela} /></div>
                         <small>{l.juros ? 'Juros do rotativo' : l.categoria ?? 'Sem categoria'}</small>
                         {l.observacao && <small className="fn-obs">📝 {l.observacao}</small>}
                         {l.tags && l.tags.length > 0 && <div className="fn-tgl">{l.tags.map(t => <span key={t} className="fn-tgc">#{t}</span>)}</div>}
