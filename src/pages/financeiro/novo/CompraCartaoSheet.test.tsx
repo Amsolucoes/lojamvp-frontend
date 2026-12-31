@@ -28,6 +28,42 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
+// Compra no cartão não tem "pago": o que vale é a data da compra (passada, de hoje ou futura), que decide em qual fatura ela cai.
+describe('CompraCartaoSheet — data da compra passada, de hoje e futura', () => {
+  const mudarData = (iso: string) => fireEvent.change(screen.getByLabelText('Data da compra'), { target: { value: iso } });
+
+  it.each([['ontem', '2026-12-28'], ['hoje', '2026-12-29'], ['amanhã', '2026-12-30'], ['mês que vem', '2027-01-15'], ['mês passado', '2026-11-10']])('compra única com data de %s vai com a data informada', async (_n, dia) => {
+    await montar(); valor('4', '5'); base(); mudarData(dia);
+    await lancar();
+    expect(post).toHaveBeenCalledWith('/api/financeiro/cartoes/c1/lancamentos', expect.objectContaining({ valor: 45, dataCompra: dia }));
+    expect(erro).not.toHaveBeenCalled();
+  });
+
+  it.each([['ontem', '2026-12-28'], ['hoje', '2026-12-29'], ['amanhã', '2026-12-30']])('parcelada manda a data da 1ª compra (%s)', async (_n, dia) => {
+    await montar();
+    fireEvent.click(screen.getByRole('button', { name: 'Parcelada' }));
+    valor('9', '0'); base(); fireEvent.change(screen.getByLabelText('1ª compra'), { target: { value: dia } });
+    fireEvent.change(screen.getByLabelText('Número de parcelas'), { target: { value: '4' } });
+    await lancar();
+    expect(post).toHaveBeenCalledWith('/api/financeiro/cartoes/c1/lancamentos/parcelado', expect.objectContaining({ valorParcela: 90, totalParcelas: 4, dataCompra: dia }));
+  });
+
+  it('assinatura (fixa) manda o dia do mês da data escolhida', async () => {
+    await montar();
+    fireEvent.click(screen.getByRole('button', { name: 'Assinatura' }));
+    valor('3', '0'); base(); mudarData('2026-12-05');
+    await lancar();
+    expect(post).toHaveBeenCalledWith('/api/financeiro/cartoes/c1/fixos', expect.objectContaining({ valor: 30, diaCompra: 5 }));
+  });
+
+  it('à noite (23h30) a data padrão é o dia local', async () => {
+    vi.setSystemTime(new Date(2026, 11, 29, 23, 30));
+    await montar(); valor('4', '5'); base();
+    await lancar();
+    expect(post).toHaveBeenCalledWith('/api/financeiro/cartoes/c1/lancamentos', expect.objectContaining({ dataCompra: '2026-12-29' }));
+  });
+});
+
 describe('CompraCartaoSheet', () => {
   it('só mostra categorias de despesa e as "ambas"', async () => {
     await montar();

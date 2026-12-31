@@ -73,3 +73,19 @@ describe('categoriasDoTipo', () => {
     expect(categoriasDoTipo(cats, 'receber').map(c => c.tipo)).toEqual(['receber', 'ambos']);
   });
 });
+
+describe('datas passada, de hoje e futura (regra pura)', () => {
+  it.each([
+    ['ontem', '2026-12-28', true, null], ['hoje', HOJE, true, null], ['amanhã', '2026-12-30', true, 'Uma conta com data futura ainda não pode estar paga.'],
+    ['ontem', '2026-12-28', false, null], ['hoje', HOJE, false, null], ['amanhã', '2026-12-30', false, null], ['mês que vem', '2027-01-15', false, null], ['mês que vem', '2027-01-15', true, 'Uma conta com data futura ainda não pode estar paga.'],
+  ] as const)('única com data de %s, já paga=%s', (_n, data, jaPago, esperado) => {
+    expect(erroDoLancamento(ok({ jaPago, data }), HOJE)).toBe(esperado);
+  });
+  it('parcelada e fixa já pagas com data futura não são barradas (só a 1ª parcela/ocorrência vale)', () => {
+    expect(erroDoLancamento(ok({ jaPago: true, repeticao: 'parcelada', totalParcelas: 3, data: '2026-12-30' }), HOJE)).toBeNull();
+    expect(erroDoLancamento(ok({ jaPago: true, repeticao: 'fixa', diaVencimento: 5, data: '' }), HOJE)).toBeNull();
+  });
+  it('o vencimento enviado é sempre a data informada, qualquer que seja', () => {
+    for (const data of ['2026-12-28', HOJE, '2026-12-30']) expect(montarEnvio(ok({ jaPago: false, data })).corpo.vencimento).toBe(data);
+  });
+});
