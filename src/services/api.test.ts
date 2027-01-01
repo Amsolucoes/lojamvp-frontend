@@ -127,3 +127,15 @@ describe('api — upload de arquivo', () => {
     expect(erro.status).toBe(400);
   });
 });
+
+describe('api · código do erro', () => {
+  it('guarda o "codigo" que o servidor manda e usa "mensagem" como texto', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(resposta(403, { codigo: 'email_nao_confirmado', mensagem: 'Confirme seu e-mail para entrar.' }));
+    await expect(api.post('/api/auth/login', {})).rejects.toMatchObject({ message: 'Confirme seu e-mail para entrar.', codigo: 'email_nao_confirmado', status: 403 });
+  });
+  it('sem código no corpo, não inventa um', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(resposta(400, { erro: 'Ruim.' }));
+    const e = await falha(api.post('/api/x', {}));
+    expect((e as { codigo?: string }).codigo).toBeUndefined();
+  });
+});

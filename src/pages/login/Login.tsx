@@ -2,6 +2,7 @@ import { useState, FormEvent } from 'react';
 import { Eye, EyeOff, LogIn, AlertCircle } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
+import { ConfirmeSeuEmail } from './ConfirmeSeuEmail';
 import './Login.css';
 
 export function Login() {
@@ -12,6 +13,7 @@ export function Login() {
   const [erro, setErro]         = useState('');
   const [loading, setLoading]   = useState(false);
   const [nomeLoja, setNomeLoja] = useState('AlDevSoftware');
+  const [aConfirmar, setAConfirmar] = useState<string | null>(null);   // e-mail que tentou entrar sem ter confirmado
   const navigate = useNavigate();
 
   async function handleSubmit(e: FormEvent) {
@@ -24,7 +26,9 @@ export function Login() {
     setLoading(true);
     const res = await login(email, senha);
     setLoading(false);
-    if (!res.ok) {
+    if (!res.ok && res.emailNaoConfirmado) {
+      setAConfirmar(email.trim());
+    } else if (!res.ok) {
       setErro(res.erro ?? 'Erro ao fazer login.');
     } else {
       navigate('/', { replace: true });
@@ -47,6 +51,9 @@ export function Login() {
           </div>
         </div>
 
+        {aConfirmar ? (
+          <ConfirmeSeuEmail email={aConfirmar} onVoltar={() => { setAConfirmar(null); setErro(''); }} />
+        ) : (<>
         <h1 className="login-title">Bem-vinda de volta</h1>
         <p className="login-subtitle">Entre com suas credenciais para acessar o sistema.</p>
 
@@ -112,6 +119,7 @@ export function Login() {
             Criar conta grátis
           </a>
         </p>
+        </>)}
       </div>
     </div>
   );

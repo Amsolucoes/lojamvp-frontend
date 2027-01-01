@@ -72,9 +72,10 @@ async function request<T>(
   }
 
   if (!res.ok) {
-    const { texto, codigo } = mensagemDeErro(data?.erro ?? data?.title ?? `Erro ${res.status}. Tente novamente.`, res.status, idEnviado, res);
-    const err = new Error(texto) as Error & { bloqueado?: boolean; status?: number; correlationId?: string };
+    const { texto, codigo } = mensagemDeErro(data?.erro ?? data?.mensagem ?? data?.title ?? `Erro ${res.status}. Tente novamente.`, res.status, idEnviado, res);
+    const err = new Error(texto) as Error & { bloqueado?: boolean; status?: number; correlationId?: string; codigo?: string };
     err.bloqueado = data?.bloqueado === true;
+    if (typeof data?.codigo === 'string') err.codigo = data.codigo;   // ex.: "email_nao_confirmado"
     err.status = res.status;
     err.correlationId = codigo;
     throw err;
