@@ -1,4 +1,5 @@
 // Compras e dados do cartão no novo financeiro (celular): lançar, editar, excluir e editar o próprio cartão.
+import { ehCorValida } from './cartaoVisualNovo';
 import { semSufixoDeParcela, type CartaoNovo, type LinhaFatura } from './cartoesNovo';
 
 export type RepeticaoCompra = 'avulsa' | 'parcelada' | 'fixa';
@@ -61,13 +62,14 @@ export const urlExcluirCompra = (id: string, escopo: EscopoCompra) => `/api/fina
 // ---------- O cartão em si ----------
 export interface FormCartao {
   nome: string; limite: number; diaFechamento: number; diaVencimento: number; contaBancariaId: string; taxaJurosMensal: number; bandeira: string;
+  cor: string;   // "#rrggbb" ou vazio (= automática, pela marca/banco)
 }
 
-export const formCartaoVazio = (contaBancariaId: string): FormCartao => ({ nome: '', limite: 0, diaFechamento: 10, diaVencimento: 15, contaBancariaId, taxaJurosMensal: 0, bandeira: '' });
+export const formCartaoVazio = (contaBancariaId: string): FormCartao => ({ nome: '', limite: 0, diaFechamento: 10, diaVencimento: 15, contaBancariaId, taxaJurosMensal: 0, bandeira: '', cor: '' });
 
 export const formDoCartao = (c: CartaoNovo): FormCartao => ({
   nome: c.nome, limite: c.limite, diaFechamento: c.diaFechamento, diaVencimento: c.diaVencimento, contaBancariaId: c.contaBancariaId,
-  taxaJurosMensal: c.taxaJurosMensal ?? 0, bandeira: c.bandeira ?? '',
+  taxaJurosMensal: c.taxaJurosMensal ?? 0, bandeira: c.bandeira ?? '', cor: c.cor ?? '',
 });
 
 export function erroDoCartao(f: FormCartao): string | null {
@@ -77,10 +79,11 @@ export function erroDoCartao(f: FormCartao): string | null {
   if (!(f.diaVencimento >= 1 && f.diaVencimento <= 31)) return 'O dia de vencimento vai de 1 a 31.';
   if (f.limite < 0) return 'O limite não pode ser negativo.';
   if (f.taxaJurosMensal < 0) return 'Os juros não podem ser negativos.';
+  if (f.cor && !ehCorValida(f.cor)) return 'Escolha uma cor válida para o cartão.';
   return null;
 }
 
 export const montarCartao = (f: FormCartao) => ({
   nome: f.nome.trim(), limite: f.limite, diaFechamento: f.diaFechamento, diaVencimento: f.diaVencimento, contaBancariaId: f.contaBancariaId,
-  taxaJurosMensal: f.taxaJurosMensal, bandeira: f.bandeira || null,
+  taxaJurosMensal: f.taxaJurosMensal, bandeira: f.bandeira || null, cor: f.cor ? f.cor.toLowerCase() : null,
 });

@@ -72,9 +72,11 @@ describe('editar e excluir compra', () => {
 describe('cartão', () => {
   const cartao: CartaoNovo = { id: 'c1', nome: 'Nubank', limite: 5000, diaFechamento: 5, diaVencimento: 12, contaBancariaId: 'a', ativo: true, bandeira: 'visa', taxaJurosMensal: 12.5 };
   it('formulários', () => {
-    expect(formCartaoVazio('a')).toEqual({ nome: '', limite: 0, diaFechamento: 10, diaVencimento: 15, contaBancariaId: 'a', taxaJurosMensal: 0, bandeira: '' });
-    expect(formDoCartao(cartao)).toEqual({ nome: 'Nubank', limite: 5000, diaFechamento: 5, diaVencimento: 12, contaBancariaId: 'a', taxaJurosMensal: 12.5, bandeira: 'visa' });
-    expect(formDoCartao({ ...cartao, bandeira: null, taxaJurosMensal: undefined })).toMatchObject({ bandeira: '', taxaJurosMensal: 0 });
+    expect(formCartaoVazio('a')).toEqual({ nome: '', limite: 0, diaFechamento: 10, diaVencimento: 15, contaBancariaId: 'a', taxaJurosMensal: 0, bandeira: '', cor: '' });
+    expect(formDoCartao(cartao)).toEqual({ nome: 'Nubank', limite: 5000, diaFechamento: 5, diaVencimento: 12, contaBancariaId: 'a', taxaJurosMensal: 12.5, bandeira: 'visa', cor: '' });
+    expect(formDoCartao({ ...cartao, bandeira: null, taxaJurosMensal: undefined })).toMatchObject({ bandeira: '', taxaJurosMensal: 0, cor: '' });
+    expect(formDoCartao({ ...cartao, cor: '#112233' }).cor).toBe('#112233');
+    expect(formDoCartao({ ...cartao, cor: null }).cor).toBe('');
   });
   it('valida', () => {
     const f = formDoCartao(cartao);
@@ -85,10 +87,13 @@ describe('cartão', () => {
     expect(erroDoCartao({ ...f, diaVencimento: 32 })).toMatch(/vencimento/);
     expect(erroDoCartao({ ...f, limite: -1 })).toMatch(/limite/);
     expect(erroDoCartao({ ...f, taxaJurosMensal: -1 })).toMatch(/juros/);
+    expect(erroDoCartao({ ...f, cor: '#123456' })).toBeNull();
+    expect(erroDoCartao({ ...f, cor: 'azul' })).toMatch(/cor/i);
   });
   it('monta o envio', () => {
     expect(montarCartao({ ...formDoCartao(cartao), nome: ' Roxo ', bandeira: '' })).toEqual({
-      nome: 'Roxo', limite: 5000, diaFechamento: 5, diaVencimento: 12, contaBancariaId: 'a', taxaJurosMensal: 12.5, bandeira: null,
+      nome: 'Roxo', limite: 5000, diaFechamento: 5, diaVencimento: 12, contaBancariaId: 'a', taxaJurosMensal: 12.5, bandeira: null, cor: null,
     });
+    expect(montarCartao({ ...formDoCartao(cartao), cor: '#AA00ff' }).cor).toBe('#aa00ff');
   });
 });
