@@ -17,6 +17,8 @@ import { ehFaturaPagavel, referenciaDaFatura, subtituloDoPagamento } from '../..
 import type { ModoPagamento } from '../../../utils/cartoesNovo';
 import { CalendarioMovimentos } from './CalendarioMovimentos';
 import { fmtSinal, ItemMovimentoNovo, type ApoioVisual } from './ItemMovimentoNovo';
+import { LinhaArrastavel } from './LinhaArrastavel';
+import { ehEditavel } from '../../../utils/acoesMovimento';
 import {
   agruparPorDia, deLinhaPagar, deLinhaReceber, filtrarMovimentos, ROTULO_SITUACAO, rotuloDia,
   totaisMovimentos, type FiltroSituacaoMov, type FiltroTipoMov, type Movimento,
@@ -54,6 +56,7 @@ export function MovimentosNovo({ mes, ano, tipoInicial = 'todas', situacaoInicia
   const [buscaAberta, setBuscaAberta] = useState(false);
   const [busca, setBusca] = useState('');
   const [aberto, setAberto] = useState<Movimento | null>(null);
+  const [excluindo, setExcluindo] = useState<Movimento | null>(null);
   const [selecionando, setSelecionando] = useState(selecionarInicial);
   const [selecionadas, setSelecionadas] = useState<Set<string>>(new Set());
   const [pagamento, setPagamento] = useState<{ movs: Movimento[]; contas: { id: string; nome: string; ativa: boolean }[] } | null>(null);
@@ -129,6 +132,8 @@ export function MovimentosNovo({ mes, ano, tipoInicial = 'todas', situacaoInicia
     } catch { avisarErro('Não consegui abrir o pagamento da fatura.'); }
   }
   const abrir = (m: Movimento) => { if (ehFaturaPagavel(m)) void abrirFatura(m); else setAberto(m); };
+  // "Dar baixa": a fatura e a despesa abrem direto o pagamento; o resto (receita, venda a prazo) abre os detalhes.
+  const darBaixa = (m: Movimento) => { if (ehFaturaPagavel(m)) void abrirFatura(m); else if (podeSelecionar(m)) void abrirPagamento([m]); else setAberto(m); };
 
   async function pagarFatura(corpo: Record<string, unknown>, modo: ModoPagamento) {
     if (!faturaAPagar) return;
@@ -214,10 +219,13 @@ export function MovimentosNovo({ mes, ano, tipoInicial = 'todas', situacaoInicia
           <section key={g.data} className="fn-dia" aria-label={rotuloDia(g.data)}>
             <div className="fn-dia-cab"><span>{rotuloDia(g.data)}</span><span>{fmtSinal(g.saldo)}</span></div>
             {g.itens.map(m => (
-              <ItemMovimentoNovo key={m.id} m={m} hoje={hoje} apoio={apoio} apagada={selecionando && !podeSelecionar(m)}
-                ariaPressed={selecionando && podeSelecionar(m) ? selecionadas.has(m.id) : undefined}
-                marca={selecionando && podeSelecionar(m) ? (selecionadas.has(m.id) ? <CheckSquare size={20} className="fn-marca on" /> : <Square size={20} className="fn-marca" />) : undefined}
-                onClick={() => { if (!selecionando) abrir(m); else if (podeSelecionar(m)) setSelecionadas(sel => alternarSelecao(sel, m.id)); }} />
+              <LinhaArrastavel key={m.id} acao={!selecionando && ehEditavel(m) ? { rotulo: 'Excluir', onAcionar: () => setExcluindo(m) } : null}>
+                <ItemMovimentoNovo m={m} hoje={hoje} apoio={apoio} apagada={selecionando && !podeSelecionar(m)}
+                  ariaPressed={selecionando && podeSelecionar(m) ? selecionadas.has(m.id) : undefined}
+                  marca={selecionando && podeSelecionar(m) ? (selecionadas.has(m.id) ? <CheckSquare size={20} className="fn-marca on" /> : <Square size={20} className="fn-marca" />) : undefined}
+                  onDarBaixa={selecionando ? undefined : () => darBaixa(m)}
+                  onClick={() => { if (!selecionando) abrir(m); else if (podeSelecionar(m)) setSelecionadas(sel => alternarSelecao(sel, m.id)); }} />
+              </LinhaArrastavel>
             ))}
           </section>
         ))
@@ -236,6 +244,9 @@ export function MovimentosNovo({ mes, ano, tipoInicial = 'todas', situacaoInicia
       {aberto && (
         <AcoesMovimentoSheet movimento={aberto} onFechar={() => setAberto(null)} onMudou={() => { setAberto(null); setVersao(v => v + 1); }}
           onPagarComAjustes={m => { setAberto(null); void abrirPagamento([m]); }} />
+      )}
+      {excluindo && (
+        <AcoesMovimentoSheet movimento={excluindo} passoInicial="excluir" onFechar={() => setExcluindo(null)} onMudou={() => { setExcluindo(null); setVersao(v => v + 1); }} />
       )}
       {faturaAPagar && (
         <PagarFaturaSheet restante={faturaAPagar.m.valor} subtitulo={subtituloDoPagamento(faturaAPagar.m.cartaoNome ?? 'Cartão', faturaAPagar.m.data, hoje)}

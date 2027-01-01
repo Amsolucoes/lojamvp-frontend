@@ -6,7 +6,8 @@ import { MovimentosNovo } from './MovimentosNovo';
 const get = vi.fn();
 const post = vi.fn();
 const put = vi.fn();
-vi.mock('../../../services/api', () => ({ api: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a), put: (...a: unknown[]) => put(...a) } }));
+const apagar = vi.fn();
+vi.mock('../../../services/api', () => ({ api: { get: (...a: unknown[]) => get(...a), post: (...a: unknown[]) => post(...a), put: (...a: unknown[]) => put(...a), delete: (...a: unknown[]) => apagar(...a) } }));
 const imprimir = vi.fn();
 vi.mock('../../../utils/relatorioMovimentos', () => ({ imprimirMovimentos: (...a: unknown[]) => imprimir(...a) }));
 vi.mock('../../../context/AppContext', () => ({ useApp: () => ({ nomeLoja: 'Minha Loja' }) }));
@@ -38,7 +39,7 @@ function montar(props: Partial<React.ComponentProps<typeof MovimentosNovo>> = {}
   return act(async () => { await Promise.resolve(); await Promise.resolve(); });
 }
 beforeEach(() => {
-  get.mockReset(); sucesso.mockReset(); erroToast.mockReset(); imprimir.mockReset();
+  get.mockReset(); apagar.mockReset(); sucesso.mockReset(); erroToast.mockReset(); imprimir.mockReset();
   get.mockImplementation((url: string) => Promise.resolve(url.includes('pagar-unificado') ? PAGAR : url.includes('receber-unificado') ? RECEBER : []));
   vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 11, 29, 10));
 });
@@ -476,5 +477,108 @@ describe('MovimentosNovo · pagar a fatura do cartão pela lista', () => {
     await montar();
     fireEvent.click(screen.getByText('Nubank — Mercado'));
     expect(screen.getByRole('dialog', { name: /Despesa/ })).toBeTruthy();
+  });
+});
+
+describe('MovimentosNovo · dar baixa direto e arrastar para excluir', () => {
+  const CONTAS = [{ id: 'a', nome: 'Santander', ativa: true }];
+  const rotas = (pagar: unknown[] = PAGAR, receber: unknown[] = RECEBER) => get.mockImplementation((url: string) => Promise.resolve(
+    url.includes('pagar-unificado') ? pagar : url.includes('receber-unificado') ? receber : url === '/api/financeiro/contas' ? CONTAS : url === '/api/financeiro/cartoes' ? [{ id: 'cartao-1', contaBancariaId: 'a' }] : []));
+  const fluxo = () => act(async () => { await Promise.resolve(); await Promise.resolve(); });
+  const baixaDe = (nome: string) => within(screen.getByText(nome).closest('.fn-mov') as HTMLElement).getByRole('button', { name: 'Dar baixa ›' });
+  const arrastar = (nome: string) => {
+    const frente = screen.getByText(nome).closest('.fn-arraste-frente') as HTMLElement;
+    fireEvent.touchStart(frente, { touches: [{ clientX: 300, clientY: 0 }] });
+    fireEvent.touchMove(frente, { touches: [{ clientX: 200, clientY: 0 }] });
+    fireEvent.touchEnd(frente);
+  };
+
+  it('"Dar baixa" de uma despesa abre direto o pagamento (sem passar pelos detalhes/editar)', async () => {
+    rotas(); await montar();
+    fireEvent.click(baixaDe('Luz')); await fluxo();
+    const janela = screen.getByRole('dialog', { name: 'Pagar em lote' });
+    expect(janela.getAttribute('data-itens')).toBe('p3');
+    expect(screen.queryByRole('dialog', { name: /Editar|Despesa/ })).toBeNull();
+    expect(get).toHaveBeenCalledWith('/api/financeiro/contas');
+  });
+
+  it('tocar no resto do cartão continua abrindo os detalhes', async () => {
+    rotas(); await montar();
+    fireEvent.click(screen.getByText('Luz'));
+    expect(screen.getByRole('dialog', { name: /Luz/ })).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Pagar em lote' })).toBeNull();
+  });
+
+  it('"Dar baixa" da fatura do cartão abre "Pagar fatura"', async () => {
+    rotas([...PAGAR, linha({ id: 'cartao-1', descricao: 'Fatura Nubank', valor: 409.7, vencimento: '2026-12-25T00:00:00', categoriaNome: null, origem: 'cartao_fatura', cartaoId: 'cartao-1', cartaoNome: 'Nubank' })]);
+    await montar();
+    fireEvent.click(baixaDe('Fatura Nubank')); await fluxo();
+    expect(screen.getByRole('dialog', { name: 'Pagar fatura' })).toBeTruthy();
+  });
+
+  it('"Dar baixa" de uma receita abre os detalhes (receber é por lá)', async () => {
+    rotas(PAGAR, [linha({ id: 'r9', descricao: 'Mensalidade', valor: 80, vencimento: '2026-12-29T00:00:00' })]);
+    await montar();
+    fireEvent.click(baixaDe('Mensalidade'));
+    expect(screen.getByRole('dialog', { name: /Mensalidade/ })).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'Pagar em lote' })).toBeNull();
+  });
+
+  it('no modo de seleção "Dar baixa" não é um botão (o toque marca a conta)', async () => {
+    rotas(); await montar();
+    fireEvent.click(screen.getByLabelText('Selecionar contas para pagar'));
+    expect(screen.queryByRole('button', { name: 'Dar baixa ›' })).toBeNull();
+  });
+
+  it('arrastar um lançamento para o lado mostra "Excluir" e ele abre a confirmação direto', async () => {
+    rotas(); await montar();
+    arrastar('Luz');
+    fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
+    const janela = screen.getByRole('dialog', { name: /Excluir: Luz/ });
+    expect(within(janela).getByText(/Excluir “Luz”\?/)).toBeTruthy();
+    expect(apagar).not.toHaveBeenCalled();
+  });
+
+  it('confirmar apaga o lançamento e recarrega a lista', async () => {
+    rotas(); apagar.mockResolvedValue({}); await montar();
+    arrastar('Luz');
+    fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
+    const antes = get.mock.calls.length;
+    await act(async () => { fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Excluir' })); await Promise.resolve(); await Promise.resolve(); });
+    expect(apagar).toHaveBeenCalledWith('/api/financeiro/lancamentos/p3?modo=unica');
+    expect(get.mock.calls.length).toBeGreaterThan(antes);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('cancelar a exclusão que veio do arrastar fecha tudo e não apaga nada', async () => {
+    rotas(); await montar();
+    arrastar('Luz');
+    fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(apagar).not.toHaveBeenCalled();
+  });
+
+  it('série (parcelada/fixa) pergunta se exclui só esta ou todas', async () => {
+    rotas([linha({ id: 'p7', descricao: 'TV', valor: 50, modo: 'parcelada', numeroParcela: 2, totalParcelas: 5, vencimento: '2026-12-29T00:00:00' })]); apagar.mockResolvedValue({});
+    await montar();
+    arrastar('TV');
+    fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Todas as parcelas' })); await Promise.resolve(); await Promise.resolve(); });
+    expect(apagar).toHaveBeenCalledWith('/api/financeiro/lancamentos/p7?modo=todas');
+  });
+
+  it('fatura, compra do cartão e venda a prazo não têm "Excluir" ao arrastar', async () => {
+    rotas([linha({ id: 'cartao-1', descricao: 'Fatura Nubank', origem: 'cartao_fatura', cartaoId: 'cartao-1' }), linha({ id: 'i1', descricao: 'Compra', origem: 'cartao_item' })],
+      [linha({ id: 'pl1', descricao: 'Plano', origem: 'plano' })]);
+    await montar();
+    expect(screen.queryByRole('button', { name: 'Excluir' })).toBeNull();
+    expect(document.querySelector('.fn-arraste')).toBeNull();
+  });
+
+  it('no modo de seleção não dá para arrastar', async () => {
+    rotas(); await montar();
+    fireEvent.click(screen.getByLabelText('Selecionar contas para pagar'));
+    expect(document.querySelector('.fn-arraste')).toBeNull();
   });
 });

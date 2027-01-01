@@ -18,12 +18,12 @@ const dataBr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.sl
 interface Conta { id: string; nome: string; ativa: boolean }
 interface Categoria { id: string; nome: string; tipo: string; icone: string | null }
 type Passo = 'detalhe' | 'editar' | 'excluir';
-interface Props { movimento: Movimento; onFechar: () => void; onMudou: () => void; onPagarComAjustes?: (m: Movimento) => void }
+interface Props { movimento: Movimento; onFechar: () => void; onMudou: () => void; onPagarComAjustes?: (m: Movimento) => void; passoInicial?: Passo }
 
 // Janela de um movimento da lista: ver, dar baixa (pagar/receber ou desfazer), editar e excluir.
-export function AcoesMovimentoSheet({ movimento: m, onFechar, onMudou, onPagarComAjustes }: Props) {
+export function AcoesMovimentoSheet({ movimento: m, onFechar, onMudou, onPagarComAjustes, passoInicial }: Props) {
   const { sucesso, erro } = useToast();
-  const [passo, setPasso] = useState<Passo>(() => (ehEditavel(m) ? 'editar' : 'detalhe'));
+  const [passo, setPasso] = useState<Passo>(() => passoInicial ?? (ehEditavel(m) ? 'editar' : 'detalhe'));
   const [escopo, setEscopo] = useState<EscopoAcao>('unica');
   const [form, setForm] = useState<FormEdicao>(() => formDaEdicao(m));
   const [contas, setContas] = useState<Conta[]>([]);
@@ -178,7 +178,7 @@ export function AcoesMovimentoSheet({ movimento: m, onFechar, onMudou, onPagarCo
               ) : (
                 <button type="button" className="btn-primary fn-excluir-confirma" disabled={trabalhando} onClick={() => void excluir('unica')}>Excluir</button>
               )}
-              <button type="button" className="btn-ghost" onClick={() => setPasso(ehEditavel(m) ? 'editar' : 'detalhe')}>Cancelar</button>
+              <button type="button" className="btn-ghost" onClick={() => (passoInicial === 'excluir' ? onFechar() : setPasso(ehEditavel(m) ? 'editar' : 'detalhe'))}>Cancelar</button>
             </>
           )}
         </div>
