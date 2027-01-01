@@ -34,6 +34,13 @@ describe('Cadastro · confirmação de e-mail', () => {
     expect(screen.getByRole('heading', { name: 'Confirme seu e-mail' })).toBeTruthy();
     expect(screen.getByText(/a\*\*\*@x\.com/)).toBeTruthy();
   });
+  it('conta criada mas o envio do e-mail falhou: avisa e oferece reenviar', async () => {
+    post.mockResolvedValue({ emailConfirmacaoEnviado: false, email: 'ana@x.com' });
+    preencher(); await enviar();
+    expect(screen.getByRole('alert').textContent).toMatch(/Reenviar e-mail/);
+    expect(screen.getByText(/não conseguimos enviar/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Reenviar e-mail' })).toBeTruthy();
+  });
   it('servidor antigo (devolve token): continua logando direto', async () => {
     post.mockResolvedValue({ token: 'jwt', nome: 'Ana', email: 'ana@x.com', role: 'admin' });
     preencher(); await enviar();

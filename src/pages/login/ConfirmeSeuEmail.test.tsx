@@ -7,7 +7,7 @@ vi.mock('../../services/api', () => ({ api: { post: (...a: unknown[]) => post(..
 import { ConfirmeSeuEmail } from './ConfirmeSeuEmail';
 
 const voltar = vi.fn();
-const montar = (email = 'joao.silva@gmail.com') => render(<ConfirmeSeuEmail email={email} onVoltar={voltar} />);
+const montar = (email = 'joao.silva@gmail.com', falhouEnvio = false) => render(<ConfirmeSeuEmail email={email} onVoltar={voltar} falhouEnvio={falhouEnvio} />);
 const reenviar = async () => { await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Reenviar e-mail/ })); await Promise.resolve(); await Promise.resolve(); }); };
 
 beforeEach(() => { post.mockReset(); voltar.mockReset(); vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] }); });
@@ -20,6 +20,14 @@ describe('ConfirmeSeuEmail', () => {
     expect(screen.getByText(/j\*\*\*@gmail\.com/)).toBeTruthy();
     expect(screen.getByText(/24 horas/)).toBeTruthy();
     expect(screen.queryByText(/joao\.silva/)).toBeNull();
+  });
+
+  it('se o envio do cadastro falhou, não diz que enviou: pede para reenviar', () => {
+    montar('joao.silva@gmail.com', true);
+    expect(screen.getByText(/não conseguimos enviar/)).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toMatch(/Reenviar e-mail/);
+    expect(screen.queryByText(/Enviamos um link para/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Reenviar e-mail' })).toBeTruthy();
   });
 
   it('"Reenviar e-mail" pede um novo link e mostra a resposta do servidor', async () => {

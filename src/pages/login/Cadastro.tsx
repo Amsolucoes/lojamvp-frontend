@@ -33,6 +33,7 @@ export function Cadastro() {
   const [erro, setErro]           = useState('');
   const [loading, setLoading]     = useState(false);
   const [aConfirmar, setAConfirmar] = useState<string | null>(null);
+  const [envioFalhou, setEnvioFalhou] = useState(false);
 
   useEffect(() => {
     api.get<any[]>('/api/perfis').then(res => {
@@ -80,6 +81,7 @@ export function Cadastro() {
         navigate('/', { replace: true });
       } else {
         // Conta criada: falta confirmar o e-mail pelo link que enviamos
+        setEnvioFalhou(res.emailConfirmacaoEnviado === false);
         setAConfirmar(res.email || email.trim());
         setLoading(false);
       }
@@ -94,7 +96,7 @@ export function Cadastro() {
       <div className="login-bg">
         <div className="login-orb login-orb-1" />
         <div className="login-orb login-orb-2" />
-        <div className="login-box"><ConfirmeSeuEmail email={aConfirmar} onVoltar={() => navigate('/login')} /></div>
+        <div className="login-box"><ConfirmeSeuEmail email={aConfirmar} falhouEnvio={envioFalhou} onVoltar={() => navigate('/login')} /></div>
       </div>
     );
   }

@@ -3,12 +3,12 @@ import { MailCheck } from 'lucide-react';
 import { api } from '../../services/api';
 import { emailMascarado, ESPERA_REENVIO_SEGUNDOS } from '../../utils/confirmacaoEmail';
 
-interface Props { email: string; onVoltar: () => void }
+interface Props { email: string; onVoltar: () => void; falhouEnvio?: boolean }
 
 const MSG_PADRAO = 'Enviamos um novo link. Olhe também a caixa de spam.';
 
 // "Confirme seu e-mail": aparece depois do cadastro e quando alguém tenta entrar sem ter confirmado.
-export function ConfirmeSeuEmail({ email, onVoltar }: Props) {
+export function ConfirmeSeuEmail({ email, onVoltar, falhouEnvio = false }: Props) {
   const [enviando, setEnviando] = useState(false);
   const [espera, setEspera] = useState(0);
   const [aviso, setAviso] = useState('');
@@ -38,10 +38,17 @@ export function ConfirmeSeuEmail({ email, onVoltar }: Props) {
     <div className="login-confirma">
       <div className="login-confirma-icone" aria-hidden="true"><MailCheck size={30} /></div>
       <h1 className="login-title">Confirme seu e-mail</h1>
-      <p className="login-subtitle">
-        Enviamos um link para <strong>{emailMascarado(email)}</strong>. Abra o e-mail e toque em “Confirmar e-mail” para liberar o seu acesso.
-        O link vale por 24 horas. Não achou? Olhe também a caixa de spam.
-      </p>
+      {falhouEnvio ? (
+        <>
+          <p className="login-subtitle">Sua conta foi criada, mas <strong>não conseguimos enviar</strong> o e-mail para <strong>{emailMascarado(email)}</strong> agora.</p>
+          <p className="login-erro" role="alert">Toque em “Reenviar e-mail” para tentar de novo.</p>
+        </>
+      ) : (
+        <p className="login-subtitle">
+          Enviamos um link para <strong>{emailMascarado(email)}</strong>. Abra o e-mail e toque em “Confirmar e-mail” para liberar o seu acesso.
+          O link vale por 24 horas. Não achou? Olhe também a caixa de spam.
+        </p>
+      )}
       {aviso && <p className="login-confirma-ok" role="status">{aviso}</p>}
       {erro && <p className="login-erro" role="alert">{erro}</p>}
       <button type="button" className="login-btn" disabled={enviando || espera > 0} onClick={() => void reenviar()}>
