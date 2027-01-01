@@ -12,7 +12,7 @@ interface Usuario {
 
 interface AuthCtx {
   usuario: Usuario | null;
-  login: (email: string, senha: string) => Promise<{ ok: boolean; erro?: string; bloqueado?: boolean }>;
+  login: (email: string, senha: string) => Promise<{ ok: boolean; erro?: string; bloqueado?: boolean; emailNaoConfirmado?: boolean }>;
   setSessao: (u: Usuario) => void;
   logout: () => void;
 }
@@ -60,8 +60,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       identificarUsuario(usuarioIdDoToken(u.token));
       return { ok: true };
     } catch (err) {
-      const e = err as Error & { bloqueado?: boolean };
-      return { ok: false, erro: e.message, bloqueado: e.bloqueado === true };
+      const e = err as Error & { bloqueado?: boolean; codigo?: string };
+      return { ok: false, erro: e.message, bloqueado: e.bloqueado === true, emailNaoConfirmado: e.codigo === 'email_nao_confirmado' };
     }
   }
 

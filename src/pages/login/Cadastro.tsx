@@ -3,6 +3,7 @@ import { Eye, EyeOff, AlertCircle, Check, Store } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { ConfirmeSeuEmail } from './ConfirmeSeuEmail';
 import './Login.css';
 
 function fmtTelefone(v: string) {
@@ -31,6 +32,8 @@ export function Cadastro() {
   const [mostraSenha, setMostra]  = useState(false);
   const [erro, setErro]           = useState('');
   const [loading, setLoading]     = useState(false);
+  const [aConfirmar, setAConfirmar] = useState<string | null>(null);
+  const [envioFalhou, setEnvioFalhou] = useState(false);
 
   useEffect(() => {
     api.get<any[]>('/api/perfis').then(res => {
@@ -68,17 +71,34 @@ export function Cadastro() {
     setErro('');
     setLoading(true);
     try {
-      const res = await api.post<{ token: string; nome: string; email: string; role: string }>(
+      const res = await api.post<{ token?: string; nome: string; email: string; role: string; emailConfirmacaoEnviado?: boolean }>(
         '/api/auth/signup',
         { nomeLoja, perfilId, nomeResponsavel: nome, email, senha, telefone, modulosExtras }
       );
-      // Loga direto com a sessão retornada
-      setSessao({ nome: res.nome, email: res.email, role: res.role as 'admin' | 'operador', token: res.token });
-      navigate('/', { replace: true });
+      if (res.token) {
+        // Servidor sem confirmação de e-mail: loga direto com a sessão retornada
+        setSessao({ nome: res.nome, email: res.email, role: res.role as 'admin' | 'operador', token: res.token });
+        navigate('/', { replace: true });
+      } else {
+        // Conta criada: falta confirmar o e-mail pelo link que enviamos
+        setEnvioFalhou(res.emailConfirmacaoEnviado === false);
+        setAConfirmar(res.email || email.trim());
+        setLoading(false);
+      }
     } catch (err) {
       setErro((err as Error).message || 'Erro ao criar conta.');
       setLoading(false);
     }
+  }
+
+  if (aConfirmar) {
+    return (
+      <div className="login-bg">
+        <div className="login-orb login-orb-1" />
+        <div className="login-orb login-orb-2" />
+        <div className="login-box"><ConfirmeSeuEmail email={aConfirmar} falhouEnvio={envioFalhou} onVoltar={() => navigate('/login')} /></div>
+      </div>
+    );
   }
 
   return (

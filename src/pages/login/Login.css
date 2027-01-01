@@ -236,3 +236,9 @@
   font-size: 10px;
   color: var(--accent);
 }
+
+/* Confirmação de e-mail */
+.login-confirma { text-align: center; display: flex; flex-direction: column; gap: 14px; }
+.login-confirma-icone { width: 56px; height: 56px; margin: 0 auto; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--accent-bg, rgba(195,130,40,.15)); color: var(--accent, #c38228); }
+.login-confirma-ok { color: var(--green, #16a34a); font-size: 13px; margin: 0; }
+.login-link-btn { background: none; border: 0; color: var(--accent, #c38228); font: inherit; font-weight: 500; cursor: pointer; padding: 6px; }

@@ -51,3 +51,21 @@ describe('AuthProvider + Sentry', () => {
     expect(identificar).toHaveBeenCalledWith('u-3');
   });
 });
+
+describe('AuthProvider · e-mail não confirmado', () => {
+  it('login recusado com o código email_nao_confirmado avisa a tela', async () => {
+    vi.mocked(api.post).mockRejectedValue(Object.assign(new Error('Confirme seu e-mail para entrar.'), { codigo: 'email_nao_confirmado', status: 403 }));
+    render(<AuthProvider><Espiao /></AuthProvider>);
+    let r!: Awaited<ReturnType<typeof auth.login>>;
+    await act(async () => { r = await auth.login('n@x.com', '123456'); });
+    expect(r).toMatchObject({ ok: false, emailNaoConfirmado: true, erro: 'Confirme seu e-mail para entrar.' });
+    expect(screen.getByText('anonimo')).toBeTruthy();
+  });
+  it('outro erro de login não é "não confirmado"', async () => {
+    vi.mocked(api.post).mockRejectedValue(new Error('E-mail ou senha inválidos.'));
+    render(<AuthProvider><Espiao /></AuthProvider>);
+    let r!: Awaited<ReturnType<typeof auth.login>>;
+    await act(async () => { r = await auth.login('n@x.com', 'x'); });
+    expect(r.emailNaoConfirmado).toBe(false);
+  });
+});

@@ -17,6 +17,7 @@ import { FluxoCaixa } from './pages/fluxo/FluxoCaixa';
 import { Servicos } from './pages/servicos/Servicos';
 import { Agenda } from './pages/agenda/Agenda';
 import { Cadastro } from './pages/login/Cadastro';
+import { ConfirmarEmail } from './pages/login/ConfirmarEmail';
 import { Suporte } from './pages/login/Suporte';
 import { AgendamentoPublico } from './pages/publico/AgendamentoPublico';
 import { SiteChacara } from './pages/publico/SiteChacara';
@@ -52,6 +53,9 @@ function Rotas() {
   // Rotas públicas (funcionam com ou sem login)
   // Se a URL é de agendamento público, renderiza direto
   const path = window.location.pathname;
+  // Link do e-mail de confirmação: abre mesmo com outra sessão aberta neste navegador
+  if (path === '/confirmar-email') return <Routes><Route path="/confirmar-email" element={<ConfirmarEmail />} /></Routes>;
+
   if (path.startsWith('/agendar/')) {
     return (
       <Routes>
