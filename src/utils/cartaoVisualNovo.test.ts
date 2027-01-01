@@ -35,6 +35,37 @@ describe('visualDoCartao', () => {
   });
 });
 
+describe('visualDoCartao · cartões de loja/marca', () => {
+  it('Vuon: azul escuro com texto branco', () => {
+    const v = visualDoCartao('Vuon Card');
+    expect(v.fundo).toContain('#0b2a6f'); expect(v.texto).toBe('#ffffff');
+  });
+  it('Atacadão: laranja com listra verde', () => {
+    const v = visualDoCartao('Atacadão');
+    expect(v.fundo).toContain('#f58220'); expect(v.fundo).toContain('#1b9a49'); expect(v.texto).toBe('#ffffff');
+  });
+  it('Stilo: preto', () => {
+    const v = visualDoCartao('Stilo A');
+    expect(v.fundo).toContain('#111111'); expect(v.texto).toBe('#ffffff');
+  });
+  it('acha a marca em qualquer parte do nome, com ou sem acento e maiúsculas', () => {
+    expect(visualDoCartao('CARTAO ATACADAO PF').fundo).toContain('#1b9a49');
+    expect(visualDoCartao('Meu vuon').fundo).toContain('#0b2a6f');
+    expect(visualDoCartao('Carrefour').fundo).toContain('#004e9a');
+  });
+  it('a marca vence o banco da conta, mas nome de banco continua valendo sem marca', () => {
+    expect(visualDoCartao('Stilo A', 'nubank').fundo).toContain('#111111');
+    expect(visualDoCartao('Cartão da loja', 'nubank').fundo).toContain('#8A05BE');
+  });
+  it('não confunde pedaço de palavra (ex.: "estilo" não é Stilo)', () => {
+    expect(visualDoCartao('Estilo livre').banco).toBeNull();
+    expect(visualDoCartao('Estilo livre').fundo).not.toContain('#111111');
+  });
+  it('um cartão da marca ainda sabe o banco (para a logo)', () => {
+    expect(visualDoCartao('Vuon Card', 'santander').banco).toBe('santander');
+  });
+});
+
 describe('chipDaFatura', () => {
   const C = { diaFechamento: 5, diaVencimento: 12 };
   const f = (o = {}) => ({ total: 100, status: 'pendente', vencimento: '2026-12-12', ...o });

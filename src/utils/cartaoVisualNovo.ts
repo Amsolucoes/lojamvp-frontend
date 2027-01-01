@@ -28,8 +28,25 @@ const FUNDOS_ESPECIAIS: Record<string, string> = {
   caixa: 'linear-gradient(135deg, #005ca9 0%, #0070ad 58%, #f39200 130%)',
 };
 
+/** Cartões de loja/marca: reconhecidos pelo nome (palavra inteira). A cor da marca vence a do banco. */
+const MARCAS: Array<{ chaves: string[]; fundo: string; texto: '#ffffff' | '#111111' }> = [
+  { chaves: ['vuon'], fundo: 'linear-gradient(135deg, #0b2a6f 0%, #123a8f 100%)', texto: '#ffffff' },
+  { chaves: ['atacadao'], fundo: 'linear-gradient(115deg, #f58220 0%, #f58220 86%, #1b9a49 86%, #1b9a49 93%, #f58220 93%, #f58220 100%)', texto: '#ffffff' },
+  { chaves: ['stilo'], fundo: 'linear-gradient(135deg, #111111 0%, #2b2b2b 100%)', texto: '#ffffff' },
+  { chaves: ['carrefour'], fundo: 'linear-gradient(135deg, #004e9a 0%, #0a6bc8 80%, #e30613 130%)', texto: '#ffffff' },
+  { chaves: ['renner'], fundo: 'linear-gradient(135deg, #d71920 0%, #a8121a 100%)', texto: '#ffffff' },
+  { chaves: ['havan'], fundo: 'linear-gradient(135deg, #0b3d91 0%, #1558c0 100%)', texto: '#ffffff' },
+  { chaves: ['magalu', 'magazine'], fundo: 'linear-gradient(135deg, #0086ff 0%, #0a63c9 100%)', texto: '#ffffff' },
+];
+function marcaDoCartao(nome: string) {
+  const palavras = semAcento(nome).split(/[^a-z0-9]+/).filter(Boolean);
+  return MARCAS.find(m => m.chaves.some(c => palavras.includes(c)));
+}
+
 export function visualDoCartao(nomeCartao: string, bancoDaConta?: string | null): { fundo: string; texto: string; banco: string | null } {
   const banco = bancoDoCartao(nomeCartao, bancoDaConta);
+  const marca = marcaDoCartao(nomeCartao);
+  if (marca) return { fundo: marca.fundo, texto: marca.texto, banco };
   const cor = corDoBanco(banco);
   return { fundo: (banco && FUNDOS_ESPECIAIS[banco]) || fundoDoCartao(cor), texto: corDoTexto(cor), banco };
 }
