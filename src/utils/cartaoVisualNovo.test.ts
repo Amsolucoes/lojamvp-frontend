@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agruparComprasPorDia, bancoDoCartao, chipDaFatura, dataDeFechamento, dataPorExtenso, resumoDasFaturas, rotuloDaBandeira, visualDoCartao } from './cartaoVisualNovo';
+import { CORES_DO_CARTAO, ehCorValida, agruparComprasPorDia, bancoDoCartao, chipDaFatura, dataDeFechamento, dataPorExtenso, resumoDasFaturas, rotuloDaBandeira, visualDoCartao } from './cartaoVisualNovo';
 
 describe('bancoDoCartao', () => {
   it('acha o banco pelo nome do cartão', () => {
@@ -63,6 +63,30 @@ describe('visualDoCartao · cartões de loja/marca', () => {
   });
   it('um cartão da marca ainda sabe o banco (para a logo)', () => {
     expect(visualDoCartao('Vuon Card', 'santander').banco).toBe('santander');
+  });
+});
+
+describe('cor escolhida pelo usuário', () => {
+  it('valida "#rrggbb"', () => {
+    expect(ehCorValida('#1a2B3c')).toBe(true);
+    ['', '#123', '123456', '#12345g', 'azul', '#1234567'].forEach(c => expect(ehCorValida(c)).toBe(false));
+  });
+  it('a cor escolhida vence a marca e o banco, com texto legível', () => {
+    const escura = visualDoCartao('Stilo A', 'nubank', '#0b2a6f');
+    expect(escura.fundo).toContain('#0b2a6f'); expect(escura.texto).toBe('#ffffff');
+    expect(visualDoCartao('Nubank', null, '#ffe600').texto).toBe('#111111');
+  });
+  it('sem cor (ou cor inválida) fica automática', () => {
+    expect(visualDoCartao('Stilo A', null, null).fundo).toContain('#111111');
+    expect(visualDoCartao('Stilo A', null, '').fundo).toContain('#111111');
+    expect(visualDoCartao('Stilo A', null, 'xyz').fundo).toContain('#111111');
+  });
+  it('mantém o banco para a logo mesmo com cor escolhida', () => {
+    expect(visualDoCartao('Nubank', null, '#123456').banco).toBe('nubank');
+  });
+  it('a paleta só tem cores válidas e sem repetição', () => {
+    expect(CORES_DO_CARTAO.every(c => ehCorValida(c.hex))).toBe(true);
+    expect(new Set(CORES_DO_CARTAO.map(c => c.hex)).size).toBe(CORES_DO_CARTAO.length);
   });
 });
 

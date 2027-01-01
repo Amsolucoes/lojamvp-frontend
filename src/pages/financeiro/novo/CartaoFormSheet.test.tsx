@@ -22,6 +22,36 @@ const salvar = async () => { await act(async () => { fireEvent.click(screen.getB
 beforeEach(() => { [get, post, put, sucesso, erro, aoFechar, aoSalvar].forEach(f => f.mockReset()); get.mockResolvedValue(CONTAS); post.mockResolvedValue({}); put.mockResolvedValue({}); });
 afterEach(cleanup);
 
+describe('CartaoFormSheet · cor do cartão', () => {
+  it('começa em "Automática" e mostra a prévia com a cor da marca pelo nome', async () => {
+    await montar({ ...CARTAO, nome: 'Stilo A' });
+    expect(screen.getByRole('button', { name: 'Automática' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByLabelText('Prévia do cartão').getAttribute('style')).toContain('#111111');
+  });
+  it('escolher uma cor da paleta muda a prévia e é enviada ao salvar', async () => {
+    await montar(CARTAO);
+    fireEvent.click(screen.getByRole('button', { name: 'Laranja' }));
+    expect(screen.getByRole('button', { name: 'Laranja' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Automática' }).getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByLabelText('Prévia do cartão').getAttribute('style')).toContain('#f58220');
+    await salvar();
+    expect(put).toHaveBeenCalledWith('/api/financeiro/cartoes/c1', expect.objectContaining({ cor: '#f58220' }));
+  });
+  it('cor livre pelo seletor do aparelho', async () => {
+    await montar(CARTAO);
+    fireEvent.change(screen.getByLabelText('Outra cor'), { target: { value: '#123abc' } });
+    await salvar();
+    expect(put).toHaveBeenCalledWith('/api/financeiro/cartoes/c1', expect.objectContaining({ cor: '#123abc' }));
+  });
+  it('cartão que já tem cor abre com ela marcada; "Automática" volta e envia cor nula', async () => {
+    await montar({ ...CARTAO, cor: '#8a05be' } as typeof CARTAO);
+    expect(screen.getByRole('button', { name: 'Roxo' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Automática' }));
+    await salvar();
+    expect(put).toHaveBeenCalledWith('/api/financeiro/cartoes/c1', expect.objectContaining({ cor: null }));
+  });
+});
+
 describe('CartaoFormSheet', () => {
   it('cartão novo: começa com a primeira conta ativa e os dias padrão', async () => {
     await montar();
@@ -39,7 +69,7 @@ describe('CartaoFormSheet', () => {
     fireEvent.click(screen.getByLabelText('5')); fireEvent.click(screen.getByLabelText('00')); fireEvent.click(screen.getByLabelText('Confirmar'));
     fireEvent.change(screen.getByLabelText('Juros do rotativo (% ao mês)'), { target: { value: '9.5' } });
     await salvar();
-    expect(post).toHaveBeenCalledWith('/api/financeiro/cartoes', { nome: 'Roxo', limite: 500, diaFechamento: 10, diaVencimento: 15, contaBancariaId: 'a', taxaJurosMensal: 9.5, bandeira: 'mastercard' });
+    expect(post).toHaveBeenCalledWith('/api/financeiro/cartoes', { nome: 'Roxo', limite: 500, diaFechamento: 10, diaVencimento: 15, contaBancariaId: 'a', taxaJurosMensal: 9.5, bandeira: 'mastercard', cor: null });
     expect(sucesso).toHaveBeenCalledWith('Cartão criado!');
     expect(aoSalvar).toHaveBeenCalled();
   });

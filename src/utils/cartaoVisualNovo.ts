@@ -43,8 +43,18 @@ function marcaDoCartao(nome: string) {
   return MARCAS.find(m => m.chaves.some(c => palavras.includes(c)));
 }
 
-export function visualDoCartao(nomeCartao: string, bancoDaConta?: string | null): { fundo: string; texto: string; banco: string | null } {
+/** Cores para o usuário escolher à mão (além da automática). */
+export const CORES_DO_CARTAO = [
+  { nome: 'Preto', hex: '#111111' }, { nome: 'Azul escuro', hex: '#0b2a6f' }, { nome: 'Azul', hex: '#1d6fe8' },
+  { nome: 'Roxo', hex: '#8a05be' }, { nome: 'Vermelho', hex: '#d71920' }, { nome: 'Laranja', hex: '#f58220' },
+  { nome: 'Amarelo', hex: '#ffcc00' }, { nome: 'Verde', hex: '#1b9a49' }, { nome: 'Cinza', hex: '#6b7280' },
+  { nome: 'Branco', hex: '#ffffff' },
+];
+export const ehCorValida = (c: string) => /^#[0-9a-fA-F]{6}$/.test(c);
+
+export function visualDoCartao(nomeCartao: string, bancoDaConta?: string | null, corEscolhida?: string | null): { fundo: string; texto: string; banco: string | null } {
   const banco = bancoDoCartao(nomeCartao, bancoDaConta);
+  if (corEscolhida && ehCorValida(corEscolhida)) return { fundo: fundoDoCartao(corEscolhida), texto: corDoTexto(corEscolhida), banco };
   const marca = marcaDoCartao(nomeCartao);
   if (marca) return { fundo: marca.fundo, texto: marca.texto, banco };
   const cor = corDoBanco(banco);

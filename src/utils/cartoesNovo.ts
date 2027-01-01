@@ -3,6 +3,7 @@
 export interface CartaoNovo {
   id: string; nome: string; limite: number; diaFechamento: number; diaVencimento: number;
   contaBancariaId: string; ativo: boolean; bandeira?: string | null; taxaJurosMensal?: number;
+  cor?: string | null;   // escolhida pelo usuário; ausente/nula = automática
 }
 export interface ResumoCartao { usado: number; disponivel: number; qtdCompras: number; status: string }
 
