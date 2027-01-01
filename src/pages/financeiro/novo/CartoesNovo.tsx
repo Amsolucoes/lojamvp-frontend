@@ -77,7 +77,7 @@ export function CartoesNovo({ mes, ano, versao = 0 }: Props) {
             <div className="fn-linha"><span>Ainda a pagar</span><b style={{ color: totais.falta > 0 ? 'var(--red)' : 'var(--green)' }}>{fmt(totais.falta)}</b></div>
           </section>
           {ativos.map(c => (
-            <CartaoColorido key={c.id} cartao={c} visual={visualDoCartao(c.nome, bancoDaConta[c.contaBancariaId])} fatura={faturas[c.id] ?? null}
+            <CartaoColorido key={c.id} cartao={c} visual={visualDoCartao(c.nome, bancoDaConta[c.contaBancariaId], c.cor)} fatura={faturas[c.id] ?? null}
               resumo={resumos[c.id]} mes={mes} ano={ano} hoje={hoje} onClick={() => setAberto(c)} />
           ))}
         </>

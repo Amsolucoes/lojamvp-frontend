@@ -102,7 +102,7 @@ export function FaturaCartaoNovo({ cartao, mes, ano, resumo, bancoDaConta, onVol
   const aPagar = fatura ? (fatura.restante ?? fatura.total) : 0;
 
   const hoje = dataLocalISO();
-  const visual = visualDoCartao(cartao.nome, bancoDaConta);
+  const visual = visualDoCartao(cartao.nome, bancoDaConta, cartao.cor);
   const nomeConta = contas.find(c => c.id === cartao.contaBancariaId)?.nome;
   const iconeDa = (l: LinhaFatura) => (l.financiamento ? '🏦' : l.juros ? '%' : categorias.find(c => (l.categoriaId ? c.id === l.categoriaId : c.nome === l.categoria))?.icone ?? '🏷️');
   const dias = agruparComprasPorDia(linhas);

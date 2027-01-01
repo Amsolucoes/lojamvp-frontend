@@ -4,10 +4,11 @@ import { api } from '../../../services/api';
 import { useToast } from '../../../context/ToastContext';
 import { CampoValorCalculadora } from '../../../components/CampoValorCalculadora';
 import { BANDEIRAS } from '../../../utils/bandeiras';
+import { CORES_DO_CARTAO, visualDoCartao } from '../../../utils/cartaoVisualNovo';
 import type { CartaoNovo } from '../../../utils/cartoesNovo';
 import { erroDoCartao, formCartaoVazio, formDoCartao, montarCartao, type FormCartao } from '../../../utils/comprasCartaoNovo';
 
-interface Conta { id: string; nome: string; ativa: boolean }
+interface Conta { id: string; nome: string; ativa: boolean; banco?: string | null }
 interface Props { cartao: CartaoNovo | null; onFechar: () => void; onSalvo: () => void }
 
 // Janela de cadastrar um cartão novo ou editar os dados de um existente.
@@ -29,6 +30,7 @@ export function CartaoFormSheet({ cartao, onFechar, onSalvo }: Props) {
     return () => { vivo = false; };
   }, []);
 
+  const visual = visualDoCartao(form.nome, contas.find(c => c.id === form.contaBancariaId)?.banco, form.cor);
   function mudar<K extends keyof FormCartao>(campo: K, valor: FormCartao[K]) { setForm(f => ({ ...f, [campo]: valor })); setAviso(null); }
 
   async function salvar() {
@@ -86,6 +88,17 @@ export function CartaoFormSheet({ cartao, onFechar, onSalvo }: Props) {
           <div className="form-group">
             <label className="form-label" htmlFor="fn-ct-juros">Juros do rotativo (% ao mês)</label>
             <input id="fn-ct-juros" type="number" min={0} step="0.01" value={form.taxaJurosMensal || ''} onChange={e => mudar('taxaJurosMensal', Number(e.target.value))} />
+          </div>
+          <div className="form-group">
+            <span className="form-label" id="fn-ct-cor">Cor do cartão</span>
+            <div className="fn-cor-previa" aria-label="Prévia do cartão" style={{ background: visual.fundo, color: visual.texto }}>{form.nome.trim() || 'Seu cartão'}</div>
+            <div className="fn-cores" role="group" aria-labelledby="fn-ct-cor">
+              <button type="button" className={`fn-cor-auto${form.cor === '' ? ' on' : ''}`} aria-pressed={form.cor === ''} onClick={() => mudar('cor', '')}>Automática</button>
+              {CORES_DO_CARTAO.map(c => (
+                <button key={c.hex} type="button" className={`fn-cor${form.cor === c.hex ? ' on' : ''}`} style={{ background: c.hex }} aria-label={c.nome} aria-pressed={form.cor === c.hex} onClick={() => mudar('cor', c.hex)} />
+              ))}
+              <label className="fn-cor-outra">Outra<input type="color" aria-label="Outra cor" value={form.cor || '#444444'} onChange={e => mudar('cor', e.target.value)} /></label>
+            </div>
           </div>
           {aviso && <p className="fn-aviso-erro" role="alert">{aviso}</p>}
           <button type="button" className="btn-primary" disabled={salvando} onClick={() => void salvar()}>{salvando ? 'Salvando…' : 'Salvar'}</button>
